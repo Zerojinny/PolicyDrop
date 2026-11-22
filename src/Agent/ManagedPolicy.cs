@@ -58,6 +58,30 @@ namespace PolicyDrop.Agent
             new Map { Pref = "EnableNetworkProtection", GpoKey = @"Windows Defender Exploit Guard\Network Protection", GpoName = "EnableNetworkProtection", MdmName = "EnableNetworkProtection" },
         };
 
+        // 키 경로 → 값 이름 목록. 테스트에서 바꿔 끼움
+        public static Func<string, string[]> NamesReader = ReadNames;
+
+        static string[] ReadNames(string keyPath)
+        {
+            try
+            {
+                using (var k = Registry.LocalMachine.OpenSubKey(keyPath))
+                    return k == null ? new string[0] : k.GetValueNames();
+            }
+            catch { return new string[0]; }
+        }
+
+        // 조직 정책(그룹 정책·MDM)이 넣은 제외. 로컬에서 지울 수 없으므로 정책 밖 제외 자동 제거에서 뺌
+        public static List<string> OrgExclusions(string kind)
+        {
+            var r = new List<string>();
+            foreach (string n in NamesReader(GpoRoot + @"\Exclusions\" + kind)) if (!string.IsNullOrEmpty(n)) r.Add(n);
+            string mdm = kind == "Paths" ? "ExcludedPaths" : kind == "Processes" ? "ExcludedProcesses" : "ExcludedExtensions";
+            string s = Reader(MdmRoot, mdm) as string;
+            if (!string.IsNullOrEmpty(s)) foreach (string v in s.Split('|')) if (v.Trim().Length > 0) r.Add(v.Trim());
+            return r;
+        }
+
         public const string AsrGpoKey = GpoRoot + @"\Windows Defender Exploit Guard\ASR\Rules";
 
         // 그룹 정책이 이 ASR 규칙을 정해 두었으면 출처, 아니면 null

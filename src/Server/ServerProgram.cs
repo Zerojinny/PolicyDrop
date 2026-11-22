@@ -92,7 +92,7 @@ namespace PolicyDrop.Server
 
     static class ServerProgram
     {
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.2";
         public const string ServiceName = "PolicyDropServer";
         public static ServerCore Core;
         static FileLog log;
@@ -129,7 +129,7 @@ namespace PolicyDrop.Server
             Console.WriteLine(Tr.T("사용법:", "Usage:"));
             Console.WriteLine("  PolicyDrop.Server.exe                 " + Tr.T("콘솔에서 실행 (관리자)", "run in this console (administrator)"));
             Console.WriteLine("  PolicyDrop.Server.exe --install [--port N]   " + Tr.T("서비스로 설치·시작, 방화벽 규칙(LAN만) 추가", "install and start as a service, add firewall rules (LAN only)"));
-            Console.WriteLine("  PolicyDrop.Server.exe --update        " + Tr.T("설치된 서버를 이 버전으로 바꿈 (데이터·설정 유지)", "replace the installed server with this version (keeps data and settings)"));
+            Console.WriteLine("  PolicyDrop.Server.exe --update [--force] " + Tr.T("설치된 서버를 이 버전으로 바꿈 (데이터·설정 유지. 같거나 오래된 버전이면 --force 필요)", "replace the installed server with this version (keeps data and settings; --force for same/older)"));
             Console.WriteLine("  PolicyDrop.Server.exe --uninstall     " +Tr.T("서비스·방화벽 규칙 제거 (데이터는 남김)", "remove the service and firewall rules (keeps data)"));
             Console.WriteLine("  PolicyDrop.Server.exe --reset-password " + Tr.T("대시보드 비밀번호 지우기 → 서버 PC에서 새로 정함", "clear the dashboard password → set a new one on the server PC"));
             Console.WriteLine();
@@ -175,7 +175,7 @@ namespace PolicyDrop.Server
 
             try
             {
-                if (Has(args, "--update")) return Update();
+                if (Has(args, "--update")) return Update(Has(args, "--force"));
                 if (Has(args, "--install")) return Install(port);
                 if (Has(args, "--uninstall")) return Uninstall();
                 if (Has(args, "--reset-password")) return ResetPassword();
@@ -257,9 +257,9 @@ namespace PolicyDrop.Server
         }
 
         // 설치된 서버를 이 exe(와 옆의 에이전트 exe)로 바꿈. 데이터·설정·방화벽 규칙은 그대로
-        static int Update()
+        static int Update(bool force)
         {
-            string err = ServiceTool.UpdateFiles(ServiceName, InstallDir, new[] { SelfPath, AgentExePath() }, Console.WriteLine);
+            string err = ServiceTool.UpdateFiles(ServiceName, InstallDir, new[] { SelfPath, AgentExePath() }, force, Console.WriteLine);
             if (err != null) { Console.WriteLine(Tr.T("업데이트 실패: ", "Update failed: ") + err); return 1; }
             Console.WriteLine(Tr.T("업데이트했습니다: PolicyDrop Server ", "Updated: PolicyDrop Server ") + Version);
             return 0;

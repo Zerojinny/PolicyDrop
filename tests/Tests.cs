@@ -295,6 +295,14 @@ namespace PolicyDrop.Tests
             UiApi.ValidatePolicy(pe);
             True(pe.CfaApps == null && pe.Asr == null, "empty lists → not managed");
 
+            // --update 버전 확인
+            Eq<string>(null, ServiceTool.CheckVersions(new Version(1, 1, 0), new Version(1, 2, 1), false), "update: newer ok");
+            Eq("same", ServiceTool.CheckVersions(new Version(1, 2, 1), new Version(1, 2, 1), false), "update: same refused");
+            Eq("older", ServiceTool.CheckVersions(new Version(1, 2, 1), new Version(1, 1, 0), false), "update: older refused");
+            Eq<string>(null, ServiceTool.CheckVersions(new Version(1, 2, 1), new Version(1, 1, 0), true), "update: --force");
+            Eq<string>(null, ServiceTool.CheckVersions(null, new Version(1, 2, 1), false), "update: unknown installed → go");
+            True(ServiceTool.ExeVersion(@"Z:\nope\none.exe") == null, "exe version: missing file");
+
             var pc1 = new AgentRecord { Hostname = "LAB-01", MachineId = "guid-a" };
             True(AgentApi.SamePc(pc1, "lab-01", "guid-a"), "re-enroll: same guid + name (any case)");
             True(!AgentApi.SamePc(pc1, "LAB-02", "guid-a"), "cloned image: same guid, other name → new PC");
@@ -422,6 +430,63 @@ namespace PolicyDrop.Tests
                 True(ManagedPolicy.AsrLockedBy(r2) == null, "gpo: other asr rule free");
             }
             finally { ManagedPolicy.Reader = saved; }
+
+            // 의심스러운 제외 (교내 USB 바이러스가 넣던 값 포함)
+            var usbDrives = new List<string> { "E:" };
+            string win = @"C:\Windows";
+            Eq("space", ExclusionRisk.Check("Paths", @"C:\Windows \System32", usbDrives, win), "risk: fake system folder (trailing space)");
+            Eq("space", ExclusionRisk.Check("Paths", @"C:\Windows \System32\:{ScanTrigger:OnAccess}", usbDrives, win), "risk: fake folder, realtime-only form");
+            Eq("usb", ExclusionRisk.Check("Paths", @"E:\sysvolume\", usbDrives, win), "risk: removable drive");
+            Eq("root", ExclusionRisk.Check("Paths", @"C:\", usbDrives, win), "risk: whole drive");
+            Eq("root", ExclusionRisk.Check("Paths", "*", usbDrives, win), "risk: star");
+            Eq("system", ExclusionRisk.Check("Paths", @"c:\windows\temp", usbDrives, win), "risk: under Windows");
+            Eq("wild", ExclusionRisk.Check("Paths", @"D:\*\cache", usbDrives, win), "risk: wildcard");
+            Eq<string>(null, ExclusionRisk.Check("Paths", @"D:\Build", usbDrives, win), "risk: normal folder");
+            Eq<string>(null, ExclusionRisk.Check("Paths", @"C:\WindowsApps", usbDrives, win), "risk: prefix is not 'under'");
+            Eq("lolbin", ExclusionRisk.Check("Processes", "PowerShell.exe", usbDrives, win), "risk: system tool process");
+            Eq("lolbin", ExclusionRisk.Check("Processes", @"C:\Windows\System32\printui.exe", usbDrives, win), "risk: printui by path");
+            Eq<string>(null, ExclusionRisk.Check("Processes", @"C:\Tools\build.exe", usbDrives, win), "risk: normal process");
+            Eq("ext", ExclusionRisk.Check("Extensions", ".VBS", usbDrives, win), "risk: script extension");
+            Eq<string>(null, ExclusionRisk.Check("Extensions", "log", usbDrives, win), "risk: harmless extension");
+            True(ExclusionRisk.IsMockName("Windows ") && ExclusionRisk.IsMockName("Program Files.") && !ExclusionRisk.IsMockName("Windows") &&
+                 !ExclusionRisk.IsMockName(".") && !ExclusionRisk.IsMockName("..") && !ExclusionRisk.IsMockName("C:"), "mock folder names");
+
+            // 정책 밖 제외 자동 제거
+            var curEx = new Dictionary<string, string[]>
+            {
+                { "Paths", new[] { @"D:\Build", @"C:\Windows \System32", @"E:\sysvolume\", @"C:\Windows\System32" } },
+                { "Processes", new[] { "build.exe" } },
+                { "Extensions", new string[0] },
+            };
+            var allowedEx = new List<OwnedExclusion> { new OwnedExclusion { Kind = "Paths", Value = @"d:\build\" }, new OwnedExclusion { Kind = "Paths", Value = @"C:\Windows\System32" }, new OwnedExclusion { Kind = "Processes", Value = "BUILD.EXE" } };
+            List<OwnedExclusion> bad = ExclusionGuard.Unauthorized(curEx, allowedEx);
+            Eq(2, bad.Count, "guard: two outside exclusions");
+            True(bad.Exists(b => b.Value == @"C:\Windows \System32"), "guard: fake folder not hidden by real System32 being allowed");
+            True(bad.Exists(b => b.Value == @"E:\sysvolume\"), "guard: usb folder removed");
+            Eq(0, ExclusionGuard.Unauthorized(null, allowedEx).Count, "guard: unreadable list → nothing");
+
+            // 조직 정책이 넣은 제외 (지울 수 없으므로 허용)
+            Func<string, string[]> savedNames = ManagedPolicy.NamesReader;
+            Func<string, string, object> savedReader = ManagedPolicy.Reader;
+            try
+            {
+                ManagedPolicy.NamesReader = k => k == ManagedPolicy.GpoRoot + @"\Exclusions\Paths" ? new[] { @"F:\Data" } : new string[0];
+                ManagedPolicy.Reader = (k, n) => k == ManagedPolicy.MdmRoot && n == "ExcludedPaths" ? (object)@"G:\A|G:\B" : null;
+                List<string> org = ManagedPolicy.OrgExclusions("Paths");
+                Eq(3, org.Count, "org exclusions: gpo + mdm");
+                True(org.Contains(@"G:\B"), "org exclusions: mdm split");
+                Eq(0, ManagedPolicy.OrgExclusions("Processes").Count, "org exclusions: none for processes");
+            }
+            finally { ManagedPolicy.NamesReader = savedNames; ManagedPolicy.Reader = savedReader; }
+
+            // 예전 에이전트가 받은 정책은 다시 받음 (모르는 항목을 버리고 저장했으므로)
+            var ps = new AgentState { Policy = new Policy { Id = "p", Version = 2 } };
+            True(AgentCore.PolicyStale(ps), "policy stale: saved by unknown (older) agent");
+            ps.PolicyAgentVersion = "1.1.0";
+            True(AgentCore.PolicyStale(ps), "policy stale: saved by 1.1.0");
+            ps.PolicyAgentVersion = AgentCore.Version;
+            True(!AgentCore.PolicyStale(ps), "policy fresh: saved by this version");
+            True(!AgentCore.PolicyStale(new AgentState()), "no policy → not stale");
 
             // 되돌릴 것 판단
             var st = new AgentState();

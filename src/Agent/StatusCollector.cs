@@ -3,16 +3,75 @@ using System.Collections.Generic;
 using System.Management;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace PolicyDrop.Agent
 {
+    // 감염 흔적: 시스템 드라이브 맨 위의 이름 끝이 공백·점인 폴더 (예: "C:\Windows \")
+    //   .NET 경로 함수는 끝 공백을 잘라 버리므로 \\?\ 경로로 Win32 FindFirstFile을 직접 부름
+    static class Ioc
+    {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct WIN32_FIND_DATA
+        {
+            public uint dwFileAttributes;
+            public System.Runtime.InteropServices.ComTypes.FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime;
+            public uint nFileSizeHigh, nFileSizeLow, dwReserved0, dwReserved1;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string cFileName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string cAlternateFileName;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr FindFirstFileW(string name, out WIN32_FIND_DATA data);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool FindNextFileW(IntPtr h, out WIN32_FIND_DATA data);
+        [DllImport("kernel32.dll")]
+        static extern bool FindClose(IntPtr h);
+
+        public static List<string> Find()
+        {
+            var r = new List<string>();
+            try
+            {
+                string root = System.IO.Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? @"C:\";
+                WIN32_FIND_DATA d;
+                IntPtr h = FindFirstFileW(@"\\?\" + root + "*", out d);
+                if (h == new IntPtr(-1)) return r;
+                try
+                {
+                    do
+                    {
+                        bool dir = (d.dwFileAttributes & 0x10) != 0;
+                        if (dir && ExclusionRisk.IsMockName(d.cFileName) && r.Count < 10) r.Add("mockdir|" + root + d.cFileName + "\\");
+                    } while (FindNextFileW(h, out d));
+                }
+                finally { FindClose(h); }
+            }
+            catch { }
+            return r;
+        }
+    }
+
     static class StatusCollector
     {
         // 위협 목록은 1분마다 (또는 위협 관련 일이 있으면 바로) 다시 읽음
         public static volatile bool ForceThreats;
         static List<ThreatInfo> threats;
+        static List<string> iocs;
         static long threatsAt;
+
+        public static List<string> RemovableDrives()
+        {
+            var r = new List<string>();
+            try
+            {
+                foreach (System.IO.DriveInfo d in System.IO.DriveInfo.GetDrives())
+                    if (d.DriveType == System.IO.DriveType.Removable) r.Add(d.Name.Substring(0, 2).ToUpperInvariant());
+            }
+            catch { }
+            return r;
+        }
 
         static int? AsInt(Dictionary<string, object> d, string name)
         {
@@ -70,6 +129,18 @@ namespace PolicyDrop.Agent
             s.ExclHidden = IsHidden(s.ExclPaths) || IsHidden(s.ExclProcesses) || IsHidden(s.ExclExtensions);
             if (s.ExclHidden) s.ExclPaths = s.ExclProcesses = s.ExclExtensions = null;
             s.LocalExclIgnored = ManagedPolicy.LocalExclusionsIgnored();
+            s.RiskyExcl = new List<string>();
+            if (!s.ExclHidden)
+            {
+                List<string> usb = RemovableDrives();
+                string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                foreach (var kl in new[] { new KeyValuePair<string, List<string>>("Paths", s.ExclPaths), new KeyValuePair<string, List<string>>("Processes", s.ExclProcesses), new KeyValuePair<string, List<string>>("Extensions", s.ExclExtensions) })
+                    foreach (string x in kl.Value)
+                    {
+                        string why = ExclusionRisk.Check(kl.Key, x, usb, windir);
+                        if (why != null) s.RiskyExcl.Add(kl.Key + "|" + x + "|" + why);
+                    }
+            }
 
             var pr = Defender.ReadProps("MSFT_MpPreference", "PUAProtection", "EnableControlledFolderAccess", "EnableNetworkProtection",
                 "ScanAvgCPULoadFactor", "DisableRemovableDriveScanning", "ControlledFolderAccessAllowedApplications");
@@ -90,8 +161,10 @@ namespace PolicyDrop.Agent
                 ForceThreats = false;
                 threatsAt = now;
                 threats = Defender.ReadThreats(20);
+                iocs = Ioc.Find();
             }
             s.Threats = threats;
+            s.Iocs = iocs;
             s.TimedExcl = new List<TimedExclusion>(st.TimedExcl);
 
             s.TimedOffUntil = st.TimedOffUntil;
@@ -103,6 +176,7 @@ namespace PolicyDrop.Agent
                 s.PolicyCompliant = st.PolicyCompliant;
                 s.PolicyIssues = new List<string>(st.PolicyIssues);
                 s.PolicyApplied = st.PolicyApplied;
+                s.PolicyStrict = st.Policy.StrictExclusions && !AgentCore.PolicyStale(st);
             }
             return s;
         }

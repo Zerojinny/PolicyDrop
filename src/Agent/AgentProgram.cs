@@ -93,10 +93,10 @@ namespace PolicyDrop.Agent
         }
 
         // 설치된 에이전트를 이 exe로 바꿈. 등록·정책·끄기 예약은 agent.json에 그대로 남음
-        public static int Update()
+        public static int Update(bool force)
         {
             string self = Process.GetCurrentProcess().MainModule.FileName;
-            string err = ServiceTool.UpdateFiles(AgentCore.ServiceName, InstallDir, new[] { self }, Console.WriteLine);
+            string err = ServiceTool.UpdateFiles(AgentCore.ServiceName, InstallDir, new[] { self }, force, Console.WriteLine);
             if (err != null) { Console.WriteLine(Tr.T("업데이트 실패: ", "Update failed: ") + err); return 1; }
             Console.WriteLine(Tr.T("업데이트했습니다: PolicyDrop Agent ", "Updated: PolicyDrop Agent ") + AgentCore.Version);
             return 0;
@@ -132,7 +132,10 @@ namespace PolicyDrop.Agent
         public static int Status()
         {
             AgentState st = AgentState.Load();
-            Console.WriteLine("PolicyDrop Agent " + AgentCore.Version);
+            Version inst = ServiceTool.ExeVersion(InstalledExe);
+            Console.WriteLine("PolicyDrop Agent");
+            Console.WriteLine(Tr.T("설치된 에이전트: ", "Installed agent: ") + (inst == null ? (File.Exists(InstalledExe) ? "?" : Tr.T("없음", "none")) : inst.ToString(3)) + "  (" + InstalledExe + ")");
+            Console.WriteLine(Tr.T("이 파일: ", "This file: ") + AgentCore.Version);
             Console.WriteLine(Tr.T("서비스: ", "Service: ") + (ServiceTool.Exists(AgentCore.ServiceName) ? Tr.T("설치됨", "installed") : Tr.T("없음", "not installed")));
             Console.WriteLine(Tr.T("서버 설정: ", "Server setting: ") + (st.Server ?? "-"));
             Console.WriteLine(Tr.T("연결된 서버: ", "Connected server: ") + (st.LastGoodServer ?? "-"));
@@ -154,7 +157,7 @@ namespace PolicyDrop.Agent
             Console.WriteLine();
             Console.WriteLine(Tr.T("사용법:", "Usage:"));
             Console.WriteLine("  PolicyDrop.Agent.exe --install --code XXXX-XXXX-XXXX [--server <host[:port]> | --server auto]");
-            Console.WriteLine("  PolicyDrop.Agent.exe --update     " + Tr.T("(설치된 에이전트를 이 버전으로 바꿈, 등록 유지)", "(replace the installed agent with this version, stays enrolled)"));
+            Console.WriteLine("  PolicyDrop.Agent.exe --update [--force] " + Tr.T("(설치된 에이전트를 이 버전으로 바꿈, 등록 유지. 같거나 오래된 버전이면 --force 필요)", "(replace the installed agent with this version, stays enrolled; --force for same/older)"));
             Console.WriteLine("  PolicyDrop.Agent.exe --uninstall");
             Console.WriteLine("  PolicyDrop.Agent.exe --status");
             Console.WriteLine("  PolicyDrop.Agent.exe --run        " + Tr.T("(서비스 없이 콘솔에서 실행, 시험용)", "(run in this console without the service, for testing)"));
@@ -195,7 +198,7 @@ namespace PolicyDrop.Agent
             try
             {
                 if (Has(args, "--install")) return AgentInstaller.Install(Arg(args, "--server"), Arg(args, "--code"));
-                if (Has(args, "--update")) return AgentInstaller.Update();
+                if (Has(args, "--update")) return AgentInstaller.Update(Has(args, "--force"));
                 if (Has(args, "--uninstall")) return AgentInstaller.Uninstall();
                 if (Has(args, "--run"))
                 {

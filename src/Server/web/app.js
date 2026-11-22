@@ -159,6 +159,19 @@ const L = {
     'pol.asr': 'ASR 규칙 (공격 표면 감소)', 'pol.asr.help': '정책에서 정한 규칙만 관리합니다. 처음에는 감사로 켜서 기록을 확인한 뒤 차단으로 바꾸세요. 실시간 보호가 켜져 있어야 동작하고, 일부 규칙은 Windows 버전·라이선스에 따라 동작하지 않을 수 있습니다.',
     'pol.asr.custom': '다른 규칙 (GUID)', 'pol.asr.add': 'GUID로 규칙 추가',
     'err.pol.asr': 'ASR 규칙 GUID나 동작이 올바르지 않습니다.', 'err.pol.app': '허용 앱 경로가 올바르지 않습니다.', 'err.pol.cpu': 'CPU 한도는 5~100%입니다.', 'err.cmd.minutes': '기간이 올바르지 않습니다.',
+
+    // 정책 밖 제외 자동 제거·의심 제외·감염 흔적
+    'pol.strict': '정책·대시보드로 넣지 않은 제외는 바로 지움 (공용 PC 권장)',
+    'pol.strict.help': '바이러스가 스스로 넣는 제외(예: C:\\Windows \\System32)를 몇 초 안에 지웁니다. 켜면 PC에 원래 있던 다른 제외도 지워지니, 남길 제외는 먼저 위 목록에 넣으세요. 조직 정책(그룹 정책·Intune)이 넣은 제외와 대시보드에서 넣은 제외는 그대로 둡니다.',
+    'pol.strict.state': '정책 밖 제외 자동 제거:', 'pol.preset': '권장 설정 (USB 바이러스 대비)', 'pol.preset.audit': '감사로 넣기', 'pol.preset.block': '차단으로 넣기',
+    'pol.preset.help': '정책 밖 제외 자동 제거를 켜고, ASR 규칙 "USB에서 실행되는 신뢰할 수 없는·서명 없는 프로세스 차단"과 "복사되거나 위장한 시스템 도구 사용 차단"을 넣습니다. 처음에는 감사로 넣어 정상 프로그램이 걸리지 않는지 기록을 확인한 뒤 차단으로 바꾸세요.',
+    'pol.preset.done': '권장 설정을 넣었습니다. 저장해야 적용됩니다.',
+    'ev.excl.guard': '정책 밖 {0} 제외를 지움: {1}',
+    'risk.space': '이름 끝 공백 (가짜 시스템 폴더)', 'risk.root': '드라이브 전체', 'risk.usb': '이동식 드라이브', 'risk.system': 'Windows 폴더',
+    'risk.lolbin': '시스템 도구', 'risk.ext': '실행 파일 확장자', 'risk.wild': '와일드카드',
+    'risk.badge': '의심 제외 {0}건', 'ioc.badge': '감염 흔적', 'd.ioc': '감염 흔적', 'ioc.mockdir': '가짜 시스템 폴더: {0}',
+    'd.ioc.help': 'PolicyDrop은 파일을 지우지 않습니다. 그 PC의 관리자 명령 프롬프트에서 아래 명령으로 지운 뒤 전체 검사하세요. 그 폴더를 가리키는 제외가 있으면 먼저 지우세요.',
+    'is.guard.hidden': '조직 정책이 제외 목록을 숨겨 정책 밖 제외를 확인할 수 없습니다.', 'is.guard.fail': '정책 밖 {0} 제외 "{1}"을(를) 지우지 못했습니다: {2}',
   },
   en: {
     'tab.pcs': 'PCs', 'tab.policies': 'Policies', 'tab.events': 'Events', 'tab.enroll': 'Add PCs', 'tab.settings': 'Settings',
@@ -314,6 +327,18 @@ const L = {
     'pol.asr': 'ASR rules (attack surface reduction)', 'pol.asr.help': 'Only the rules set here are managed. Start with Audit, check the events, then switch to Block. Requires real-time protection; some rules may not work on every Windows edition or license.',
     'pol.asr.custom': 'Other rule (GUID)', 'pol.asr.add': 'Add rule by GUID',
     'err.pol.asr': 'Invalid ASR rule GUID or action.', 'err.pol.app': 'Invalid allowed app path.', 'err.pol.cpu': 'The CPU limit is 5–100%.', 'err.cmd.minutes': 'Invalid duration.',
+
+    'pol.strict': 'Remove exclusions not added by the policy or the dashboard (recommended for shared PCs)',
+    'pol.strict.help': 'Removes exclusions that malware adds for itself (e.g. C:\\Windows \\System32) within seconds. Turning it on also removes other exclusions already on the PC, so add the ones to keep to the list above first. Exclusions set by organization policy (Group Policy, Intune) or from the dashboard are kept.',
+    'pol.strict.state': 'Remove outside exclusions:', 'pol.preset': 'Recommended (USB malware)', 'pol.preset.audit': 'Add as Audit', 'pol.preset.block': 'Add as Block',
+    'pol.preset.help': 'Turns on removing outside exclusions and adds the ASR rules "Block untrusted and unsigned processes that run from USB" and "Block use of copied or impersonated system tools". Start with Audit, check the events for legitimate programs, then switch to Block.',
+    'pol.preset.done': 'Recommended settings added. Save to apply.',
+    'ev.excl.guard': '{0} exclusion outside the policy removed: {1}',
+    'risk.space': 'trailing space (fake system folder)', 'risk.root': 'whole drive', 'risk.usb': 'removable drive', 'risk.system': 'Windows folder',
+    'risk.lolbin': 'system tool', 'risk.ext': 'executable extension', 'risk.wild': 'wildcard',
+    'risk.badge': '{0} suspicious exclusion(s)', 'ioc.badge': 'Signs of infection', 'd.ioc': 'Signs of infection', 'ioc.mockdir': 'Fake system folder: {0}',
+    'd.ioc.help': 'PolicyDrop does not delete files. On that PC, delete it with the command below from an elevated prompt, then run a full scan. Remove any exclusion pointing to that folder first.',
+    'is.guard.hidden': 'An organization policy hides the exclusion list, so outside exclusions cannot be checked.', 'is.guard.fail': 'Could not remove {0} exclusion "{1}" outside the policy: {2}',
   },
 };
 
@@ -344,11 +369,21 @@ function asrName(id) {
   return r ? (S.lang === 'ko' ? r[1] : r[2]) : id;
 }
 const ASR_MODES = [0, 2, 6, 1];
+// USB로 퍼지는 바이러스 대비 권장 규칙: USB의 서명 없는 실행 파일·스크립트, 복사한 시스템 도구(printui.exe 사이드로딩 등)
+const PRESET_ASR = ['b2b3f03d-6a65-4f7b-a9c7-1c7ef74a9ba4', 'c0033c00-d16d-4114-a5a0-dc9b3a7d2ceb'];
 function modeText(v) { return v == null ? '—' : t('mode.' + v) !== 'mode.' + v ? t('mode.' + v) : String(v); }
 function sevBadge(s) { return '<span class="badge ' + (s >= 4 ? 'bad' : s >= 2 ? 'warn' : '') + '">' + esc(t('sev.' + s) !== 'sev.' + s ? t('sev.' + s) : s) + '</span>'; }
 function tstText(s) { return t('tst.' + s) !== 'tst.' + s ? t('tst.' + s) : t('tst.other', s); }
 function resText(r) { return String(r || '').replace(/^[a-z]+:_/i, ''); }
 function activeThreats(s) { return ((s && s.Threats) || []).filter(x => x.Active).length; }
+// 끝 공백을 눈에 보이게 (C:\Windows \System32 → C:\Windows␣\System32)
+function showSpaces(v) { return String(v == null ? '' : v).replace(/[ .](?=\\|$)/g, m => m === ' ' ? '␣' : m); }
+// 상태의 의심 제외 "Kind|값|이유" → 이유 (없으면 null)
+function riskOf(s, kind, value) {
+  const hit = ((s && s.RiskyExcl) || []).map(x => { const i = x.indexOf('|'), j = x.lastIndexOf('|'); return [x.substring(0, i), x.substring(i + 1, j), x.substring(j + 1)]; })
+    .find(r => r[0] === kind && r[1] === value);
+  return hit ? hit[2] : null;
+}
 
 function pickLang() {
   try { const s = localStorage.getItem('pd.lang'); if (s === 'ko' || s === 'en') return s; } catch (e) { }
@@ -468,6 +503,7 @@ function issueText(s) {
     case 'asr.fail': return t('is.asr.fail', asrName(p[1]), p.slice(2).join('|'));
     case 'asr.nochange': return t('is.asr.nochange', asrName(p[1]));
     case 'cfa.fail': return t('is.cfa.fail', p[1], p.slice(2).join('|'));
+    case 'guard.fail': return t('is.guard.fail', t('kind.' + p[1]), showSpaces(p[2]), p.slice(3).join('|'));
     default: return codeText(s, 'is.');
   }
 }
@@ -480,9 +516,9 @@ function scopeOf(v) {
   return { base: v.substring(0, i) || v, scope: ctx === '\\:{ScanTrigger:OnAccess}' ? 'rt' : 'cond', ctx: ctx };
 }
 function exclLabel(kind, v) {
-  if (kind !== 'Paths') return v;
+  if (kind !== 'Paths') return showSpaces(v);
   const s = scopeOf(v);
-  return s.base + ' (' + t('scope.' + s.scope) + ')';
+  return showSpaces(s.base) + ' (' + t('scope.' + s.scope) + ')';
 }
 
 function eventText(e) {
@@ -490,6 +526,7 @@ function eventText(e) {
     case 'agent.start': return t('ev.agent.start', e.Value);
     case 'agent.error': return t('ev.agent.error', (e.Kind ? e.Kind + ': ' : '') + (e.Detail || ''));
     case 'rtp.off': return e.Detail != null && e.Detail !== '' ? t('ev.rtp.off.min', durLabel(e.Detail)) : t('ev.rtp.off');
+    case 'excl.guard': return t('ev.excl.guard', t('kind.' + e.Kind), exclLabel(e.Kind, e.Value || '')) + (e.Detail ? ' — ' + t('risk.' + e.Detail) : '');
     case 'excl.add': case 'excl.remove':
       return t('ev.' + e.Type, t('kind.' + e.Kind), exclLabel(e.Kind, e.Value || '')) + (e.Type === 'excl.add' && e.Detail ? ' (' + t('ev.excl.timed', durLabel(e.Detail)) + ')' : '');
     case 'pref.set': return t('ev.pref.set', t('pref.' + e.Kind), prefValText(e.Kind, e.Value)) + (e.Detail === 'restore' ? ' (' + t('ev.restore') + ')' : '');
@@ -528,6 +565,7 @@ function prefValText(name, v) {
 function eventClass(e) {
   if (e.Type === 'threat' || e.Type === 'threat.action' || e.Type.endsWith('.fail') || e.Type === 'agent.error' || e.Type === 'policy.issue') return 'bad';
   if (e.Type === 'threat.clean' && e.Detail) return 'bad';
+  if (e.Type === 'excl.guard') return 'bad';
   if (e.Type === 'threat.restore' || e.Type === 'scan.offline') return 'warn';
   if (e.Type === 'rtp.off' || (e.By === 'external' && (e.Type.startsWith('excl.') || e.Type.startsWith('rtp.')))) return 'warn';
   return '';
@@ -597,6 +635,9 @@ function policyCell(a) {
 }
 function workCell(a, pending) {
   const out = [];
+  const st = a.Status || {};
+  if ((st.Iocs || []).length) out.push('<span class="badge bad">' + esc(t('ioc.badge')) + '</span>');
+  if ((st.RiskyExcl || []).length) out.push('<span class="badge bad">' + esc(t('risk.badge', st.RiskyExcl.length)) + '</span>');
   const nThreat = activeThreats(a.Status);
   if (nThreat) out.push('<span class="badge bad">' + esc(t('d.threats.active', nThreat)) + '</span>');
   if (a.Status && a.Status.Busy) out.push('<span class="badge warn">' + esc(t('busy.' + a.Status.Busy)) + '</span>');
@@ -954,6 +995,7 @@ function renderDetail() {
   let pol = esc(a.PolicyName || t('pol.none'));
   if (a.PolicyId) {
     pol = '<div class="stack">' + policyCell(a) + (s.PolicyApplied ? '<span class="small muted">' + esc(t('d.policy.applied', fmtTime(s.PolicyApplied))) + '</span>' : '') + '</div>';
+    if (a.PolicyId) pol += '<span class="small">' + esc(t('pol.strict.state')) + ' <span class="badge ' + (s.PolicyStrict ? 'ok' : '') + '">' + esc(t(s.PolicyStrict ? 'prot.on' : 'prot.off')) + '</span></span>';
     if (s.PolicyIssues && s.PolicyIssues.length) pol += '<ul class="issues">' + s.PolicyIssues.map(i => '<li>' + esc(issueText(i)) + '</li>').join('') + '</ul>';
   }
   $('#d-status').innerHTML =
@@ -964,6 +1006,12 @@ function renderDetail() {
     kv('d.quick', esc(s.QuickScanEnd ? fmtFull(s.QuickScanEnd) : t('never'))) +
     kv('d.full', esc(s.FullScanEnd ? fmtFull(s.FullScanEnd) : t('never'))) +
     kv('d.policy', pol) +
+    ((s.Iocs || []).length ? kv('d.ioc', s.Iocs.map(x => {
+      const p = x.substring(x.indexOf('|') + 1);
+      return '<div class="stack"><span class="error">' + esc(t('ioc.mockdir', showSpaces(p))) + '</span>' +
+        '<span class="small muted">' + esc(t('d.ioc.help')) + '</span>' +
+        '<code class="mono small">' + esc('rmdir /s /q "\\\\?\\' + p.replace(/\\$/, '') + '"') + '</code></div>';
+    }).join('')) : '') +
     (s.Busy ? kv('d.busy', '<span class="badge warn">' + esc(t('busy.' + s.Busy)) + '</span>') : '') +
     kv('d.os', esc((s.OsName || '—') + (s.OsBuild ? ' (' + s.OsBuild + ')' : ''))) +
     kv('d.user', esc(s.User || '—')) +
@@ -979,15 +1027,17 @@ function renderDetail() {
       list = list || [];
       return '<h3 class="small muted">' + esc(t(label)) + ' (' + list.length + ')</h3>' +
         (list.length ? '<ul class="excl-list">' + list.map(v => {
-          let txt = esc(v), tag = '';
+          let txt = esc(showSpaces(v)), tag = '';
           if (k === 'Paths') {
             const sc = scopeOf(v);
-            txt = esc(sc.base);
+            txt = esc(showSpaces(sc.base));
             tag = '<span class="badge ' + (sc.scope === 'rt' ? 'ok' : '') + '">' + esc(t('scope.' + sc.scope)) + '</span>';
           }
           const norm = x => String(x || '').trim().replace(/\\+$/, '').toLowerCase();
           const timed = (s.TimedExcl || []).find(te => te.Kind === k && norm(te.Value) === norm(v));
           if (timed) tag += '<span class="badge warn">' + esc(t('d.excl.until', fmtTime(timed.Until))) + '</span>';
+          const risk = riskOf(s, k, v);
+          if (risk) tag += '<span class="badge bad">' + esc(t('risk.' + risk)) + '</span>';
           return '<li><span class="v mono">' + txt + '</span>' + tag + '<button type="button" class="icon danger" data-d="excl-remove" data-kind="' + k + '" data-value="' + esc(v) + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></li>';
         }).join('') + '</ul>' : '<p class="muted small">' + esc(t('d.excl.none')) + '</p>');
     };
@@ -1035,7 +1085,7 @@ async function showPolicies() {
     '<p class="muted">' + esc(t('pol.help')) + '</p><div class="split"><nav class="list-nav" id="pol-list"></nav><div id="pol-edit"></div></div>';
   $('#pol-new').addEventListener('click', () => {
     if (S.editDirty && !confirm(t('pol.discard'))) return;
-    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null });
+    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, StrictExclusions: false, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null });
   });
   $('#pol-list').addEventListener('click', e => {
     const b = e.target.closest('[data-pol]');
@@ -1076,6 +1126,8 @@ function editPolicy(p) {
     '<p class="small muted">' + esc(t('pol.rtp.help')) + '</p>' +
     '<h3>' + esc(t('pol.excl')) + '</h3><p class="small muted">' + esc(t('pol.excl.help')) + '</p><div class="excl-rows" id="p-excl"></div>' +
     '<p><button type="button" id="p-excl-add">' + esc(t('pol.excl.add')) + '</button></p>' +
+    '<label class="check"><input type="checkbox" id="p-strict"' + (p.StrictExclusions ? ' checked' : '') + '>' + esc(t('pol.strict')) + '</label>' +
+    '<p class="small muted">' + esc(t('pol.strict.help')) + '</p>' +
     '<h3>' + esc(t('pol.sched')) + '</h3><label class="check"><input type="checkbox" id="p-sch"' + (p.Schedule ? ' checked' : '') + '>' + esc(t('pol.sched')) + '</label>' +
     '<div class="row" id="p-sch-fields"><label class="field"><span>' + esc(t('pol.sched.day')) + '</span><select id="p-day">' + days + '</select></label>' +
     '<label class="field"><span>' + esc(t('pol.sched.time')) + '</span><input type="time" id="p-time" value="' + minutesToHm(sch.TimeMinutes) + '"></label>' +
@@ -1101,6 +1153,14 @@ function editPolicy(p) {
   renderPolicyExcl();
   renderPolicyApps();
   renderPolicyAsrCustom();
+  f.addEventListener('click', e => {
+    const b = e.target.closest('[data-preset]');
+    if (!b) return;
+    $('#p-strict').checked = true;
+    PRESET_ASR.forEach(id => { const sel = $('[data-asr="' + id + '"]'); if (sel) sel.value = b.dataset.preset; });
+    dirty();
+    toast(t('pol.preset.done'));
+  });
   $('#p-apps-add').addEventListener('click', () => { readPolicyApps(); S.edit.CfaApps.push(''); renderPolicyApps(); dirty(); const ins = $$('#p-apps input'); if (ins.length) ins[ins.length - 1].focus(); });
   $('#p-apps').addEventListener('click', e => { const b = e.target.closest('[data-rm-app]'); if (!b) return; readPolicyApps(); S.edit.CfaApps.splice(+b.dataset.rmApp, 1); renderPolicyApps(); dirty(); });
   $('#p-asr-add').addEventListener('click', () => { readPolicyAsrCustom(); S.editAsrCustom.push({ Id: '', Action: 2 }); renderPolicyAsrCustom(); dirty(); const ins = $$('#p-asr-custom input'); if (ins.length) ins[ins.length - 1].focus(); });
@@ -1149,6 +1209,8 @@ function protEditorHtml(p) {
     field('prot.cpu', cpu, 'pol.cpu.help') +
     field('prot.rem', rem, 'pol.rem.help') +
     '<h3>' + esc(t('pol.asr')) + '</h3><p class="small muted">' + esc(t('pol.asr.help')) + '</p>' +
+    '<div class="note"><strong>' + esc(t('pol.preset')) + '</strong><p class="small">' + esc(t('pol.preset.help')) + '</p>' +
+    '<div class="row"><button type="button" data-preset="2">' + esc(t('pol.preset.audit')) + '</button><button type="button" data-preset="1">' + esc(t('pol.preset.block')) + '</button></div></div><p></p>' +
     '<div class="table-wrap"><table><tbody id="p-asr">' + ASR_RULES.map(r =>
       '<tr><td class="small">' + esc(S.lang === 'ko' ? r[1] : r[2]) + '<br><span class="muted mono">' + esc(r[0]) + '</span></td>' +
       '<td>' + modeSelect('asr-' + r[0], cur[r[0]] == null ? null : cur[r[0]], ASR_MODES).replace('<select ', '<select data-asr="' + r[0] + '" aria-label="' + esc(r[2]) + '" ') + '</td></tr>').join('') +
@@ -1212,6 +1274,7 @@ async function savePolicy() {
   p.Name = $('#p-name').value.trim();
   if (!p.Name) { toast(t('err.pol.name'), true); return; }
   p.EnforceRealtime = $('#p-rtp').checked;
+  p.StrictExclusions = $('#p-strict').checked;
   p.Exclusions = p.Exclusions.filter(x => x.Value);
   if ($('#p-sch').checked) {
     const tm = ($('#p-time').value || '02:00').split(':');

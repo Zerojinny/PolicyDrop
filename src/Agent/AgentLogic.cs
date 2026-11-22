@@ -220,6 +220,96 @@ namespace PolicyDrop.Agent
         }
     }
 
+    // ===== 의심스러운 제외·감염 흔적 =====
+    static class ExclusionRisk
+    {
+        // 바이러스가 자기를 숨기려고 흔히 제외하는 프로세스(시스템 도구)와 실행 가능한 확장자
+        static readonly string[] RiskyProcs = { "powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "cscript.exe", "mshta.exe", "rundll32.exe",
+                                                "regsvr32.exe", "msiexec.exe", "explorer.exe", "svchost.exe", "printui.exe", "conhost.exe", "schtasks.exe" };
+        static readonly string[] RiskyExts = { "exe", "dll", "scr", "com", "pif", "bat", "cmd", "vbs", "vbe", "js", "jse", "wsf", "ps1", "lnk", "hta", "msi", "sys" };
+
+        // 경로 조각 끝에 공백·점 (예: "C:\Windows \System32" — 진짜 시스템 폴더처럼 보이게 만든 가짜 폴더)
+        public static bool HasMockSegment(string path)
+        {
+            foreach (string seg in (path ?? "").Split('\\', '/'))
+                if (IsMockName(seg)) return true;
+            return false;
+        }
+
+        public static bool IsMockName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name == "." || name == "..") return false;
+            if (name.Length == 2 && name[1] == ':') return false;
+            char c = name[name.Length - 1];
+            return c == ' ' || c == '.';
+        }
+
+        static string DriveOf(string p)
+        {
+            return p.Length >= 2 && p[1] == ':' && char.IsLetter(p[0]) ? char.ToUpperInvariant(p[0]) + ":" : null;
+        }
+
+        static bool Under(string p, string dir)
+        {
+            if (string.IsNullOrEmpty(dir)) return false;
+            dir = dir.TrimEnd('\\');
+            return p.Equals(dir, StringComparison.OrdinalIgnoreCase) || p.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // 의심 이유 (없으면 null). removableDrives = "E:" 같은 이동식 드라이브, windir = C:\Windows
+        public static string Check(string kind, string value, ICollection<string> removableDrives, string windir)
+        {
+            string v = value ?? "";
+            if (kind == "Extensions")
+            {
+                string e = v.Trim().TrimStart('*').TrimStart('.').ToLowerInvariant();
+                return Array.IndexOf(RiskyExts, e) >= 0 ? "ext" : null;
+            }
+            string p = kind == "Paths" ? ExclusionScope.BasePath(v) ?? "" : v;
+            if (HasMockSegment(p)) return "space";
+            string t = p.Trim();
+            string drive = DriveOf(t);
+            if (drive != null && removableDrives != null && removableDrives.Contains(drive)) return "usb";
+            if (kind == "Processes")
+            {
+                int s = t.LastIndexOf('\\');
+                string name = (s >= 0 ? t.Substring(s + 1) : t).ToLowerInvariant();
+                return Array.IndexOf(RiskyProcs, name) >= 0 ? "lolbin" : null;
+            }
+            if (t == "*" || t.Length <= 3 && drive != null) return "root";                 // 드라이브 전체
+            if (t.IndexOf('*') >= 0 || t.IndexOf('?') >= 0) return "wild";
+            if (Under(t, windir)) return "system";
+            return null;
+        }
+    }
+
+    // 정책 밖 제외 자동 제거: 지금 있는 제외 중 허용 목록(정책·시간 제한·대시보드·조직 정책)에 없는 것
+    static class ExclusionGuard
+    {
+        public static List<OwnedExclusion> Unauthorized(Dictionary<string, string[]> current, IEnumerable<OwnedExclusion> allowed)
+        {
+            var allow = new List<OwnedExclusion>(allowed);
+            var r = new List<OwnedExclusion>();
+            if (current == null) return r;
+            foreach (var kv in current)
+            {
+                if (!PolicyPlan.ValidKind(kv.Key) || kv.Value == null) continue;
+                foreach (string v in kv.Value)
+                {
+                    if (string.IsNullOrEmpty(v)) continue;
+                    bool ok = false;
+                    // 끝 공백 경로("C:\Windows ")는 비교할 때 공백이 잘려 "C:\Windows"와 같아 보이므로, 글자 그대로 같을 때만 허용
+                    bool mock = ExclusionRisk.HasMockSegment(v);
+                    foreach (OwnedExclusion a in allow)
+                        if (PolicyPlan.Same(a.Kind, a.Value, kv.Key, v) &&
+                            (!mock || string.Equals((a.Value ?? "").TrimEnd('\\'), v.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) { ok = true; break; }
+                    if (!ok) r.Add(new OwnedExclusion { Kind = kv.Key, Value = v });
+                }
+            }
+            return r;
+        }
+    }
+
     // ===== 시간 제한 제외 =====
     static class TimedPlan
     {

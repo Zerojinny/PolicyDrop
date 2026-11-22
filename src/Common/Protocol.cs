@@ -69,6 +69,7 @@ namespace PolicyDrop
         public bool? PolicyCompliant;
         public List<string> PolicyIssues;
         public long? PolicyApplied;
+        public bool PolicyStrict;               // 에이전트가 정책 밖 제외 자동 제거를 실제로 적용 중
         public long BootTime;
 
         // 보호 설정 (읽지 못하면 null)
@@ -81,6 +82,8 @@ namespace PolicyDrop
         public List<AsrRule> Asr;               // ASR 규칙 (설정된 것만)
         public List<ThreatInfo> Threats;        // 최근 위협 (새것부터)
         public List<TimedExclusion> TimedExcl;  // 시간이 지나면 지울 제외
+        public List<string> RiskyExcl;          // 의심스러운 제외 "Kind|값|이유" (이유: space / root / usb / system / lolbin / ext / wild)
+        public List<string> Iocs;               // 감염 흔적 "mockdir|C:\Windows \" (가짜 시스템 폴더)
     }
 
     class AsrRule
@@ -141,6 +144,7 @@ namespace PolicyDrop
     //   sig.done (Value = 새 버전), sig.fail
     //   policy.applied (Value = 정책 이름), policy.issue (Detail = 문제)
     //   threat.clean (Detail = 결과), threat.restore (Value = 위협 이름, Detail = 경로), scan.offline
+    //   excl.guard (정책 밖 제외를 지움: Kind, Value, Detail = 의심 이유 또는 null)
 
     class AgentCommand
     {
@@ -171,6 +175,7 @@ namespace PolicyDrop
         public long Updated;
         public bool EnforceRealtime;                    // 꺼져 있으면 다시 켬 (서버 명령으로 끈 기간 제외)
         public List<PolicyExclusion> Exclusions;
+        public bool StrictExclusions;                   // 정책·대시보드로 넣지 않은 제외는 바로 지움 (바이러스가 스스로 넣는 제외 막기)
         public ScheduleSpec Schedule;                   // null = 예약 검사는 관리 안 함
         public int SigMaxAgeDays;                       // 0 = 관리 안 함. 이보다 오래되면 업데이트
 

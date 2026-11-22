@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.2";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -44,6 +44,8 @@ namespace PolicyDrop.Agent
         string offlineAfter;         // 이 결과를 서버에 보낸 뒤 오프라인 검사 (다시 시작)
 
         bool policyDue = true;
+        volatile bool eventsNow;     // Defender 이벤트가 새로 들어옴 → 다음 점검에서 바로 읽음
+        System.Diagnostics.Eventing.Reader.EventLogWatcher watcher;
         bool unenrolled;
         long lastPolicyRun;
         long nextEventRead;
@@ -66,10 +68,31 @@ namespace PolicyDrop.Agent
             tickThread.Start();
             workThread.Start();
             syncThread.Start();
+            StartWatcher();
+        }
+
+        // 제외 변경(5007)·위협(1116/1117)을 10초 점검을 기다리지 않고 바로 처리 (바이러스가 넣은 제외를 빨리 지우려고)
+        void StartWatcher()
+        {
+            try
+            {
+                var q = new System.Diagnostics.Eventing.Reader.EventLogQuery("Microsoft-Windows-Windows Defender/Operational",
+                    System.Diagnostics.Eventing.Reader.PathType.LogName, "*[System[(EventID=5007 or EventID=1116 or EventID=1117)]]");
+                watcher = new System.Diagnostics.Eventing.Reader.EventLogWatcher(q);
+                watcher.EventRecordWritten += (s, e) =>
+                {
+                    if (e.EventRecord != null) e.EventRecord.Dispose();
+                    eventsNow = true;
+                    tickEv.Set();
+                };
+                watcher.Enabled = true;
+            }
+            catch (Exception ex) { log.Write("event watcher unavailable (10 s polling only): " + ex.Message); }
         }
 
         public void Stop()
         {
+            try { if (watcher != null) { watcher.Enabled = false; watcher.Dispose(); } } catch { }
             stopEv.Set();
             tx.AbortWait();
             if (syncThread != null) syncThread.Join(5000);
@@ -148,7 +171,8 @@ namespace PolicyDrop.Agent
                         Acks = sentAcks,
                         Status = needStatus ? status : null,
                         PolicyId = st.Policy == null ? null : st.Policy.Id,
-                        PolicyVersion = st.Policy == null ? 0 : st.Policy.Version,
+                        // 다른(예전) 에이전트가 받은 정책이면 버전 0으로 보고 → 서버가 정책 전체를 다시 보냄
+                        PolicyVersion = st.Policy == null || PolicyStale(st) ? 0 : st.Policy.Version,
                     };
                     if (needStatus) sentStatusJson = statusJson;
                     req.Wait = nEvents == 0 && sentResults.Count == 0 && sentAcks.Count == 0 && !needStatus;
@@ -279,6 +303,8 @@ namespace PolicyDrop.Agent
             return false;
         }
 
+        public static bool PolicyStale(AgentState s) { return s.Policy != null && s.PolicyAgentVersion != Version; }
+
         void HandleResponse(SyncResponse resp)
         {
             if (resp.Commands != null)
@@ -301,10 +327,11 @@ namespace PolicyDrop.Agent
             {
                 lock (gate)
                 {
-                    if (st.Policy == null || st.Policy.Id != resp.Policy.Id || st.Policy.Version != resp.Policy.Version)
+                    if (st.Policy == null || st.Policy.Id != resp.Policy.Id || st.Policy.Version != resp.Policy.Version || PolicyStale(st))
                     {
                         log.Write("policy received: " + resp.Policy.Name + " v" + resp.Policy.Version);
                         st.Policy = resp.Policy;
+                        st.PolicyAgentVersion = Version;
                         policyDue = true;
                         stateDirty = true;
                         tickEv.Set();
@@ -360,8 +387,9 @@ namespace PolicyDrop.Agent
             foreach (TimedExclusion te in dueExcl) ExpireTimed(te);
 
             // 2) Defender 이벤트 로그
-            if (now >= nextEventRead)
+            if (eventsNow || now >= nextEventRead)
             {
+                eventsNow = false;
                 nextEventRead = now + 10000;
                 try
                 {
@@ -375,6 +403,9 @@ namespace PolicyDrop.Agent
                     }
                     foreach (AgentEvent e in evs) log.Write("defender " + e.Type + " " + (e.Kind ?? "") + " " + (e.Value ?? ""));
                     if (evs.Exists(e => e.Type.StartsWith("threat", StringComparison.Ordinal))) StatusCollector.ForceThreats = true;
+                    // 정책 밖 제외 자동 제거: 밖에서 제외가 들어오면 5분을 기다리지 않고 이번 점검에서 정책을 돌림
+                    if (evs.Exists(e => e.Type == "excl.add" && e.By == "external"))
+                        lock (gate) if (st.Policy != null && st.Policy.StrictExclusions) policyDue = true;
                     if (evs.Count > 0) { statusDirty = true; Wake(); }
                 }
                 catch { nextEventRead = now + 60000; }
@@ -492,6 +523,18 @@ namespace PolicyDrop.Agent
             }
             if (desired.Count > 0 && ManagedPolicy.LocalExclusionsIgnored()) issues.Add("excl.ignored");
 
+            // 정책 밖 제외 자동 제거
+            if (p != null && p.StrictExclusions)
+            {
+                if (current == null) issues.Add("guard.hidden");
+                else
+                {
+                    var handled = new List<OwnedExclusion>(newOwned);
+                    handled.AddRange(plan.Remove);   // 방금 정책이 지운 것 (current는 지우기 전 목록)
+                    GuardExclusions(current, desired, handled, issues);
+                }
+            }
+
             // 보호 설정·ASR·랜섬웨어 보호 허용 앱 (정책이 없어도 돌림: 정책에서 빠진 것을 되돌리려고)
             ApplyProtection(p, issues);
 
@@ -562,6 +605,34 @@ namespace PolicyDrop.Agent
                 if (issues.Count == 0) Emit("policy.applied", null, p.Name, "v" + p.Version, "policy");
                 else Emit("policy.issue", null, p.Name, string.Join("\n", issues.ToArray()), "policy");
             }
+        }
+
+        // 허용: 정책 항목, 정책이 넣은 것, 시간 제한 제외, 대시보드에서 넣은 것, 조직 정책이 넣은 것
+        void GuardExclusions(Dictionary<string, string[]> current, List<OwnedExclusion> desired, List<OwnedExclusion> owned, List<string> issues)
+        {
+            var allowed = new List<OwnedExclusion>(desired);
+            allowed.AddRange(owned);
+            lock (gate)
+            {
+                foreach (TimedExclusion te in st.TimedExcl) allowed.Add(new OwnedExclusion { Kind = te.Kind, Value = te.Value });
+                allowed.AddRange(st.ServerExcl);
+            }
+            foreach (string k in PolicyPlan.Kinds)
+                foreach (string v in ManagedPolicy.OrgExclusions(k)) allowed.Add(new OwnedExclusion { Kind = k, Value = v });
+
+            List<string> usb = StatusCollector.RemovableDrives();
+            string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            foreach (OwnedExclusion x in ExclusionGuard.Unauthorized(current, allowed))
+            {
+                try
+                {
+                    self.Record("remove", x.Kind, x.Value, Time.NowMs());
+                    Defender.SetExclusion(x.Kind, x.Value, false);
+                    Emit("excl.guard", x.Kind, x.Value, ExclusionRisk.Check(x.Kind, x.Value, usb, windir), "policy");
+                }
+                catch (Exception ex) { issues.Add("guard.fail|" + x.Kind + "|" + x.Value + "|" + ex.Message); }
+            }
+            StatusCollector.ForceThreats = true;   // 감염 흔적도 바로 다시 확인
         }
 
         static object PrefValue(string name, long v)
@@ -882,7 +953,11 @@ namespace PolicyDrop.Agent
             lock (gate)
             {
                 if (minutes > 0) TimedPlan.Put(st.TimedExcl, c.Kind, v, now + minutes * 60000L);
-                else TimedPlan.Drop(st.TimedExcl, c.Kind, v);   // 계속 두기로 바뀜
+                else
+                {
+                    TimedPlan.Drop(st.TimedExcl, c.Kind, v);   // 계속 두기로 바뀜
+                    if (!st.ServerExcl.Exists(o => PolicyPlan.Same(o.Kind, o.Value, c.Kind, v))) st.ServerExcl.Add(new OwnedExclusion { Kind = c.Kind, Value = v });
+                }
                 stateDirty = true;
                 SaveLocked();   // 지울 시각은 바로 저장
             }
@@ -894,7 +969,8 @@ namespace PolicyDrop.Agent
         {
             string err = CheckValue(c);
             if (err != null) return Fail(c, err);
-            string v = c.Value.Trim();
+            // 앞뒤 공백을 자르지 않음: 바이러스가 넣은 "C:\Windows " 같은 값은 글자 그대로 지워야 함
+            string v = c.Value;
             try
             {
                 self.Record("remove", c.Kind, v, Time.NowMs());
@@ -904,6 +980,7 @@ namespace PolicyDrop.Agent
             lock (gate)
             {
                 st.Owned.RemoveAll(o => PolicyPlan.Same(o.Kind, o.Value, c.Kind, v));
+                st.ServerExcl.RemoveAll(o => PolicyPlan.Same(o.Kind, o.Value, c.Kind, v));
                 TimedPlan.Drop(st.TimedExcl, c.Kind, v);
                 stateDirty = true;
             }

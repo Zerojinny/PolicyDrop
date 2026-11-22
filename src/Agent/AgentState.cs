@@ -25,6 +25,8 @@ namespace PolicyDrop.Agent
 
         // 정책
         public Policy Policy;           // 서버가 내려 준 정책 (서버에 못 닿아도 계속 지킴)
+        public string PolicyAgentVersion;   // 정책을 받아 저장한 에이전트 버전. 지금 버전과 다르면 정책을 다시 받음
+                                            // (예전 에이전트는 모르는 정책 항목을 버리고 저장하므로)
         public List<OwnedExclusion> Owned = new List<OwnedExclusion>();
         public long? PolicyApplied;
         public bool? PolicyCompliant;
@@ -33,6 +35,9 @@ namespace PolicyDrop.Agent
         public List<PrefOriginal> PrefOriginals = new List<PrefOriginal>();     // 정책이 바꾼 보호 설정의 원래 값
         public List<OwnedAsr> OwnedAsr = new List<OwnedAsr>();                  // 정책이 바꾼 ASR 규칙
         public List<OwnedExclusion> OwnedCfaApps = new List<OwnedExclusion>();  // 정책이 넣은 랜섬웨어 보호 허용 앱 (Kind = "CfaApps")
+
+        // 대시보드에서 기간 없이 넣은 제외 (정책 밖 제외 자동 제거에서 빼 줌)
+        public List<OwnedExclusion> ServerExcl = new List<OwnedExclusion>();
 
         // 시간 제한 제외 (서버 명령). 시각이 지나면 지움
         public List<TimedExclusion> TimedExcl = new List<TimedExclusion>();
@@ -90,6 +95,7 @@ namespace PolicyDrop.Agent
             if (st.OwnedAsr == null) st.OwnedAsr = new List<OwnedAsr>();
             if (st.OwnedCfaApps == null) st.OwnedCfaApps = new List<OwnedExclusion>();
             if (st.TimedExcl == null) st.TimedExcl = new List<TimedExclusion>();
+            if (st.ServerExcl == null) st.ServerExcl = new List<OwnedExclusion>();
             return st;
         }
 

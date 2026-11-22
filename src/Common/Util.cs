@@ -277,7 +277,42 @@ namespace PolicyDrop
 
         // 서비스를 멈추고 → 실행 파일을 바꾸고 → 다시 시작. 데이터·설정은 그대로.
         // 바꾸거나 시작하는 데 실패하면 이전 파일(.old)로 되돌려 다시 시작함. 성공하면 null, 실패하면 이유.
-        public static string UpdateFiles(string service, string installDir, string[] sources, Action<string> say)
+        // exe의 PolicyDrop 버전. 파일 버전(1.2.1부터) → 없으면 exe 안의 버전 문자열(예전 빌드). 모르면 null
+        public static Version ExeVersion(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return null;
+                Version v;
+                string fv = FileVersionInfo.GetVersionInfo(path).FileVersion;
+                // 예전 빌드는 파일 버전이 0.0.0.0 → 없는 것으로 보고 문자열에서 찾음
+                if (!string.IsNullOrEmpty(fv) && Version.TryParse(fv, out v) && (v.Major > 0 || v.Minor > 0 || v.Build > 0)) return new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+                byte[] b = File.ReadAllBytes(path);
+                var found = new HashSet<string>();
+                foreach (int off in new[] { 0, 1 })
+                {
+                    string t = Encoding.Unicode.GetString(b, off, b.Length - off);
+                    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(t, @"(?<![0-9.])[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,3}(?![0-9.])"))
+                        found.Add(m.Value);
+                }
+                if (found.Count == 1) foreach (string s in found) if (Version.TryParse(s, out v)) return v;
+            }
+            catch { }
+            return null;
+        }
+
+        static string Ver(Version v) { return v == null ? "?" : v.ToString(3); }
+
+        // 바꿀 판단: 새 파일이 설치본보다 오래되었거나 같으면 멈춤 (force면 그래도 진행). 진행해도 되면 null
+        public static string CheckVersions(Version installed, Version incoming, bool force)
+        {
+            if (force || installed == null || incoming == null) return null;
+            if (incoming < installed) return "older";
+            if (incoming == installed) return "same";
+            return null;
+        }
+
+        public static string UpdateFiles(string service, string installDir, string[] sources, bool force, Action<string> say)
         {
             if (!Exists(service)) return Tr.T("서비스가 설치되어 있지 않습니다. --install 로 설치하세요.", "The service is not installed. Use --install.");
             var pairs = new List<KeyValuePair<string, string>>();
@@ -291,6 +326,17 @@ namespace PolicyDrop
             if (pairs.Count == 0)
                 return Tr.T("설치된 파일 자체를 실행했습니다. 새로 빌드한 exe(예: bin\\)에서 --update 를 실행하세요.",
                             "You ran the installed copy itself. Run --update from the new build (e.g. bin\\).");
+
+            // 버전 확인: 예전 exe로 덮어쓰는 실수를 막음 (첫 파일 = 이 프로그램)
+            Version inst = ExeVersion(pairs[0].Value), inc = ExeVersion(pairs[0].Key);
+            say(Path.GetFileName(pairs[0].Value) + ": " + Ver(inst) + " → " + Ver(inc));
+            string vc = CheckVersions(inst, inc, force);
+            if (vc == "same")
+                return Tr.T("설치된 것과 같은 버전(" + Ver(inst) + ")입니다. 새 exe인지 확인하세요 (대시보드의 \"에이전트 받기\"는 서버 버전과 같은 에이전트를 줍니다). 그래도 바꾸려면 --force.",
+                            "Same version as installed (" + Ver(inst) + "). Check that this is the new exe (\"Download agent\" in the dashboard gives the server's version). Use --force to replace anyway.");
+            if (vc == "older")
+                return Tr.T("이 exe(" + Ver(inc) + ")가 설치된 버전(" + Ver(inst) + ")보다 오래되었습니다. 새 exe를 쓰세요. 그래도 바꾸려면 --force.",
+                            "This exe (" + Ver(inc) + ") is older than the installed one (" + Ver(inst) + "). Use the new exe, or --force to replace anyway.");
 
             say(Tr.T("서비스를 멈추는 중...", "Stopping the service..."));
             if (!StopAndWait(service))
