@@ -1,0 +1,1361 @@
+'use strict';
+// PolicyDrop 대시보드. 빌드 도구 없이 쓰는 순수 JS (서버 exe에 포함됨)
+
+// ===== 문구 =====
+const L = {
+  ko: {
+    'tab.pcs': 'PC', 'tab.policies': '정책', 'tab.events': '기록', 'tab.enroll': 'PC 추가', 'tab.settings': '설정',
+    'logout': '로그아웃',
+    'login.title': '대시보드 로그인', 'login.pw': '비밀번호', 'login.go': '로그인',
+    'setup.title': '대시보드 비밀번호 정하기', 'setup.desc': '처음 실행입니다. 이 대시보드에 쓸 비밀번호를 정하세요 (8자 이상).',
+    'setup.pw2': '비밀번호 확인', 'setup.go': '정하고 시작', 'setup.mismatch': '두 비밀번호가 다릅니다.',
+    'setup.remote': '처음 비밀번호는 서버 PC에서만 정할 수 있습니다. 서버 PC에서 http://localhost:{0}/ 을 여세요.',
+    'err.login': '로그인이 필요합니다.', 'err.login.wrong': '비밀번호가 틀렸습니다.', 'err.login.locked': '여러 번 틀려 5분 동안 잠겼습니다.',
+    'err.pw.short': '비밀번호는 8자 이상이어야 합니다.', 'err.pw.long': '비밀번호가 너무 깁니다.',
+    'err.csrf': '세션이 바뀌었습니다. 새로 고침하세요.', 'err.network': '서버에 연결할 수 없습니다.',
+    'err.cmd.value': '값이 비었거나 올바르지 않습니다.', 'err.cmd.path': '검사할 경로를 입력하세요.', 'err.pol.name': '정책 이름을 입력하세요.',
+    'err.name': '이름을 확인하세요 (1~64자).', 'err.generic': '실패했습니다: {0}',
+
+    'pcs.title': 'PC', 'pcs.count': '{0}대 · 온라인 {1}대', 'pcs.empty': '아직 등록된 PC가 없습니다. "PC 추가" 탭에서 에이전트를 설치하세요.',
+    'pcs.sel': '{0}대 선택', 'pcs.selnone': 'PC를 골라 한꺼번에 실행할 수 있습니다',
+    'col.name': '이름', 'col.conn': '연결', 'col.rtp': '실시간 보호', 'col.sig': '보호 업데이트', 'col.scan': '마지막 검사', 'col.policy': '정책', 'col.work': '진행',
+    'act.on': '실시간 보호 켜기', 'act.off': '실시간 보호 끄기…', 'act.quick': '빠른 검사', 'act.full': '전체 검사', 'act.sig': '보호 업데이트',
+    'act.assign': '정책 지정…', 'act.assign.none': '(정책 없음)', 'act.refresh': '상태 새로 고침', 'act.custom': '이 경로 검사',
+    'dur.30': '30분', 'dur.60': '1시간', 'dur.120': '2시간', 'dur.240': '4시간', 'dur.0': '직접 켤 때까지',
+    'confirm.off': '{0}대의 실시간 보호를 끕니다 ({1}).\n기간이 지나면 에이전트가 스스로 다시 켭니다.\n\n계속할까요?',
+    'confirm.off.0': '{0}대의 실시간 보호를 끕니다 (직접 켤 때까지).\n대시보드에서 켤 때까지 꺼져 있습니다.\n\n계속할까요?',
+    'confirm.full': '{0}대에서 전체 검사를 시작합니다. 몇 시간 걸릴 수 있고 PC가 느려질 수 있습니다. 계속할까요?',
+    'confirm.assign': '{0}대에 정책 "{1}"을(를) 지정합니다. 계속할까요?',
+    'confirm.unassign': '{0}대의 정책을 해제합니다. 정책으로 넣은 제외는 각 PC에서 지워집니다. 계속할까요?',
+    'sent': '명령을 보냈습니다 ({0}대).', 'saved': '저장했습니다.',
+
+    'online': '온라인', 'offline': '오프라인', 'seen': '{0} 전',
+    'rtp.on': '켜짐', 'rtp.off': '꺼짐', 'rtp.unknown': '알 수 없음', 'rtp.until': '{0}에 다시 켜짐', 'rtp.indef': '직접 켤 때까지',
+    'tamper': '변조 방지', 'tamper.on': '변조 방지 켜짐 — 끌 수 없음', 'rtp.locked': '조직 정책: {0}로 고정',
+    'sig.age': '{0}일 지남', 'sig.today': '오늘', 'never': '없음',
+    'scan.quick': '빠른 검사', 'scan.full': '전체 검사', 'scan.custom': '사용자 지정 검사', 'scan.other': '검사',
+    'pol.none': '없음', 'pol.ok': '적용됨', 'pol.issue': '문제 {0}건', 'pol.sync': '전달 중', 'pol.wait': '적용 대기',
+    'busy.scan:quick': '빠른 검사 중', 'busy.scan:full': '전체 검사 중', 'busy.scan:custom': '검사 중', 'busy.sigupdate': '업데이트 중',
+    'pending': '명령 {0}건 대기',
+
+    'd.close': '닫기', 'd.rename': '이름 바꾸기', 'd.rename.prompt': '새 이름', 'd.status': '상태', 'd.actions': '동작',
+    'd.os': 'Windows', 'd.user': '로그온 사용자', 'd.ip': 'IP 주소', 'd.agent': '에이전트', 'd.enrolled': '등록', 'd.lastseen': '마지막 접속',
+    'd.rtp': '실시간 보호', 'd.sig': '보호 업데이트', 'd.engine': '엔진 / 플랫폼', 'd.quick': '마지막 빠른 검사', 'd.full': '마지막 전체 검사',
+    'd.policy': '정책', 'd.policy.applied': '{0} 적용', 'd.busy': '진행 중', 'd.custom.ph': '예: D:\\Backup',
+    'd.excl': '검사 제외', 'd.excl.paths': '폴더·파일', 'd.excl.procs': '프로세스', 'd.excl.exts': '확장자', 'd.excl.none': '없음',
+    'd.excl.hidden': '조직 정책이 제외 목록을 숨겨 볼 수 없습니다.', 'd.excl.ignored': '조직 정책이 로컬 제외를 무시하도록 설정되어 있어, 추가해도 적용되지 않습니다.',
+    'd.excl.add': '추가', 'd.excl.value.ph': '경로, 프로세스 이름 또는 확장자', 'd.excl.rt': '실시간 보호에서만 제외 (권장)',
+    'd.excl.rt.help': '복사·열기 때만 건너뛰고 수동·예약 검사는 합니다. Defender 플랫폼 4.18.2205.7 이상.',
+    'd.excl.remove': '제거', 'd.excl.confirm': '이 제외를 제거할까요?\n{0}',
+    'scope.rt': '실시간만', 'scope.all': '모든 검사', 'scope.cond': '조건부',
+    'd.cmds': '명령 기록', 'd.events': '최근 기록', 'd.danger': 'PC 제거',
+    'd.unenroll': '에이전트 해제 후 제거', 'd.unenroll.help': '에이전트가 끈 실시간 보호를 켜고 정책으로 넣은 제외를 지운 뒤, 서비스를 스스로 지웁니다. PC가 온라인이어야 합니다.',
+    'd.unenroll.confirm': '"{0}"의 에이전트를 해제하고 목록에서 제거할까요?',
+    'd.forget': '목록에서만 삭제', 'd.forget.help': 'PC에 연결할 수 없을 때. 에이전트는 남아 있고 서버가 거부합니다. PC에서 PolicyDrop.Agent.exe --uninstall 로 지우세요.',
+    'd.forget.confirm': '"{0}"을(를) 목록에서 삭제할까요? 에이전트는 PC에 남습니다.',
+    'col.time': '시각', 'col.cmd': '명령', 'col.state': '상태', 'col.result': '결과', 'col.pc': 'PC', 'col.event': '내용', 'col.by': '주체',
+    'st.pending': '대기', 'st.sent': '전달함', 'st.running': '실행 중', 'st.done': '완료', 'st.failed': '실패', 'st.expired': '만료', 'st.expired.help': 'PC가 15분 안에 명령을 받지 못했거나, 12시간이 지나도 결과가 오지 않았습니다.',
+
+    'cmd.refresh': '상태 새로 고침', 'cmd.rtp.on': '실시간 보호 켜기', 'cmd.rtp.off': '실시간 보호 끄기 ({0})', 'cmd.excl.add': '제외 추가: {0}', 'cmd.excl.remove': '제외 제거: {0}',
+    'cmd.scan': '{0}', 'cmd.sigupdate': '보호 업데이트', 'cmd.unenroll': '에이전트 해제',
+
+    'by.server': '대시보드', 'by.policy': '정책', 'by.timer': '예약 시각', 'by.external': '외부', 'by.gpo': '그룹 정책', 'by.agent': '에이전트',
+    'ev.agent.start': '에이전트 시작 ({0})', 'ev.agent.enrolled': '서버에 등록됨', 'ev.agent.error': '오류: {0}',
+    'ev.rtp.on': '실시간 보호 켜짐', 'ev.rtp.off': '실시간 보호 꺼짐', 'ev.rtp.off.min': '실시간 보호 꺼짐 ({0})',
+    'ev.excl.add': '{0} 제외 추가: {1}', 'ev.excl.remove': '{0} 제외 삭제: {1}',
+    'ev.threat': '위협 발견: {0}', 'ev.threat.action': '위협 조치 ({1}): {0}',
+    'ev.scan.done': '{0} 완료', 'ev.scan.fail': '{0} 실패: {1}',
+    'ev.sig.done': '보호 업데이트: {0}', 'ev.sig.same': '보호 업데이트: 이미 최신 ({0})', 'ev.sig.fail': '보호 업데이트 실패: {0}',
+    'ev.policy.applied': '정책 적용됨: {0} ({1})', 'ev.policy.issue': '정책 문제: {0}', 'ev.schedule.set': '예약 검사 설정: {0}',
+    'kind.Paths': '폴더·파일', 'kind.Processes': '프로세스', 'kind.Extensions': '확장자',
+
+    'e.E_TAMPER': '변조 방지가 켜져 있어 바꿀 수 없습니다. 그 PC의 Windows 보안에서 변조 방지를 먼저 끄세요.',
+    'e.E_POLICY': '조직 정책({0})으로 고정되어 있어 바꿀 수 없습니다.',
+    'e.E_NOCHANGE': '명령은 실행했지만 상태가 바뀌지 않았습니다 (변조 방지·조직 정책 확인).',
+    'e.E_BUSY': '다른 작업이 진행 중입니다 ({0}).', 'e.E_KIND': '제외 종류가 올바르지 않습니다.', 'e.E_VALUE': '값이 올바르지 않습니다.', 'e.E_UNKNOWN': '이 에이전트가 모르는 명령입니다 ({0}).',
+    'i.W_IGNORED': '추가했지만 조직 정책 때문에 적용되지 않습니다.', 'i.W_POLICY': '정책에 있는 항목이라 다음 정책 적용 때 다시 추가됩니다.',
+    'i.already-off': '이미 꺼져 있어 다시 켜질 시각만 바꿨습니다.', 'i.uptodate': '이미 최신입니다.',
+
+    'is.excl.fail': '{0} 제외 "{1}" 적용 실패: {2}', 'is.excl.ignored': '조직 정책이 로컬 제외를 무시합니다 (적용 안 됨).',
+    'is.rtp.locked': '실시간 보호가 조직 정책({0})으로 꺼져 있습니다.', 'is.rtp.loop': '실시간 보호를 10분에 3번 넘게 다시 켜야 해서 멈췄습니다 (다른 프로그램이 끄는 중?).',
+    'is.rtp.fail': '실시간 보호를 켜지 못했습니다: {0}', 'is.locked': '{0}: 조직 정책({1})으로 고정',
+    'is.schedule.fail': '예약 검사 설정 실패: {0}', 'is.sig.stale': '보호 업데이트가 {0}일 지났습니다.',
+    'pref.ScanScheduleDay': '예약 검사 요일', 'pref.ScanScheduleTime': '예약 검사 시각', 'pref.ScanParameters': '예약 검사 종류',
+
+    'pol.title': '정책', 'pol.new': '새 정책', 'pol.empty': '정책이 없습니다. "새 정책"으로 만드세요.',
+    'pol.help': '정책은 PC들이 지킬 Defender 설정입니다. 에이전트는 받은 정책을 기억해, 서버에 연결되지 않아도 계속 지킵니다.',
+    'pol.name': '이름', 'pol.rtp': '실시간 보호를 항상 켜 둠', 'pol.rtp.help': '꺼져 있으면 에이전트가 다시 켭니다. 대시보드에서 기간을 정해 끈 동안은 예외입니다.',
+    'pol.excl': '검사 제외', 'pol.excl.help': '정책으로 넣은 제외만 관리합니다. 정책에서 빼면 PC에서도 지우고, 원래 PC에 있던 제외는 건드리지 않습니다.',
+    'pol.excl.add': '제외 추가', 'pol.excl.none': '없음',
+    'pol.sched': '예약 검사 관리', 'pol.sched.day': '요일', 'pol.sched.time': '시각', 'pol.sched.type': '종류',
+    'pol.sched.help': 'Windows 자동 유지 관리와 함께 실행되어 정한 시각보다 늦어질 수 있습니다.',
+    'pol.sig': '보호 업데이트가 오래되면 업데이트', 'pol.sig.off': '관리 안 함', 'pol.sig.days': '{0}일 넘으면',
+    'pol.pcs': '이 정책을 쓸 PC', 'pol.pcs.none': '등록된 PC가 없습니다.', 'pol.pcs.other': '현재: {0}',
+    'pol.save': '저장', 'pol.delete': '삭제', 'pol.delete.confirm': '정책 "{0}"을(를) 삭제할까요? 이 정책을 쓰던 PC에서는 정책으로 넣은 제외가 지워집니다.',
+    'pol.version': '버전 {0} · {1} 수정', 'pol.unsaved': '저장하지 않은 변경', 'pol.discard': '저장하지 않은 정책 변경을 버릴까요?',
+    'day.0': '매일', 'day.1': '일요일', 'day.2': '월요일', 'day.3': '화요일', 'day.4': '수요일', 'day.5': '목요일', 'day.6': '금요일', 'day.7': '토요일', 'day.8': '안 함',
+    'stype.1': '빠른 검사', 'stype.2': '전체 검사',
+
+    'ev.title': '기록', 'ev.filter.pc': '모든 PC', 'ev.filter.type': '모든 종류', 'ev.search': '검색', 'ev.empty': '기록이 없습니다.',
+    'evt.threat': '위협', 'evt.rtp': '실시간 보호', 'evt.excl': '검사 제외', 'evt.scan': '검사', 'evt.sig': '보호 업데이트', 'evt.policy': '정책', 'evt.agent': '에이전트',
+
+    'en.title': 'PC 추가', 'en.step1': '1. 등록 코드 만들기', 'en.step2': '2. PC에 에이전트 설치', 'en.codes': '등록 코드',
+    'en.hours': '유효 기간', 'en.h1': '1시간', 'en.h24': '24시간', 'en.h168': '7일', 'en.uses': '사용 횟수', 'en.uses.0': '제한 없음', 'en.uses.1': '1대', 'en.uses.10': '10대',
+    'en.note': '메모 (선택)', 'en.create': '코드 만들기', 'en.none': '등록 코드가 없습니다. 위에서 만드세요.',
+    'en.code': '코드', 'en.expires': '만료', 'en.used': '사용', 'en.revoke': '폐기', 'en.revoke.confirm': '이 코드를 폐기할까요? 이미 등록된 PC는 그대로입니다.',
+    'en.active': '사용 가능', 'en.inactive': '만료됨',
+    'en.dl': '에이전트 받기', 'en.dl.none': '서버 exe 옆에 PolicyDrop.Agent.exe가 없어 내려받기를 제공하지 않습니다. 직접 복사하세요.',
+    'en.sha': 'SHA-256',
+    'en.inst': '관리할 PC에서 관리자 명령 프롬프트를 열고 실행합니다:', 'en.inst.auto': '같은 서브넷이면 서버 주소 없이 LAN에서 찾게 할 수도 있습니다:',
+    'en.inst.nocode': '먼저 등록 코드를 만드세요.', 'en.copy': '복사', 'en.copied': '복사했습니다.',
+    'en.what': '에이전트는 "PolicyDrop Agent" 서비스(LocalSystem)로 설치되어 서버에 먼저 연결합니다. 방화벽은 서버 쪽만 열면 됩니다 (TCP {0}, UDP {1}, 같은 서브넷만).',
+    'en.notes': '설치하면 에이전트가 끈 실시간 보호·정책 제외는 "PolicyDrop.Agent.exe --uninstall" 또는 대시보드의 "에이전트 해제"로 되돌립니다.',
+
+    'set.title': '설정', 'set.server': '서버', 'set.host': '컴퓨터 이름', 'set.addr': 'LAN 주소', 'set.port': 'HTTP 포트', 'set.udp': 'LAN 검색 (UDP)',
+    'set.data': '데이터 폴더', 'set.version': '버전', 'set.access': '접속',
+    'set.remote': 'LAN의 다른 PC에서 대시보드 열기 허용', 'set.remote.warn': '대시보드는 암호화되지 않은 HTTP입니다. 같은 네트워크의 다른 사람이 비밀번호와 화면 내용을 엿볼 수 있습니다. 믿을 수 있는 네트워크에서만 켜세요.',
+    'set.disc': 'LAN 검색에 응답 (에이전트가 서버 주소 없이 찾을 수 있음)', 'set.save': '저장',
+    'set.pw': '비밀번호 바꾸기', 'set.pw.old': '현재 비밀번호', 'set.pw.new': '새 비밀번호', 'set.pw.go': '바꾸기', 'set.pw.done': '비밀번호를 바꿨습니다. 다른 곳의 로그인은 끊었습니다.',
+    'set.pw.reset': '비밀번호를 잊었으면 서버 PC에서 "PolicyDrop.Server.exe --reset-password" 를 실행하세요.',
+    'set.audit': '관리 기록', 'set.audit.ip': 'IP', 'set.audit.action': '동작', 'set.audit.detail': '내용',
+
+    // 위협·오프라인 검사·시간 제한 제외
+    'act.clean': '활성 위협 제거', 'act.offline': '오프라인 검사',
+    'confirm.clean': '{0}대에서 활성 위협을 모두 치료·제거합니다. 계속할까요?',
+    'confirm.offline': '"{0}"에서 Microsoft Defender 오프라인 검사를 시작합니다.\n\nPC가 곧 다시 시작되고 약 15분 동안 쓸 수 없습니다. 저장하지 않은 작업은 잃습니다.\n\n계속할까요?',
+    'cmd.threat.clean': '활성 위협 제거', 'cmd.threat.restore': '격리 복원: {0}', 'cmd.scan.offline': '오프라인 검사', 'cmd.excl.timed': '{0} · {1} 뒤 제거',
+    'busy.threat.clean': '위협 제거 중', 'scan.offline': '오프라인 검사',
+    'i.W_EXISTS': '이미 있던 제외라 시간 제한을 걸지 않았습니다 (그대로 둡니다).', 'i.W_REBOOT': 'PC가 곧 다시 시작되어 오프라인 검사를 합니다.',
+    'i.W_RESTORED': '복원했습니다. 제외하지 않으면 다시 발견될 수 있습니다.', 'i.T_NONE': '활성 위협이 없습니다.', 'i.T_CLEAN': '활성 위협 {0}건 → {1}건',
+    'd.excl.dur': '기간', 'dur.keep': '계속 둠', 'dur.480': '8시간', 'dur.1440': '1일', 'd.excl.until': '{0}에 제거',
+    'd.excl.dur.help': '기간을 정하면 그 시각에 에이전트가 스스로 지웁니다. 변조 방지 때문에 실시간 보호를 끌 수 없을 때 대신 쓰세요.',
+    'd.threats': '위협', 'd.threats.none': '기록된 위협이 없습니다.', 'd.threats.active': '활성 위협 {0}건', 'col.threat': '위협', 'col.sev': '심각도', 'col.tstatus': '상태', 'col.file': '파일',
+    'd.restore': '복원', 'd.restore.confirm': '격리된 "{0}"을(를) 복원할까요?\n{1}\n\n악성 파일일 수 있습니다. 복원한 파일은 다시 발견될 수 있으니, 필요하면 제외도 추가하세요.',
+    'sev.0': '알 수 없음', 'sev.1': '낮음', 'sev.2': '보통', 'sev.3': '보통', 'sev.4': '높음', 'sev.5': '심각',
+    'tst.0': '알 수 없음', 'tst.1': '발견', 'tst.2': '치료됨', 'tst.3': '격리됨', 'tst.4': '제거됨', 'tst.5': '허용됨', 'tst.6': '차단됨',
+    'tst.other': '상태 코드 {0}', 'tst.102': '격리 실패', 'tst.103': '제거 실패', 'tst.104': '허용 실패', 'tst.105': '중단됨', 'tst.107': '차단 실패',
+
+    // 보호 설정
+    'd.prot': '보호 설정', 'prot.pua': 'PUA(원치 않는 앱) 차단', 'prot.cfa': '랜섬웨어 보호', 'prot.apps': '랜섬웨어 보호 허용 앱', 'prot.net': '네트워크 보호',
+    'prot.cpu': '검사 CPU 한도', 'prot.rem': '이동식 드라이브 검사', 'prot.asr': 'ASR 규칙', 'prot.on': '켜짐', 'prot.off': '꺼짐', 'prot.none': '없음',
+    'mode.0': '끔', 'mode.1': '차단', 'mode.2': '감사', 'mode.3': '디스크 수정만 차단', 'mode.4': '디스크 수정만 감사', 'mode.6': '경고',
+    'pref.PUAProtection': 'PUA 차단', 'pref.EnableControlledFolderAccess': '랜섬웨어 보호', 'pref.EnableNetworkProtection': '네트워크 보호',
+    'pref.ScanAvgCPULoadFactor': '검사 CPU 한도', 'pref.DisableRemovableDriveScanning': '이동식 드라이브 검사',
+    'is.pref.nochange': '{0}: 적용했지만 값이 바뀌지 않았습니다 (조직 정책·변조 방지 확인).', 'is.pref.fail': '{0} 설정 실패: {1}',
+    'is.asr.locked': 'ASR "{0}": 조직 정책({1})으로 고정', 'is.asr.fail': 'ASR "{0}" 설정 실패: {1}', 'is.asr.nochange': 'ASR "{0}": 적용했지만 바뀌지 않았습니다.',
+    'is.cfa.fail': '허용 앱 "{0}" 적용 실패: {1}',
+    'ev.pref.set': '{0}: {1}', 'ev.restore': '원래대로', 'ev.asr.set': 'ASR {0}: {1}', 'ev.asr.removed': '설정 안 함',
+    'ev.cfa.app.add': '랜섬웨어 보호 허용 앱 추가: {0}', 'ev.cfa.app.remove': '랜섬웨어 보호 허용 앱 삭제: {0}',
+    'ev.threat.clean': '활성 위협 제거: {0}건 → {1}건', 'ev.threat.clean.fail': '활성 위협 제거 실패: {0}', 'ev.threat.restore': '격리 복원: {0}', 'ev.scan.offline': '오프라인 검사 시작 (PC 다시 시작)',
+    'ev.excl.timed': '{0} 뒤 제거',
+    'pol.prot': '보호 설정', 'pol.prot.help': '"관리 안 함"이면 PC의 설정을 건드리지 않습니다. 정책이 바꾼 설정은 원래 값을 기억했다가, 정책에서 빼거나 정책을 해제하면 되돌립니다. 변조 방지가 보호하지 않는 설정이라 변조 방지가 켜져 있어도 바꿀 수 있습니다.',
+    'pol.unmanaged': '관리 안 함',
+    'pol.pua.help': '광고·번들웨어 같은 원치 않는 앱을 막습니다.',
+    'pol.cfa.help': '문서·사진 같은 보호 폴더를 허용되지 않은 앱이 바꾸지 못하게 합니다. 처음에는 감사로 써 보고, 막히는 앱을 허용 앱에 넣은 뒤 차단으로 바꾸세요.',
+    'pol.apps.add': '허용 앱 추가', 'pol.apps.ph': '예: C:\\Program Files\\App\\app.exe', 'pol.apps.none': '없음',
+    'pol.net.help': '위험한 도메인·IP로의 연결을 막습니다.',
+    'pol.cpu.help': '검사가 쓰는 평균 CPU 비율입니다. Defender 기본값은 50%입니다.',
+    'pol.rem.help': '전체 검사 때 USB 같은 이동식 드라이브도 검사합니다.',
+    'pol.asr': 'ASR 규칙 (공격 표면 감소)', 'pol.asr.help': '정책에서 정한 규칙만 관리합니다. 처음에는 감사로 켜서 기록을 확인한 뒤 차단으로 바꾸세요. 실시간 보호가 켜져 있어야 동작하고, 일부 규칙은 Windows 버전·라이선스에 따라 동작하지 않을 수 있습니다.',
+    'pol.asr.custom': '다른 규칙 (GUID)', 'pol.asr.add': 'GUID로 규칙 추가',
+    'err.pol.asr': 'ASR 규칙 GUID나 동작이 올바르지 않습니다.', 'err.pol.app': '허용 앱 경로가 올바르지 않습니다.', 'err.pol.cpu': 'CPU 한도는 5~100%입니다.', 'err.cmd.minutes': '기간이 올바르지 않습니다.',
+  },
+  en: {
+    'tab.pcs': 'PCs', 'tab.policies': 'Policies', 'tab.events': 'Events', 'tab.enroll': 'Add PCs', 'tab.settings': 'Settings',
+    'logout': 'Sign out',
+    'login.title': 'Sign in to the dashboard', 'login.pw': 'Password', 'login.go': 'Sign in',
+    'setup.title': 'Set the dashboard password', 'setup.desc': 'This is the first run. Choose a password for this dashboard (8 characters or more).',
+    'setup.pw2': 'Confirm password', 'setup.go': 'Set password and start', 'setup.mismatch': 'The passwords do not match.',
+    'setup.remote': 'The first password can only be set on the server PC. Open http://localhost:{0}/ there.',
+    'err.login': 'Please sign in.', 'err.login.wrong': 'Wrong password.', 'err.login.locked': 'Too many attempts. Locked for 5 minutes.',
+    'err.pw.short': 'The password must be at least 8 characters.', 'err.pw.long': 'The password is too long.',
+    'err.csrf': 'Your session changed. Reload the page.', 'err.network': 'Cannot reach the server.',
+    'err.cmd.value': 'The value is empty or invalid.', 'err.cmd.path': 'Enter a path to scan.', 'err.pol.name': 'Enter a policy name.',
+    'err.name': 'Check the name (1–64 characters).', 'err.generic': 'Failed: {0}',
+
+    'pcs.title': 'PCs', 'pcs.count': '{0} PCs · {1} online', 'pcs.empty': 'No PCs yet. Install the agent from the "Add PCs" tab.',
+    'pcs.sel': '{0} selected', 'pcs.selnone': 'Select PCs to act on several at once',
+    'col.name': 'Name', 'col.conn': 'Connection', 'col.rtp': 'Real-time protection', 'col.sig': 'Protection updates', 'col.scan': 'Last scan', 'col.policy': 'Policy', 'col.work': 'Activity',
+    'act.on': 'Turn on real-time protection', 'act.off': 'Turn off real-time protection…', 'act.quick': 'Quick scan', 'act.full': 'Full scan', 'act.sig': 'Update protection',
+    'act.assign': 'Assign policy…', 'act.assign.none': '(No policy)', 'act.refresh': 'Refresh status', 'act.custom': 'Scan this path',
+    'dur.30': '30 min', 'dur.60': '1 hour', 'dur.120': '2 hours', 'dur.240': '4 hours', 'dur.0': 'Until turned on',
+    'confirm.off': 'Turn off real-time protection on {0} PC(s) ({1})?\nThe agent turns it back on when the time is up.',
+    'confirm.off.0': 'Turn off real-time protection on {0} PC(s) until turned on?\nIt stays off until you turn it on from the dashboard.',
+    'confirm.full': 'Start a full scan on {0} PC(s)? It can take hours and slow the PC down.',
+    'confirm.assign': 'Assign policy "{1}" to {0} PC(s)?',
+    'confirm.unassign': 'Remove the policy from {0} PC(s)? Exclusions added by the policy are removed from each PC.',
+    'sent': 'Command sent ({0} PCs).', 'saved': 'Saved.',
+
+    'online': 'Online', 'offline': 'Offline', 'seen': '{0} ago',
+    'rtp.on': 'On', 'rtp.off': 'Off', 'rtp.unknown': 'Unknown', 'rtp.until': 'back on at {0}', 'rtp.indef': 'until turned on',
+    'tamper': 'Tamper Protection', 'tamper.on': 'Tamper Protection on — cannot turn off', 'rtp.locked': 'Org policy: fixed {0}',
+    'sig.age': '{0} days old', 'sig.today': 'today', 'never': 'never',
+    'scan.quick': 'Quick scan', 'scan.full': 'Full scan', 'scan.custom': 'Custom scan', 'scan.other': 'Scan',
+    'pol.none': 'None', 'pol.ok': 'Applied', 'pol.issue': '{0} issue(s)', 'pol.sync': 'Sending', 'pol.wait': 'Waiting to apply',
+    'busy.scan:quick': 'Quick scan running', 'busy.scan:full': 'Full scan running', 'busy.scan:custom': 'Scan running', 'busy.sigupdate': 'Updating',
+    'pending': '{0} command(s) queued',
+
+    'd.close': 'Close', 'd.rename': 'Rename', 'd.rename.prompt': 'New name', 'd.status': 'Status', 'd.actions': 'Actions',
+    'd.os': 'Windows', 'd.user': 'Signed-in user', 'd.ip': 'IP address', 'd.agent': 'Agent', 'd.enrolled': 'Enrolled', 'd.lastseen': 'Last seen',
+    'd.rtp': 'Real-time protection', 'd.sig': 'Protection updates', 'd.engine': 'Engine / platform', 'd.quick': 'Last quick scan', 'd.full': 'Last full scan',
+    'd.policy': 'Policy', 'd.policy.applied': 'applied {0}', 'd.busy': 'In progress', 'd.custom.ph': 'e.g. D:\\Backup',
+    'd.excl': 'Exclusions', 'd.excl.paths': 'Files & folders', 'd.excl.procs': 'Processes', 'd.excl.exts': 'Extensions', 'd.excl.none': 'None',
+    'd.excl.hidden': 'An organization policy hides the exclusion list.', 'd.excl.ignored': 'An organization policy ignores local exclusions, so added exclusions do not take effect.',
+    'd.excl.add': 'Add', 'd.excl.value.ph': 'Path, process name or extension', 'd.excl.rt': 'Exclude from real-time protection only (recommended)',
+    'd.excl.rt.help': 'Skipped on copy/open only; manual and scheduled scans still check it. Defender platform 4.18.2205.7 or later.',
+    'd.excl.remove': 'Remove', 'd.excl.confirm': 'Remove this exclusion?\n{0}',
+    'scope.rt': 'Real-time only', 'scope.all': 'All scans', 'scope.cond': 'Conditional',
+    'd.cmds': 'Commands', 'd.events': 'Recent events', 'd.danger': 'Remove PC',
+    'd.unenroll': 'Unenroll agent and remove', 'd.unenroll.help': 'The agent turns real-time protection back on if it turned it off, removes policy exclusions, then deletes its own service. The PC must be online.',
+    'd.unenroll.confirm': 'Unenroll the agent on "{0}" and remove it from the list?',
+    'd.forget': 'Remove from list only', 'd.forget.help': 'Use when the PC cannot be reached. The agent stays and the server rejects it. Remove it on the PC with PolicyDrop.Agent.exe --uninstall.',
+    'd.forget.confirm': 'Remove "{0}" from the list? The agent stays on the PC.',
+    'col.time': 'Time', 'col.cmd': 'Command', 'col.state': 'State', 'col.result': 'Result', 'col.pc': 'PC', 'col.event': 'Event', 'col.by': 'By',
+    'st.pending': 'Queued', 'st.sent': 'Delivered', 'st.running': 'Running', 'st.done': 'Done', 'st.failed': 'Failed', 'st.expired': 'Expired', 'st.expired.help': 'The PC did not pick up the command within 15 minutes, or no result came back within 12 hours.',
+
+    'cmd.refresh': 'Refresh status', 'cmd.rtp.on': 'Turn on real-time protection', 'cmd.rtp.off': 'Turn off real-time protection ({0})', 'cmd.excl.add': 'Add exclusion: {0}', 'cmd.excl.remove': 'Remove exclusion: {0}',
+    'cmd.scan': '{0}', 'cmd.sigupdate': 'Update protection', 'cmd.unenroll': 'Unenroll agent',
+
+    'by.server': 'Dashboard', 'by.policy': 'Policy', 'by.timer': 'Timer', 'by.external': 'External', 'by.gpo': 'Group Policy', 'by.agent': 'Agent',
+    'ev.agent.start': 'Agent started ({0})', 'ev.agent.enrolled': 'Enrolled with the server', 'ev.agent.error': 'Error: {0}',
+    'ev.rtp.on': 'Real-time protection on', 'ev.rtp.off': 'Real-time protection off', 'ev.rtp.off.min': 'Real-time protection off ({0})',
+    'ev.excl.add': '{0} exclusion added: {1}', 'ev.excl.remove': '{0} exclusion removed: {1}',
+    'ev.threat': 'Threat detected: {0}', 'ev.threat.action': 'Threat action ({1}): {0}',
+    'ev.scan.done': '{0} finished', 'ev.scan.fail': '{0} failed: {1}',
+    'ev.sig.done': 'Protection updated: {0}', 'ev.sig.same': 'Protection update: already up to date ({0})', 'ev.sig.fail': 'Protection update failed: {0}',
+    'ev.policy.applied': 'Policy applied: {0} ({1})', 'ev.policy.issue': 'Policy issue: {0}', 'ev.schedule.set': 'Scheduled scan set: {0}',
+    'kind.Paths': 'File/folder', 'kind.Processes': 'Process', 'kind.Extensions': 'Extension',
+
+    'e.E_TAMPER': 'Tamper Protection is on, so this cannot be changed. Turn it off in Windows Security on that PC first.',
+    'e.E_POLICY': 'Fixed by an organization policy ({0}).',
+    'e.E_NOCHANGE': 'The command ran but the state did not change (check Tamper Protection and organization policy).',
+    'e.E_BUSY': 'Another task is running ({0}).', 'e.E_KIND': 'Invalid exclusion type.', 'e.E_VALUE': 'Invalid value.', 'e.E_UNKNOWN': 'This agent does not know the command ({0}).',
+    'i.W_IGNORED': 'Added, but an organization policy ignores local exclusions.', 'i.W_POLICY': 'This item is in the policy, so it will be added again on the next policy run.',
+    'i.already-off': 'Already off; only the turn-on time changed.', 'i.uptodate': 'Already up to date.',
+
+    'is.excl.fail': '{0} exclusion "{1}" failed: {2}', 'is.excl.ignored': 'An organization policy ignores local exclusions (not applied).',
+    'is.rtp.locked': 'Real-time protection is turned off by an organization policy ({0}).', 'is.rtp.loop': 'Stopped turning real-time protection back on (more than 3 times in 10 minutes — another program keeps turning it off?).',
+    'is.rtp.fail': 'Could not turn on real-time protection: {0}', 'is.locked': '{0}: fixed by organization policy ({1})',
+    'is.schedule.fail': 'Scheduled scan setting failed: {0}', 'is.sig.stale': 'Protection updates are {0} days old.',
+    'pref.ScanScheduleDay': 'Scheduled scan day', 'pref.ScanScheduleTime': 'Scheduled scan time', 'pref.ScanParameters': 'Scheduled scan type',
+
+    'pol.title': 'Policies', 'pol.new': 'New policy', 'pol.empty': 'No policies yet. Create one with "New policy".',
+    'pol.help': 'A policy is the Defender configuration PCs should keep. Agents remember it and keep enforcing it even when the server is unreachable.',
+    'pol.name': 'Name', 'pol.rtp': 'Keep real-time protection on', 'pol.rtp.help': 'If it is off, the agent turns it back on — except while it was turned off for a set time from the dashboard.',
+    'pol.excl': 'Exclusions', 'pol.excl.help': 'Only exclusions added by the policy are managed. Removing one from the policy removes it from the PCs; exclusions that were already on a PC are left alone.',
+    'pol.excl.add': 'Add exclusion', 'pol.excl.none': 'None',
+    'pol.sched': 'Manage scheduled scan', 'pol.sched.day': 'Day', 'pol.sched.time': 'Time', 'pol.sched.type': 'Type',
+    'pol.sched.help': 'Runs with Windows automatic maintenance and may start later than the set time.',
+    'pol.sig': 'Update when protection updates are old', 'pol.sig.off': 'Not managed', 'pol.sig.days': 'Older than {0} days',
+    'pol.pcs': 'PCs using this policy', 'pol.pcs.none': 'No PCs enrolled.', 'pol.pcs.other': 'now: {0}',
+    'pol.save': 'Save', 'pol.delete': 'Delete', 'pol.delete.confirm': 'Delete policy "{0}"? Exclusions it added are removed from the PCs that used it.',
+    'pol.version': 'Version {0} · changed {1}', 'pol.unsaved': 'Unsaved changes', 'pol.discard': 'Discard unsaved policy changes?',
+    'day.0': 'Every day', 'day.1': 'Sunday', 'day.2': 'Monday', 'day.3': 'Tuesday', 'day.4': 'Wednesday', 'day.5': 'Thursday', 'day.6': 'Friday', 'day.7': 'Saturday', 'day.8': 'Never',
+    'stype.1': 'Quick scan', 'stype.2': 'Full scan',
+
+    'ev.title': 'Events', 'ev.filter.pc': 'All PCs', 'ev.filter.type': 'All types', 'ev.search': 'Search', 'ev.empty': 'No events.',
+    'evt.threat': 'Threats', 'evt.rtp': 'Real-time protection', 'evt.excl': 'Exclusions', 'evt.scan': 'Scans', 'evt.sig': 'Protection updates', 'evt.policy': 'Policy', 'evt.agent': 'Agent',
+
+    'en.title': 'Add PCs', 'en.step1': '1. Create an enrollment code', 'en.step2': '2. Install the agent on the PC', 'en.codes': 'Enrollment codes',
+    'en.hours': 'Valid for', 'en.h1': '1 hour', 'en.h24': '24 hours', 'en.h168': '7 days', 'en.uses': 'Uses', 'en.uses.0': 'Unlimited', 'en.uses.1': '1 PC', 'en.uses.10': '10 PCs',
+    'en.note': 'Note (optional)', 'en.create': 'Create code', 'en.none': 'No enrollment codes. Create one above.',
+    'en.code': 'Code', 'en.expires': 'Expires', 'en.used': 'Used', 'en.revoke': 'Revoke', 'en.revoke.confirm': 'Revoke this code? PCs already enrolled are not affected.',
+    'en.active': 'Active', 'en.inactive': 'Expired',
+    'en.dl': 'Download agent', 'en.dl.none': 'PolicyDrop.Agent.exe is not next to the server exe, so no download is offered. Copy it yourself.',
+    'en.sha': 'SHA-256',
+    'en.inst': 'On the PC, open an elevated command prompt and run:', 'en.inst.auto': 'On the same subnet you can also let it find the server on the LAN:',
+    'en.inst.nocode': 'Create an enrollment code first.', 'en.copy': 'Copy', 'en.copied': 'Copied.',
+    'en.what': 'The agent installs as the "PolicyDrop Agent" service (LocalSystem) and connects out to the server. Only the server needs open firewall ports (TCP {0}, UDP {1}, same subnet only).',
+    'en.notes': 'Real-time protection turned off by the agent and policy exclusions are reverted by "PolicyDrop.Agent.exe --uninstall" or "Unenroll agent" in the dashboard.',
+
+    'set.title': 'Settings', 'set.server': 'Server', 'set.host': 'Computer name', 'set.addr': 'LAN addresses', 'set.port': 'HTTP port', 'set.udp': 'LAN discovery (UDP)',
+    'set.data': 'Data folder', 'set.version': 'Version', 'set.access': 'Access',
+    'set.remote': 'Allow opening the dashboard from other PCs on the LAN', 'set.remote.warn': 'The dashboard uses unencrypted HTTP. Others on the same network could see the password and the page contents. Only turn this on in a network you trust.',
+    'set.disc': 'Answer LAN discovery (agents can find the server without its address)', 'set.save': 'Save',
+    'set.pw': 'Change password', 'set.pw.old': 'Current password', 'set.pw.new': 'New password', 'set.pw.go': 'Change', 'set.pw.done': 'Password changed. Other sign-ins were ended.',
+    'set.pw.reset': 'Forgot it? Run "PolicyDrop.Server.exe --reset-password" on the server PC.',
+    'set.audit': 'Admin log', 'set.audit.ip': 'IP', 'set.audit.action': 'Action', 'set.audit.detail': 'Detail',
+
+    'act.clean': 'Remove active threats', 'act.offline': 'Offline scan',
+    'confirm.clean': 'Clean or remove all active threats on {0} PC(s)?',
+    'confirm.offline': 'Start a Microsoft Defender Offline scan on "{0}"?\n\nThe PC restarts shortly and is unusable for about 15 minutes. Unsaved work is lost.',
+    'cmd.threat.clean': 'Remove active threats', 'cmd.threat.restore': 'Restore from quarantine: {0}', 'cmd.scan.offline': 'Offline scan', 'cmd.excl.timed': '{0} · removed after {1}',
+    'busy.threat.clean': 'Removing threats', 'scan.offline': 'Offline scan',
+    'i.W_EXISTS': 'The exclusion already existed, so no time limit was set (it stays).', 'i.W_REBOOT': 'The PC restarts shortly for the offline scan.',
+    'i.W_RESTORED': 'Restored. It may be detected again unless excluded.', 'i.T_NONE': 'No active threats.', 'i.T_CLEAN': 'Active threats {0} → {1}',
+    'd.excl.dur': 'Duration', 'dur.keep': 'Keep', 'dur.480': '8 hours', 'dur.1440': '1 day', 'd.excl.until': 'removed at {0}',
+    'd.excl.dur.help': 'With a duration, the agent removes it at that time. Use this when Tamper Protection prevents turning off real-time protection.',
+    'd.threats': 'Threats', 'd.threats.none': 'No threats recorded.', 'd.threats.active': '{0} active threat(s)', 'col.threat': 'Threat', 'col.sev': 'Severity', 'col.tstatus': 'Status', 'col.file': 'File',
+    'd.restore': 'Restore', 'd.restore.confirm': 'Restore quarantined "{0}"?\n{1}\n\nIt may be malicious. A restored file can be detected again; add an exclusion if needed.',
+    'sev.0': 'Unknown', 'sev.1': 'Low', 'sev.2': 'Moderate', 'sev.3': 'Moderate', 'sev.4': 'High', 'sev.5': 'Severe',
+    'tst.0': 'Unknown', 'tst.1': 'Detected', 'tst.2': 'Cleaned', 'tst.3': 'Quarantined', 'tst.4': 'Removed', 'tst.5': 'Allowed', 'tst.6': 'Blocked',
+    'tst.other': 'Status code {0}', 'tst.102': 'Quarantine failed', 'tst.103': 'Remove failed', 'tst.104': 'Allow failed', 'tst.105': 'Abandoned', 'tst.107': 'Block failed',
+
+    'd.prot': 'Protection settings', 'prot.pua': 'Block potentially unwanted apps', 'prot.cfa': 'Ransomware protection', 'prot.apps': 'Allowed apps (ransomware protection)', 'prot.net': 'Network protection',
+    'prot.cpu': 'Scan CPU limit', 'prot.rem': 'Scan removable drives', 'prot.asr': 'ASR rules', 'prot.on': 'On', 'prot.off': 'Off', 'prot.none': 'None',
+    'mode.0': 'Off', 'mode.1': 'Block', 'mode.2': 'Audit', 'mode.3': 'Block disk modification only', 'mode.4': 'Audit disk modification only', 'mode.6': 'Warn',
+    'pref.PUAProtection': 'PUA protection', 'pref.EnableControlledFolderAccess': 'Ransomware protection', 'pref.EnableNetworkProtection': 'Network protection',
+    'pref.ScanAvgCPULoadFactor': 'Scan CPU limit', 'pref.DisableRemovableDriveScanning': 'Removable drive scanning',
+    'is.pref.nochange': '{0}: applied but the value did not change (check organization policy and Tamper Protection).', 'is.pref.fail': '{0} failed: {1}',
+    'is.asr.locked': 'ASR "{0}": fixed by organization policy ({1})', 'is.asr.fail': 'ASR "{0}" failed: {1}', 'is.asr.nochange': 'ASR "{0}": applied but did not change.',
+    'is.cfa.fail': 'Allowed app "{0}" failed: {1}',
+    'ev.pref.set': '{0}: {1}', 'ev.restore': 'restored', 'ev.asr.set': 'ASR {0}: {1}', 'ev.asr.removed': 'not configured',
+    'ev.cfa.app.add': 'Ransomware protection allowed app added: {0}', 'ev.cfa.app.remove': 'Ransomware protection allowed app removed: {0}',
+    'ev.threat.clean': 'Active threats removed: {0} → {1}', 'ev.threat.clean.fail': 'Removing active threats failed: {0}', 'ev.threat.restore': 'Restored from quarantine: {0}', 'ev.scan.offline': 'Offline scan started (PC restarts)',
+    'ev.excl.timed': 'removed after {0}',
+    'pol.prot': 'Protection settings', 'pol.prot.help': '"Not managed" leaves the PC setting alone. Settings changed by the policy remember their original value and are restored when removed from the policy or when the policy is unassigned. Tamper Protection does not cover these, so they can be changed while it is on.',
+    'pol.unmanaged': 'Not managed',
+    'pol.pua.help': 'Blocks unwanted apps such as adware and bundleware.',
+    'pol.cfa.help': 'Stops apps that are not allowed from changing protected folders such as Documents and Pictures. Start with Audit, add apps that get blocked to the allowed apps, then switch to Block.',
+    'pol.apps.add': 'Add allowed app', 'pol.apps.ph': 'e.g. C:\\Program Files\\App\\app.exe', 'pol.apps.none': 'None',
+    'pol.net.help': 'Blocks connections to dangerous domains and IP addresses.',
+    'pol.cpu.help': 'Average CPU share a scan may use. The Defender default is 50%.',
+    'pol.rem.help': 'Also scan removable drives such as USB sticks during a full scan.',
+    'pol.asr': 'ASR rules (attack surface reduction)', 'pol.asr.help': 'Only the rules set here are managed. Start with Audit, check the events, then switch to Block. Requires real-time protection; some rules may not work on every Windows edition or license.',
+    'pol.asr.custom': 'Other rule (GUID)', 'pol.asr.add': 'Add rule by GUID',
+    'err.pol.asr': 'Invalid ASR rule GUID or action.', 'err.pol.app': 'Invalid allowed app path.', 'err.pol.cpu': 'The CPU limit is 5–100%.', 'err.cmd.minutes': 'Invalid duration.',
+  },
+};
+
+// ASR 규칙 (Microsoft 문서의 GUID)
+const ASR_RULES = [
+  ['56a863a9-875e-4185-98a7-b882c64b5ce5', '악용된 취약한 서명 드라이버 차단', 'Block abuse of exploited vulnerable signed drivers'],
+  ['7674ba52-37eb-4a4f-a9a1-f0f9a1619a2c', 'Adobe Reader의 자식 프로세스 생성 차단', 'Block Adobe Reader from creating child processes'],
+  ['d4f940ab-401b-4efc-aadc-ad5f3c50688a', 'Office 앱의 자식 프로세스 생성 차단', 'Block all Office applications from creating child processes'],
+  ['9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2', 'LSASS에서 자격 증명 훔치기 차단', 'Block credential stealing from LSASS'],
+  ['be9ba2d9-53ea-4cdc-84e5-9b1eeee46550', '메일·웹메일의 실행 파일 차단', 'Block executable content from email client and webmail'],
+  ['01443614-cd74-433a-b99e-2ecdc07bfc25', '흔하지 않거나 새롭거나 신뢰 목록에 없는 실행 파일 차단', 'Block executables unless they meet a prevalence, age, or trusted list criterion'],
+  ['5beb7efe-fd9a-4556-801d-275e5ffc04cc', '난독화된 스크립트 실행 차단', 'Block execution of potentially obfuscated scripts'],
+  ['d3e037e1-3eb8-44c8-a917-57927947596d', 'JavaScript·VBScript가 내려받은 실행 파일 실행 차단', 'Block JavaScript or VBScript from launching downloaded executable content'],
+  ['3b576869-a4ec-4529-8536-b80a7769e899', 'Office 앱의 실행 파일 만들기 차단', 'Block Office applications from creating executable content'],
+  ['75668c1f-73b5-4cf0-bb93-3ecf5cb7cc84', 'Office 앱의 다른 프로세스 코드 삽입 차단', 'Block Office applications from injecting code into other processes'],
+  ['26190899-1602-49e8-8b27-eb1d0a1ce869', 'Office 통신 앱의 자식 프로세스 생성 차단', 'Block Office communication application from creating child processes'],
+  ['e6db77e5-3df2-4cf1-b95a-636979351e5b', 'WMI 이벤트 구독을 통한 지속성 차단', 'Block persistence through WMI event subscription'],
+  ['d1e49aac-8f56-4280-b9ba-993a6d77406c', 'PsExec·WMI 명령에서 시작된 프로세스 차단', 'Block process creations originating from PSExec and WMI commands'],
+  ['33ddedf1-c6e0-47cb-833e-de6133960387', '안전 모드로 다시 시작 차단', 'Block rebooting machine in Safe Mode'],
+  ['b2b3f03d-6a65-4f7b-a9c7-1c7ef74a9ba4', 'USB에서 실행되는 신뢰할 수 없는·서명 없는 프로세스 차단', 'Block untrusted and unsigned processes that run from USB'],
+  ['c0033c00-d16d-4114-a5a0-dc9b3a7d2ceb', '복사되거나 위장한 시스템 도구 사용 차단', 'Block use of copied or impersonated system tools'],
+  ['a8f5898e-1dc8-49a9-9878-85004b8a61e6', '서버의 웹 셸 생성 차단', 'Block webshell creation for servers'],
+  ['92e97fa1-2edb-4476-bdd6-9dd0b4dddc7b', 'Office 매크로의 Win32 API 호출 차단', 'Block Win32 API calls from Office macros'],
+  ['c1db55ab-c21a-4637-bb3f-a12568109d35', '랜섬웨어 고급 보호 사용', 'Use advanced protection against ransomware'],
+];
+function asrName(id) {
+  const r = ASR_RULES.find(x => x[0] === id);
+  return r ? (S.lang === 'ko' ? r[1] : r[2]) : id;
+}
+const ASR_MODES = [0, 2, 6, 1];
+function modeText(v) { return v == null ? '—' : t('mode.' + v) !== 'mode.' + v ? t('mode.' + v) : String(v); }
+function sevBadge(s) { return '<span class="badge ' + (s >= 4 ? 'bad' : s >= 2 ? 'warn' : '') + '">' + esc(t('sev.' + s) !== 'sev.' + s ? t('sev.' + s) : s) + '</span>'; }
+function tstText(s) { return t('tst.' + s) !== 'tst.' + s ? t('tst.' + s) : t('tst.other', s); }
+function resText(r) { return String(r || '').replace(/^[a-z]+:_/i, ''); }
+function activeThreats(s) { return ((s && s.Threats) || []).filter(x => x.Active).length; }
+
+function pickLang() {
+  try { const s = localStorage.getItem('pd.lang'); if (s === 'ko' || s === 'en') return s; } catch (e) { }
+  return (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en';
+}
+
+const S = {
+  lang: pickLang(),
+  csrf: null, tab: 'pcs', session: null,
+  ov: null, selected: new Set(),
+  detailId: null, detail: null,
+  policies: [], editId: null, edit: null, editDirty: false, editAsrCustom: [],
+  timer: null,
+};
+
+function t(key, ...args) {
+  let s = (L[S.lang] && L[S.lang][key]) || L.en[key] || key;
+  args.forEach((a, i) => { s = s.split('{' + i + '}').join(a == null ? '' : String(a)); });
+  return s;
+}
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+// ===== 시각 =====
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function fmtTime(ms) {
+  if (!ms) return '—';
+  const d = new Date(ms), now = new Date();
+  const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  if (d.toDateString() === now.toDateString()) return hm;
+  if (d.getFullYear() === now.getFullYear()) return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + hm;
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + hm;
+}
+function fmtFull(ms) {
+  if (!ms) return '—';
+  const d = new Date(ms);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+function ago(ms, now) {
+  const s = Math.max(0, Math.round(((now || Date.now()) - ms) / 1000));
+  let v;
+  if (S.lang === 'ko') v = s < 60 ? s + '초' : s < 3600 ? Math.floor(s / 60) + '분' : s < 86400 ? Math.floor(s / 3600) + '시간' : Math.floor(s / 86400) + '일';
+  else v = s < 60 ? s + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd';
+  return t('seen', v);
+}
+function durLabel(min) {
+  min = +min;
+  if (!min) return t('dur.0');
+  if (t('dur.' + min) !== 'dur.' + min) return t('dur.' + min);
+  return S.lang === 'ko' ? min + '분' : min + ' min';
+}
+function minutesToHm(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
+
+// ===== API =====
+class ApiError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
+
+async function api(path, body) {
+  const opt = { method: body === undefined ? 'GET' : 'POST', headers: {}, credentials: 'same-origin', cache: 'no-store' };
+  if (body !== undefined) {
+    opt.headers['Content-Type'] = 'application/json';
+    if (S.csrf) opt.headers['X-PD-CSRF'] = S.csrf;
+    opt.body = JSON.stringify(body);
+  }
+  let r;
+  try { r = await fetch('/api/ui/' + path, opt); } catch (e) { throw new ApiError('network', 0); }
+  let j = null;
+  try { j = await r.json(); } catch (e) { }
+  if (r.status === 401 && path !== 'login') { S.csrf = null; stopTimer(); showLogin(); throw new ApiError('login', 401); }
+  if (!r.ok) throw new ApiError((j && j.Error) || ('HTTP ' + r.status), r.status);
+  return j;
+}
+
+function errMsg(e) {
+  const code = e && e.code ? e.code : String(e);
+  const k = 'err.' + code;
+  return t(k) !== k ? t(k) : t('err.generic', code);
+}
+
+function toast(msg, bad) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (bad ? ' bad' : '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), bad ? 7000 : 3500);
+}
+
+async function guarded(fn) {
+  try { return await fn(); } catch (e) { if (e.code !== 'login') toast(errMsg(e), true); }
+}
+
+// ===== 결과 문구 =====
+function codeText(s, prefix) {
+  if (!s) return '';
+  const p = String(s).split('|');
+  const k = prefix + p[0];
+  return t(k) !== k ? t(k, ...p.slice(1)) : s;
+}
+function errorText(s) { return codeText(s, 'e.'); }
+function infoText(s) {
+  if (!s) return '';
+  if (s === 'quick' || s === 'full' || s === 'custom') return t('scan.' + s);
+  return codeText(s, 'i.');
+}
+function issueText(s) {
+  const p = String(s).split('|');
+  switch (p[0]) {
+    case 'excl.fail': return t('is.excl.fail', t('kind.' + p[1]), p[2], errorText(p.slice(3).join('|')));
+    case 'locked': return t('is.locked', t('pref.' + p[1]), p[2]);
+    case 'pref.nochange': return t('is.pref.nochange', t('pref.' + p[1]));
+    case 'pref.fail': return t('is.pref.fail', t('pref.' + p[1]), p.slice(2).join('|'));
+    case 'asr.locked': return t('is.asr.locked', asrName(p[1]), p[2]);
+    case 'asr.fail': return t('is.asr.fail', asrName(p[1]), p.slice(2).join('|'));
+    case 'asr.nochange': return t('is.asr.nochange', asrName(p[1]));
+    case 'cfa.fail': return t('is.cfa.fail', p[1], p.slice(2).join('|'));
+    default: return codeText(s, 'is.');
+  }
+}
+function byText(b) { return b ? t('by.' + b) : ''; }
+
+function scopeOf(v) {
+  const i = v.indexOf('\\:{');
+  if (i < 0) return { base: v, scope: 'all' };
+  const ctx = v.substring(i);
+  return { base: v.substring(0, i) || v, scope: ctx === '\\:{ScanTrigger:OnAccess}' ? 'rt' : 'cond', ctx: ctx };
+}
+function exclLabel(kind, v) {
+  if (kind !== 'Paths') return v;
+  const s = scopeOf(v);
+  return s.base + ' (' + t('scope.' + s.scope) + ')';
+}
+
+function eventText(e) {
+  switch (e.Type) {
+    case 'agent.start': return t('ev.agent.start', e.Value);
+    case 'agent.error': return t('ev.agent.error', (e.Kind ? e.Kind + ': ' : '') + (e.Detail || ''));
+    case 'rtp.off': return e.Detail != null && e.Detail !== '' ? t('ev.rtp.off.min', durLabel(e.Detail)) : t('ev.rtp.off');
+    case 'excl.add': case 'excl.remove':
+      return t('ev.' + e.Type, t('kind.' + e.Kind), exclLabel(e.Kind, e.Value || '')) + (e.Type === 'excl.add' && e.Detail ? ' (' + t('ev.excl.timed', durLabel(e.Detail)) + ')' : '');
+    case 'pref.set': return t('ev.pref.set', t('pref.' + e.Kind), prefValText(e.Kind, e.Value)) + (e.Detail === 'restore' ? ' (' + t('ev.restore') + ')' : '');
+    case 'asr.set': return t('ev.asr.set', asrName(e.Kind), e.Value == null || e.Value === '' ? t('ev.asr.removed') : modeText(+e.Value)) + (e.Detail === 'restore' ? ' (' + t('ev.restore') + ')' : '');
+    case 'cfa.app.add': case 'cfa.app.remove': return t('ev.' + e.Type, e.Value || '');
+    case 'threat.clean': {
+      if (e.Detail) return t('ev.threat.clean.fail', e.Detail);
+      const p = String(e.Value || '').split('|');
+      return t('ev.threat.clean', p[0], p[1]);
+    }
+    case 'threat.restore': return t('ev.threat.restore', (e.Value || '') + (e.Detail ? ' — ' + e.Detail : ''));
+    case 'threat': return t('ev.threat', e.Value) + (e.Kind ? ' · ' + e.Kind : '') + (e.Detail ? ' — ' + e.Detail : '');
+    case 'threat.action': return t('ev.threat.action', e.Value, e.Kind) + (e.Detail ? ' — ' + e.Detail : '');
+    case 'scan.done': return t('ev.scan.done', t('scan.' + (e.Kind || 'other')));
+    case 'scan.fail': return t('ev.scan.fail', t('scan.' + (e.Kind || 'other')), e.Detail || '');
+    case 'sig.done': return e.Value && e.Value === e.Detail ? t('ev.sig.same', e.Value) : t('ev.sig.done', (e.Detail ? e.Detail + ' → ' : '') + (e.Value || ''));
+    case 'sig.fail': return t('ev.sig.fail', e.Detail || '');
+    case 'policy.applied': return t('ev.policy.applied', e.Value, e.Detail);
+    case 'policy.issue': return t('ev.policy.issue', e.Value) + ' — ' + String(e.Detail || '').split('\n').map(issueText).join(' / ');
+    case 'schedule.set': {
+      const p = String(e.Value || '').split('|');
+      return t('ev.schedule.set', t('day.' + p[0]) + ' ' + minutesToHm(+p[1] || 0) + ' · ' + t('stype.' + p[2]));
+    }
+    default: {
+      const k = 'ev.' + e.Type;
+      return t(k) !== k ? t(k) : e.Type + ' ' + (e.Value || '');
+    }
+  }
+}
+function prefValText(name, v) {
+  if (v == null || v === '') return '—';
+  if (name === 'ScanAvgCPULoadFactor') return v + '%';
+  if (name === 'DisableRemovableDriveScanning') return t(+v ? 'prot.off' : 'prot.on');
+  return modeText(+v);
+}
+function eventClass(e) {
+  if (e.Type === 'threat' || e.Type === 'threat.action' || e.Type.endsWith('.fail') || e.Type === 'agent.error' || e.Type === 'policy.issue') return 'bad';
+  if (e.Type === 'threat.clean' && e.Detail) return 'bad';
+  if (e.Type === 'threat.restore' || e.Type === 'scan.offline') return 'warn';
+  if (e.Type === 'rtp.off' || (e.By === 'external' && (e.Type.startsWith('excl.') || e.Type.startsWith('rtp.')))) return 'warn';
+  return '';
+}
+
+function commandText(c) {
+  switch (c.Type) {
+    case 'rtp.off': return t('cmd.rtp.off', durLabel(c.Minutes));
+    case 'excl.add': {
+      const s = t('cmd.excl.add', t('kind.' + c.Kind) + ' ' + c.Value + (c.Kind === 'Paths' ? ' (' + t(c.RealtimeOnly ? 'scope.rt' : 'scope.all') + ')' : ''));
+      return c.Minutes > 0 ? t('cmd.excl.timed', s, durLabel(c.Minutes)) : s;
+    }
+    case 'threat.restore': return t('cmd.threat.restore', c.Value || c.Path || '');
+    case 'excl.remove': return t('cmd.excl.remove', t('kind.' + c.Kind) + ' ' + exclLabel(c.Kind, c.Value));
+    case 'scan': return t('cmd.scan', t('scan.' + c.ScanType) + (c.ScanType === 'custom' ? ': ' + c.Path : ''));
+    default: return t('cmd.' + c.Type);
+  }
+}
+function stateBadge(st) {
+  const cls = st === 'done' ? 'ok' : st === 'failed' ? 'bad' : st === 'expired' ? 'warn' : '';
+  const tip = st === 'expired' ? ' title="' + esc(t('st.expired.help')) + '"' : '';
+  return '<span class="badge ' + cls + '"' + tip + '>' + esc(t('st.' + st)) + '</span>';
+}
+
+// ===== 상태 표시 =====
+function rtpCell(a, now) {
+  const s = a.Status;
+  if (!s) return '<span class="badge">' + esc(t('rtp.unknown')) + '</span>';
+  let h;
+  if (s.Rtp === 'on') h = '<span class="badge ok"><span class="dot ok"></span>' + esc(t('rtp.on')) + '</span>';
+  else if (s.Rtp === 'off') {
+    let extra = '';
+    if (s.TimedOffUntil) extra = ' — ' + t('rtp.until', fmtTime(s.TimedOffUntil));
+    else if (s.OffIndefinite) extra = ' — ' + t('rtp.indef');
+    h = '<span class="badge bad"><span class="dot bad"></span>' + esc(t('rtp.off') + extra) + '</span>';
+  } else h = '<span class="badge">' + esc(t('rtp.unknown')) + '</span>';
+  const sub = [];
+  if (s.Tamper) sub.push('<span class="small muted">' + esc(t('tamper.on')) + '</span>');
+  if (s.RtpPolicy) sub.push('<span class="small muted">' + esc(t('rtp.locked', t('rtp.' + s.RtpPolicy))) + '</span>');
+  return '<div class="stack">' + h + sub.join('') + '</div>';
+}
+function sigAge(s) {
+  if (s.SigAgeDays != null) return s.SigAgeDays === 0 ? t('sig.today') : t('sig.age', s.SigAgeDays);
+  return s.SigUpdated ? fmtTime(s.SigUpdated) : t('never');
+}
+function sigCell(a) {
+  const s = a.Status;
+  if (!s || !s.SigVersion) return '<span class="muted">—</span>';
+  const cls = s.SigAgeDays >= 3 ? 'warn' : '';
+  return '<div class="stack"><span class="mono">' + esc(s.SigVersion) + '</span><span class="badge ' + cls + '">' + esc(sigAge(s)) + '</span></div>';
+}
+function scanCell(a) {
+  const s = a.Status;
+  if (!s) return '<span class="muted">—</span>';
+  const q = s.QuickScanEnd, f = s.FullScanEnd;
+  return '<div class="stack small"><span>' + esc(t('scan.quick')) + ': ' + esc(q ? fmtTime(q) : t('never')) + '</span><span class="muted">' + esc(t('scan.full')) + ': ' + esc(f ? fmtTime(f) : t('never')) + '</span></div>';
+}
+function policyCell(a) {
+  if (!a.PolicyId) return '<span class="muted">' + esc(t('pol.none')) + '</span>';
+  let b;
+  const s = a.Status;
+  if (!a.PolicySynced) b = '<span class="badge">' + esc(t('pol.sync')) + '</span>';
+  else if (!s || s.PolicyCompliant == null) b = '<span class="badge">' + esc(t('pol.wait')) + '</span>';
+  else if (s.PolicyCompliant) b = '<span class="badge ok">' + esc(t('pol.ok')) + '</span>';
+  else b = '<span class="badge warn" title="' + esc((s.PolicyIssues || []).map(issueText).join('\n')) + '">' + esc(t('pol.issue', (s.PolicyIssues || []).length)) + '</span>';
+  return '<div class="stack"><span>' + esc(a.PolicyName) + '</span>' + b + '</div>';
+}
+function workCell(a, pending) {
+  const out = [];
+  const nThreat = activeThreats(a.Status);
+  if (nThreat) out.push('<span class="badge bad">' + esc(t('d.threats.active', nThreat)) + '</span>');
+  if (a.Status && a.Status.Busy) out.push('<span class="badge warn">' + esc(t('busy.' + a.Status.Busy)) + '</span>');
+  const p = pending[a.Id];
+  if (p && p.length) out.push('<span class="small muted">' + esc(t('pending', p.length)) + '</span>');
+  return out.length ? '<div class="stack">' + out.join('') + '</div>' : '';
+}
+function connCell(a, now) {
+  return '<div class="stack"><span class="badge ' + (a.Online ? 'ok' : '') + '"><span class="dot ' + (a.Online ? 'ok' : '') + '"></span>' + esc(t(a.Online ? 'online' : 'offline')) + '</span>' +
+    (a.Online ? '' : '<span class="small muted">' + esc(ago(a.LastSeen, now)) + '</span>') + '</div>';
+}
+
+// ===== 화면 뼈대 =====
+const TABS = ['pcs', 'policies', 'events', 'enroll', 'settings'];
+
+function renderChrome() {
+  document.documentElement.lang = S.lang;
+  $('#lang').value = S.lang;
+  $('#logout').textContent = t('logout');
+  $('#tabs').innerHTML = TABS.map(k => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (S.tab === k) + '">' + esc(t('tab.' + k)) + '</button>').join('');
+}
+
+function stopTimer() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+
+function setTab(tab) {
+  if (S.tab === 'policies' && tab !== 'policies' && S.editDirty && !confirm(t('pol.discard'))) return;
+  S.tab = tab;
+  S.editDirty = false;
+  try { history.replaceState(null, '', '#' + tab); } catch (e) { }
+  renderChrome();
+  stopTimer();
+  closeDrawer();
+  ({ pcs: showPcs, policies: showPolicies, events: showEvents, enroll: showEnroll, settings: showSettings })[tab]();
+}
+
+// ===== 로그인 =====
+async function boot() {
+  $('#lang').addEventListener('change', e => {
+    S.lang = e.target.value;
+    try { localStorage.setItem('pd.lang', S.lang); } catch (x) { }
+    if (S.csrf) setTab(S.tab); else showLogin();
+  });
+  $('#logout').addEventListener('click', async () => {
+    await guarded(() => api('logout', {}));
+    S.csrf = null; stopTimer(); closeDrawer(); showLogin();
+  });
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#drawer').hidden) closeDrawer(); });
+
+  let s;
+  try { s = await api('session'); } catch (e) { $('#main').innerHTML = '<p class="error">' + esc(errMsg(e)) + '</p>'; return; }
+  S.session = s;
+  const h = (location.hash || '').replace('#', '');
+  if (TABS.indexOf(h) >= 0) S.tab = h;
+  if (s.LoggedIn) { S.csrf = s.Csrf; $('#top').hidden = false; setTab(S.tab); }
+  else showLogin();
+}
+
+function showLogin() {
+  $('#top').hidden = true;
+  const s = S.session || {};
+  const port = location.port || '80';
+  let inner;
+  if (s.Setup && !s.SetupAllowed) inner = '<h1>' + esc(t('setup.title')) + '</h1><p>' + esc(t('setup.remote', port)) + '</p>';
+  else if (s.Setup) inner =
+    '<h1>' + esc(t('setup.title')) + '</h1><p class="muted">' + esc(t('setup.desc')) + '</p>' +
+    '<form id="f-login"><label class="field"><span>' + esc(t('login.pw')) + '</span><input type="password" id="pw1" autocomplete="new-password" required minlength="8"></label>' +
+    '<label class="field"><span>' + esc(t('setup.pw2')) + '</span><input type="password" id="pw2" autocomplete="new-password" required minlength="8"></label>' +
+    '<p class="error" id="login-err"></p><button class="primary" type="submit">' + esc(t('setup.go')) + '</button></form>';
+  else inner =
+    '<h1>' + esc(t('login.title')) + '</h1><p class="muted">' + esc(s.Host || '') + '</p>' +
+    '<form id="f-login"><label class="field"><span>' + esc(t('login.pw')) + '</span><input type="password" id="pw1" autocomplete="current-password" required autofocus></label>' +
+    '<p class="error" id="login-err"></p><div class="row"><button class="primary" type="submit">' + esc(t('login.go')) + '</button><span class="spacer"></span>' +
+    '<select id="lang2" aria-label="Language"><option value="ko">한국어</option><option value="en">English</option></select></div></form>';
+  $('#main').innerHTML = '<div class="login card"><div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg><span>PolicyDrop</span></div>' + inner + '</div>';
+  const l2 = $('#lang2');
+  if (l2) { l2.value = S.lang; l2.addEventListener('change', e => { $('#lang').value = e.target.value; $('#lang').dispatchEvent(new Event('change')); }); }
+  const f = $('#f-login');
+  if (!f) return;
+  $('#pw1').focus();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#login-err');
+    err.textContent = '';
+    const pw = $('#pw1').value;
+    try {
+      let r;
+      if (s.Setup) {
+        if (pw !== $('#pw2').value) { err.textContent = t('setup.mismatch'); return; }
+        r = await api('setup', { Password: pw });
+      } else r = await api('login', { Password: pw });
+      S.csrf = r.Csrf;
+      S.session.Setup = false;
+      $('#top').hidden = false;
+      setTab(S.tab);
+    } catch (x) { err.textContent = errMsg(x); }
+  });
+}
+
+// ===== PC 목록 =====
+function durOptions() {
+  return [30, 60, 120, 240, 0].map(m => '<option value="' + m + '">' + esc(durLabel(m)) + '</option>').join('');
+}
+
+function showPcs() {
+  $('#main').innerHTML =
+    '<div class="row"><h1>' + esc(t('pcs.title')) + '</h1><span class="muted" id="pc-count"></span></div><p></p>' +
+    '<div class="toolbar" id="pc-toolbar">' +
+    '<strong id="sel-count"></strong>' +
+    '<button type="button" data-bulk="rtp.on">' + esc(t('act.on')) + '</button>' +
+    '<select data-bulk-off aria-label="' + esc(t('act.off')) + '"><option value="">' + esc(t('act.off')) + '</option>' + durOptions() + '</select>' +
+    '<button type="button" data-bulk="quick">' + esc(t('act.quick')) + '</button>' +
+    '<button type="button" data-bulk="full">' + esc(t('act.full')) + '</button>' +
+    '<button type="button" data-bulk="sigupdate">' + esc(t('act.sig')) + '</button>' +
+    '<button type="button" data-bulk="clean">' + esc(t('act.clean')) + '</button>' +
+    '<select data-bulk-assign aria-label="' + esc(t('act.assign')) + '"></select>' +
+    '<button type="button" data-bulk="refresh">' + esc(t('act.refresh')) + '</button>' +
+    '</div><div class="table-wrap"><table><thead><tr>' +
+    '<th class="c"><input type="checkbox" id="sel-all" aria-label="all"></th><th>' + esc(t('col.name')) + '</th><th>' + esc(t('col.conn')) + '</th><th>' + esc(t('col.rtp')) + '</th>' +
+    '<th>' + esc(t('col.sig')) + '</th><th>' + esc(t('col.scan')) + '</th><th>' + esc(t('col.policy')) + '</th><th>' + esc(t('col.work')) + '</th>' +
+    '</tr></thead><tbody id="pc-body"></tbody></table></div>';
+
+  const tb = $('#pc-toolbar');
+  tb.addEventListener('click', e => {
+    const b = e.target.closest('[data-bulk]');
+    if (!b) return;
+    const ids = Array.from(S.selected);
+    const k = b.dataset.bulk;
+    if (k === 'rtp.on') sendCmd(ids, { Type: 'rtp.on' });
+    else if (k === 'quick') sendCmd(ids, { Type: 'scan', ScanType: 'quick' });
+    else if (k === 'full') { if (confirm(t('confirm.full', ids.length))) sendCmd(ids, { Type: 'scan', ScanType: 'full' }); }
+    else if (k === 'clean') { if (confirm(t('confirm.clean', ids.length))) sendCmd(ids, { Type: 'threat.clean' }); }
+    else sendCmd(ids, { Type: k });
+  });
+  $('[data-bulk-off]', tb).addEventListener('change', e => {
+    const v = e.target.value;
+    e.target.value = '';
+    if (v === '') return;
+    const ids = Array.from(S.selected);
+    if (confirmOff(ids.length, +v)) sendCmd(ids, { Type: 'rtp.off', Minutes: +v });
+  });
+  $('[data-bulk-assign]', tb).addEventListener('change', e => {
+    const v = e.target.value;
+    e.target.value = '';
+    if (v === '') return;
+    assignPolicy(Array.from(S.selected), v === '-' ? null : v);
+  });
+  $('#sel-all').addEventListener('change', e => {
+    if (!S.ov) return;
+    S.selected = e.target.checked ? new Set(S.ov.Agents.map(a => a.Id)) : new Set();
+    renderPcBody();
+  });
+  $('#pc-body').addEventListener('change', e => {
+    const c = e.target.closest('[data-sel]');
+    if (!c) return;
+    if (c.checked) S.selected.add(c.dataset.sel); else S.selected.delete(c.dataset.sel);
+    renderPcBody();
+  });
+  $('#pc-body').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openDrawer(b.dataset.open); });
+
+  refreshPcs();
+  S.timer = setInterval(refreshPcs, 3000);
+}
+
+function confirmOff(n, min) {
+  return confirm(min ? t('confirm.off', n, durLabel(min)) : t('confirm.off.0', n));
+}
+
+async function refreshPcs() {
+  try { S.ov = await api('overview'); } catch (e) { if (e.code !== 'login') $('#pc-count').textContent = errMsg(e); return; }
+  const ids = new Set(S.ov.Agents.map(a => a.Id));
+  S.selected.forEach(id => { if (!ids.has(id)) S.selected.delete(id); });
+  renderPcBody();
+  if (S.detailId) refreshDetail();
+}
+
+function policyAssignOptions() {
+  const pols = (S.ov && S.ov.Policies) || [];
+  return '<option value="">' + esc(t('act.assign')) + '</option><option value="-">' + esc(t('act.assign.none')) + '</option>' +
+    pols.map(p => '<option value="' + esc(p.Id) + '">' + esc(p.Name) + '</option>').join('');
+}
+
+function renderPcBody() {
+  const ov = S.ov;
+  if (!ov || !$('#pc-body')) return;
+  const now = ov.Now;
+  const online = ov.Agents.filter(a => a.Online).length;
+  $('#pc-count').textContent = t('pcs.count', ov.Agents.length, online);
+  const n = S.selected.size;
+  $('#sel-count').textContent = n ? t('pcs.sel', n) : t('pcs.selnone');
+  $$('#pc-toolbar button, #pc-toolbar select').forEach(el => { el.disabled = n === 0; });
+  const as = $('[data-bulk-assign]');
+  if (as && document.activeElement !== as) as.innerHTML = policyAssignOptions();
+  const all = $('#sel-all');
+  all.checked = n > 0 && n === ov.Agents.length;
+  all.indeterminate = n > 0 && n < ov.Agents.length;
+
+  if (!ov.Agents.length) { $('#pc-body').innerHTML = '<tr><td colspan="8" class="empty">' + esc(t('pcs.empty')) + '</td></tr>'; return; }
+  $('#pc-body').innerHTML = ov.Agents.map(a => {
+    const sel = S.selected.has(a.Id);
+    const s = a.Status || {};
+    const sub = [a.Hostname && a.Hostname !== a.Name ? a.Hostname : null, a.Ip].filter(Boolean).join(' · ');
+    return '<tr class="' + (sel ? 'sel' : '') + '">' +
+      '<td class="c"><input type="checkbox" data-sel="' + esc(a.Id) + '"' + (sel ? ' checked' : '') + ' aria-label="' + esc(a.Name) + '"></td>' +
+      '<td><div class="stack"><button type="button" class="linkish" data-open="' + esc(a.Id) + '">' + esc(a.Name) + '</button><span class="small muted">' + esc(sub) + '</span>' +
+      (s.OsName ? '<span class="small muted">' + esc(s.OsName) + '</span>' : '') + '</div></td>' +
+      '<td>' + connCell(a, now) + '</td><td>' + rtpCell(a, now) + '</td><td>' + sigCell(a) + '</td><td>' + scanCell(a) + '</td>' +
+      '<td>' + policyCell(a) + '</td><td>' + workCell(a, ov.Pending || {}) + '</td></tr>';
+  }).join('');
+}
+
+async function sendCmd(ids, cmd) {
+  if (!ids.length) return;
+  await guarded(async () => {
+    const r = await api('command', { AgentIds: ids, Command: cmd });
+    toast(t('sent', r.Created.length));
+    if (S.tab === 'pcs') refreshPcs();
+  });
+}
+
+async function assignPolicy(ids, pid) {
+  if (!ids.length) return;
+  const pol = ((S.ov && S.ov.Policies) || []).find(p => p.Id === pid);
+  if (!confirm(pid ? t('confirm.assign', ids.length, pol ? pol.Name : '') : t('confirm.unassign', ids.length))) return;
+  await guarded(async () => { await api('assign', { AgentIds: ids, PolicyId: pid }); toast(t('saved')); refreshPcs(); });
+}
+
+// ===== PC 자세히 (서랍) =====
+function closeDrawer() {
+  S.detailId = null; S.detail = null;
+  const d = $('#drawer');
+  d.hidden = true;
+  d.innerHTML = '';
+}
+
+function openDrawer(id) {
+  S.detailId = id;
+  S.detail = null;
+  const d = $('#drawer');
+  d.hidden = false;
+  d.innerHTML =
+    '<div class="drawer-head"><h2 id="d-title"></h2><button type="button" data-d="rename">' + esc(t('d.rename')) + '</button>' +
+    '<button type="button" class="ghost" data-d="close" aria-label="' + esc(t('d.close')) + '">✕</button></div>' +
+    '<section><h3>' + esc(t('d.status')) + '</h3><dl class="kv" id="d-status"></dl></section>' +
+    '<section><h3>' + esc(t('d.actions')) + '</h3><div class="section-actions">' +
+    '<button type="button" data-d="rtp.on">' + esc(t('act.on')) + '</button>' +
+    '<select data-d-off aria-label="' + esc(t('act.off')) + '"><option value="">' + esc(t('act.off')) + '</option>' + durOptions() + '</select>' +
+    '<button type="button" data-d="quick">' + esc(t('act.quick')) + '</button><button type="button" data-d="full">' + esc(t('act.full')) + '</button>' +
+    '<button type="button" data-d="sigupdate">' + esc(t('act.sig')) + '</button><button type="button" data-d="refresh">' + esc(t('act.refresh')) + '</button>' +
+    '<button type="button" data-d="clean">' + esc(t('act.clean')) + '</button><button type="button" data-d="offline">' + esc(t('act.offline')) + '</button>' +
+    '<select data-d-assign aria-label="' + esc(t('act.assign')) + '"></select></div>' +
+    '<form class="row" id="d-custom"><input type="text" id="d-custom-path" placeholder="' + esc(t('d.custom.ph')) + '" aria-label="' + esc(t('act.custom')) + '"><button type="submit">' + esc(t('act.custom')) + '</button></form></section>' +
+    '<section><h3>' + esc(t('d.excl')) + '</h3><div id="d-excl"></div>' +
+    '<form id="d-excl-add"><p></p><div class="row"><select id="d-excl-kind" aria-label="kind">' +
+    ['Paths', 'Processes', 'Extensions'].map(k => '<option value="' + k + '">' + esc(t('kind.' + k)) + '</option>').join('') + '</select>' +
+    '<input type="text" id="d-excl-value" placeholder="' + esc(t('d.excl.value.ph')) + '" aria-label="value" class="spacer">' +
+    '<select id="d-excl-dur" aria-label="' + esc(t('d.excl.dur')) + '">' +
+    [0, 30, 60, 120, 240, 480, 1440].map(m => '<option value="' + m + '">' + esc(m ? durLabel(m) : t('dur.keep')) + '</option>').join('') + '</select>' +
+    '<button type="submit" class="primary">' + esc(t('d.excl.add')) + '</button></div>' +
+    '<p><label class="check" id="d-excl-rt-wrap"><input type="checkbox" id="d-excl-rt" checked>' + esc(t('d.excl.rt')) + '</label><br><span class="small muted">' + esc(t('d.excl.rt.help')) + '</span>' +
+    '<br><span class="small muted">' + esc(t('d.excl.dur.help')) + '</span></p></form></section>' +
+    '<section><h3>' + esc(t('d.threats')) + '</h3><div id="d-threats"></div></section>' +
+    '<section><h3>' + esc(t('d.prot')) + '</h3><dl class="kv" id="d-prot"></dl></section>' +
+    '<section><h3>' + esc(t('d.cmds')) + '</h3><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.cmd')) + '</th><th>' + esc(t('col.state')) + '</th><th>' + esc(t('col.result')) + '</th></tr></thead><tbody id="d-cmds"></tbody></table></div></section>' +
+    '<section><h3>' + esc(t('d.events')) + '</h3><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="d-events"></tbody></table></div></section>' +
+    '<section><h3>' + esc(t('d.danger')) + '</h3>' +
+    '<p><button type="button" class="danger" data-d="unenroll">' + esc(t('d.unenroll')) + '</button><br><span class="small muted">' + esc(t('d.unenroll.help')) + '</span></p>' +
+    '<p><button type="button" class="danger" data-d="forget">' + esc(t('d.forget')) + '</button><br><span class="small muted">' + esc(t('d.forget.help')) + '</span></p></section>';
+
+  d.addEventListener('click', onDrawerClick);
+  $('[data-d-off]', d).addEventListener('change', e => {
+    const v = e.target.value; e.target.value = '';
+    if (v !== '' && confirmOff(1, +v)) sendCmd([S.detailId], { Type: 'rtp.off', Minutes: +v });
+  });
+  $('[data-d-assign]', d).addEventListener('change', e => {
+    const v = e.target.value; e.target.value = '';
+    if (v !== '') assignPolicy([S.detailId], v === '-' ? null : v);
+  });
+  $('#d-custom', d).addEventListener('submit', e => {
+    e.preventDefault();
+    const p = $('#d-custom-path').value.trim();
+    if (!p) { toast(t('err.cmd.path'), true); return; }
+    sendCmd([S.detailId], { Type: 'scan', ScanType: 'custom', Path: p });
+  });
+  const kindSel = $('#d-excl-kind', d);
+  kindSel.addEventListener('change', () => { $('#d-excl-rt-wrap').hidden = kindSel.value !== 'Paths'; });
+  $('#d-excl-add', d).addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = $('#d-excl-value').value.trim();
+    if (!v) { toast(t('err.cmd.value'), true); return; }
+    await sendCmd([S.detailId], { Type: 'excl.add', Kind: kindSel.value, Value: v, RealtimeOnly: kindSel.value === 'Paths' && $('#d-excl-rt').checked, Minutes: +$('#d-excl-dur').value });
+    $('#d-excl-value').value = '';
+  });
+  refreshDetail();
+  if (S.tab !== 'pcs') { stopTimer(); S.timer = setInterval(refreshDetail, 3000); }
+  $('[data-d="close"]', d).focus();
+}
+
+async function onDrawerClick(e) {
+  const b = e.target.closest('[data-d]');
+  if (!b) return;
+  const id = S.detailId, a = S.detail && S.detail.Agent;
+  switch (b.dataset.d) {
+    case 'close': closeDrawer(); if (S.tab !== 'pcs') setTab(S.tab); break;
+    case 'rename': {
+      if (!a) return;
+      const n = prompt(t('d.rename.prompt'), a.Name);
+      if (n == null || n.trim() === '' || n.trim() === a.Name) return;
+      await guarded(async () => { await api('agent/update', { Id: id, Name: n.trim() }); toast(t('saved')); refreshDetail(); if (S.tab === 'pcs') refreshPcs(); });
+      break;
+    }
+    case 'rtp.on': sendCmd([id], { Type: 'rtp.on' }); break;
+    case 'quick': sendCmd([id], { Type: 'scan', ScanType: 'quick' }); break;
+    case 'full': if (confirm(t('confirm.full', 1))) sendCmd([id], { Type: 'scan', ScanType: 'full' }); break;
+    case 'sigupdate': case 'refresh': sendCmd([id], { Type: b.dataset.d }); break;
+    case 'clean': if (confirm(t('confirm.clean', 1))) sendCmd([id], { Type: 'threat.clean' }); break;
+    case 'offline': if (a && confirm(t('confirm.offline', a.Name))) sendCmd([id], { Type: 'scan.offline' }); break;
+    case 'restore': {
+      const th = ((a && a.Status && a.Status.Threats) || [])[+b.dataset.i];
+      if (th && confirm(t('d.restore.confirm', th.Name || '', (th.Resources || []).map(resText).join('\n')))) sendCmd([id], { Type: 'threat.restore', Value: th.Name });
+      break;
+    }
+    case 'excl-remove':
+      if (confirm(t('d.excl.confirm', exclLabel(b.dataset.kind, b.dataset.value)))) sendCmd([id], { Type: 'excl.remove', Kind: b.dataset.kind, Value: b.dataset.value });
+      break;
+    case 'unenroll':
+      if (a && confirm(t('d.unenroll.confirm', a.Name))) await guarded(async () => { await api('agent/delete', { Id: id, Mode: 'unenroll' }); toast(t('sent', 1)); refreshDetail(); });
+      break;
+    case 'forget':
+      if (a && confirm(t('d.forget.confirm', a.Name))) await guarded(async () => { await api('agent/delete', { Id: id, Mode: 'forget' }); closeDrawer(); if (S.tab === 'pcs') refreshPcs(); });
+      break;
+  }
+}
+
+async function refreshDetail() {
+  const id = S.detailId;
+  if (!id) return;
+  let r;
+  try { r = await api('agent?id=' + encodeURIComponent(id)); }
+  catch (e) { if (e.status === 404) { closeDrawer(); } return; }
+  if (S.detailId !== id) return;
+  S.detail = r;
+  renderDetail();
+}
+
+function kv(k, v) { return '<dt>' + esc(t(k)) + '</dt><dd>' + v + '</dd>'; }
+
+function renderDetail() {
+  const r = S.detail, a = r.Agent, s = a.Status || {}, now = r.Now;
+  $('#d-title').textContent = a.Name;
+  const as = $('[data-d-assign]');
+  if (as && document.activeElement !== as) {
+    as.innerHTML = policyAssignOptions();
+  }
+  let pol = esc(a.PolicyName || t('pol.none'));
+  if (a.PolicyId) {
+    pol = '<div class="stack">' + policyCell(a) + (s.PolicyApplied ? '<span class="small muted">' + esc(t('d.policy.applied', fmtTime(s.PolicyApplied))) + '</span>' : '') + '</div>';
+    if (s.PolicyIssues && s.PolicyIssues.length) pol += '<ul class="issues">' + s.PolicyIssues.map(i => '<li>' + esc(issueText(i)) + '</li>').join('') + '</ul>';
+  }
+  $('#d-status').innerHTML =
+    kv('col.conn', connCell(a, now) + (a.Online ? '' : '')) +
+    kv('d.rtp', rtpCell(a, now)) +
+    kv('d.sig', s.SigVersion ? '<span class="mono">' + esc(s.SigVersion) + '</span> · ' + esc(sigAge(s)) + (s.SigUpdated ? ' <span class="muted small">(' + esc(fmtFull(s.SigUpdated)) + ')</span>' : '') : '—') +
+    kv('d.engine', '<span class="mono small">' + esc((s.EngineVersion || '—') + ' / ' + (s.PlatformVersion || '—')) + '</span>') +
+    kv('d.quick', esc(s.QuickScanEnd ? fmtFull(s.QuickScanEnd) : t('never'))) +
+    kv('d.full', esc(s.FullScanEnd ? fmtFull(s.FullScanEnd) : t('never'))) +
+    kv('d.policy', pol) +
+    (s.Busy ? kv('d.busy', '<span class="badge warn">' + esc(t('busy.' + s.Busy)) + '</span>') : '') +
+    kv('d.os', esc((s.OsName || '—') + (s.OsBuild ? ' (' + s.OsBuild + ')' : ''))) +
+    kv('d.user', esc(s.User || '—')) +
+    kv('d.ip', esc([a.Ip].concat((s.Ips || []).filter(x => x !== a.Ip)).filter(Boolean).join(', '))) +
+    kv('d.agent', esc((a.AgentVersion || '') + ' · ' + t('d.enrolled') + ' ' + fmtTime(a.Enrolled) + ' · ' + t('d.lastseen') + ' ' + fmtTime(a.LastSeen)));
+
+  // 제외
+  let ex = '';
+  if (s.LocalExclIgnored) ex += '<p class="note">' + esc(t('d.excl.ignored')) + '</p>';
+  if (s.ExclHidden) ex += '<p class="muted">' + esc(t('d.excl.hidden')) + '</p>';
+  else if (a.Status) {
+    const group = (k, label, list) => {
+      list = list || [];
+      return '<h3 class="small muted">' + esc(t(label)) + ' (' + list.length + ')</h3>' +
+        (list.length ? '<ul class="excl-list">' + list.map(v => {
+          let txt = esc(v), tag = '';
+          if (k === 'Paths') {
+            const sc = scopeOf(v);
+            txt = esc(sc.base);
+            tag = '<span class="badge ' + (sc.scope === 'rt' ? 'ok' : '') + '">' + esc(t('scope.' + sc.scope)) + '</span>';
+          }
+          const norm = x => String(x || '').trim().replace(/\\+$/, '').toLowerCase();
+          const timed = (s.TimedExcl || []).find(te => te.Kind === k && norm(te.Value) === norm(v));
+          if (timed) tag += '<span class="badge warn">' + esc(t('d.excl.until', fmtTime(timed.Until))) + '</span>';
+          return '<li><span class="v mono">' + txt + '</span>' + tag + '<button type="button" class="icon danger" data-d="excl-remove" data-kind="' + k + '" data-value="' + esc(v) + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></li>';
+        }).join('') + '</ul>' : '<p class="muted small">' + esc(t('d.excl.none')) + '</p>');
+    };
+    ex += group('Paths', 'd.excl.paths', s.ExclPaths) + group('Processes', 'd.excl.procs', s.ExclProcesses) + group('Extensions', 'd.excl.exts', s.ExclExtensions);
+  }
+  $('#d-excl').innerHTML = ex;
+
+  // 위협
+  const th = s.Threats || [];
+  $('#d-threats').innerHTML = !a.Status ? '' : !th.length ? '<p class="muted small">' + esc(t('d.threats.none')) + '</p>' :
+    '<div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.threat')) + '</th><th>' + esc(t('col.sev')) + '</th><th>' + esc(t('col.tstatus')) + '</th><th></th></tr></thead><tbody>' +
+    th.map((x, i) =>
+      '<tr><td class="nowrap">' + esc(fmtTime(x.Detected)) + '</td>' +
+      '<td class="break"><div class="stack"><span' + (x.Active ? ' class="error"' : '') + '>' + esc(x.Name || ('#' + x.Id)) + '</span>' +
+      (x.Resources || []).map(r => '<span class="small muted mono">' + esc(resText(r)) + '</span>').join('') + '</div></td>' +
+      '<td>' + sevBadge(x.Severity) + '</td>' +
+      '<td class="nowrap"><span class="badge ' + (x.Active ? 'bad' : x.Status === 2 || x.Status === 3 || x.Status === 4 ? 'ok' : '') + '">' + esc(tstText(x.Status)) + '</span></td>' +
+      '<td>' + (x.Status === 3 && x.Name ? '<button type="button" data-d="restore" data-i="' + i + '">' + esc(t('d.restore')) + '</button>' : '') + '</td></tr>').join('') +
+    '</tbody></table></div>';
+
+  // 보호 설정
+  const onOff = v => v == null ? '—' : esc(t(v ? 'prot.on' : 'prot.off'));
+  const asr = s.Asr || [];
+  $('#d-prot').innerHTML = !a.Status ? '' :
+    kv('prot.pua', esc(modeText(s.Pua))) +
+    kv('prot.cfa', esc(modeText(s.Cfa))) +
+    kv('prot.apps', (s.CfaApps || []).length ? (s.CfaApps || []).map(x => '<span class="mono small">' + esc(x) + '</span>').join('<br>') : esc(t('prot.none'))) +
+    kv('prot.net', esc(modeText(s.NetProtect))) +
+    kv('prot.cpu', s.CpuLoad == null ? '—' : esc(s.CpuLoad + '%')) +
+    kv('prot.rem', onOff(s.RemovableScan)) +
+    kv('prot.asr', asr.length ? asr.map(r => '<span class="small">' + esc(asrName(r.Id)) + ' — <strong>' + esc(modeText(r.Action)) + '</strong></span>').join('<br>') : esc(t('prot.none')));
+
+  $('#d-cmds').innerHTML = r.Commands.length ? r.Commands.map(c =>
+    '<tr><td class="nowrap">' + esc(fmtTime(c.Created)) + '</td><td>' + esc(commandText(c)) + '</td><td>' + stateBadge(c.State) + '</td>' +
+    '<td class="small">' + esc(c.Error ? errorText(c.Error) : infoText(c.Info)) + '</td></tr>').join('')
+    : '<tr><td colspan="4" class="empty">—</td></tr>';
+  $('#d-events').innerHTML = r.Events.length ? r.Events.map(e =>
+    '<tr><td class="nowrap">' + esc(fmtTime(e.Time)) + '</td><td class="break"><span class="' + (eventClass(e) === 'bad' ? 'error' : '') + '">' + esc(eventText(e)) + '</span></td><td class="small muted nowrap">' + esc(byText(e.By)) + '</td></tr>').join('')
+    : '<tr><td colspan="3" class="empty">—</td></tr>';
+}
+
+// ===== 정책 =====
+async function showPolicies() {
+  $('#main').innerHTML = '<div class="row"><h1>' + esc(t('pol.title')) + '</h1><span class="spacer"></span><button type="button" class="primary" id="pol-new">' + esc(t('pol.new')) + '</button></div>' +
+    '<p class="muted">' + esc(t('pol.help')) + '</p><div class="split"><nav class="list-nav" id="pol-list"></nav><div id="pol-edit"></div></div>';
+  $('#pol-new').addEventListener('click', () => {
+    if (S.editDirty && !confirm(t('pol.discard'))) return;
+    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null });
+  });
+  $('#pol-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-pol]');
+    if (!b) return;
+    if (S.editDirty && !confirm(t('pol.discard'))) return;
+    const p = S.policies.find(x => x.Id === b.dataset.pol);
+    if (p) editPolicy(JSON.parse(JSON.stringify(p)));
+  });
+  await guarded(async () => {
+    const [pols, ov] = await Promise.all([api('policies'), api('overview')]);
+    S.policies = pols; S.ov = ov;
+    renderPolicyList();
+    if (S.editId) { const p = pols.find(x => x.Id === S.editId); if (p) editPolicy(JSON.parse(JSON.stringify(p))); else S.editId = null; }
+    if (!S.editId && pols.length) editPolicy(JSON.parse(JSON.stringify(pols[0])));
+    if (!pols.length) $('#pol-edit').innerHTML = '<div class="card empty">' + esc(t('pol.empty')) + '</div>';
+  });
+}
+
+function renderPolicyList() {
+  const count = id => (S.ov ? S.ov.Agents.filter(a => a.PolicyId === id).length : 0);
+  $('#pol-list').innerHTML = S.policies.map(p =>
+    '<button type="button" data-pol="' + esc(p.Id) + '" aria-current="' + (p.Id === S.editId) + '"><span>' + esc(p.Name) + '</span><span class="muted small">' + count(p.Id) + '</span></button>').join('');
+}
+
+function editPolicy(p) {
+  S.edit = p;
+  S.editId = p.Id;
+  S.editDirty = false;
+  renderPolicyList();
+  const agents = (S.ov && S.ov.Agents) || [];
+  const sch = p.Schedule || { Day: 0, TimeMinutes: 120, ScanType: 1 };
+  const days = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(d => '<option value="' + d + '"' + (sch.Day === d ? ' selected' : '') + '>' + esc(t('day.' + d)) + '</option>').join('');
+  const sig = [0, 1, 3, 7, 14].map(d => '<option value="' + d + '"' + (p.SigMaxAgeDays === d ? ' selected' : '') + '>' + esc(d ? t('pol.sig.days', d) : t('pol.sig.off')) + '</option>').join('');
+  $('#pol-edit').innerHTML = '<form class="card" id="pol-form">' +
+    '<label class="field"><span>' + esc(t('pol.name')) + '</span><input type="text" id="p-name" maxlength="80" required value="' + esc(p.Name) + '"></label>' +
+    (p.Id ? '<p class="small muted">' + esc(t('pol.version', p.Version, fmtTime(p.Updated))) + '</p>' : '') +
+    '<h3>' + esc(t('d.rtp')) + '</h3><label class="check"><input type="checkbox" id="p-rtp"' + (p.EnforceRealtime ? ' checked' : '') + '>' + esc(t('pol.rtp')) + '</label>' +
+    '<p class="small muted">' + esc(t('pol.rtp.help')) + '</p>' +
+    '<h3>' + esc(t('pol.excl')) + '</h3><p class="small muted">' + esc(t('pol.excl.help')) + '</p><div class="excl-rows" id="p-excl"></div>' +
+    '<p><button type="button" id="p-excl-add">' + esc(t('pol.excl.add')) + '</button></p>' +
+    '<h3>' + esc(t('pol.sched')) + '</h3><label class="check"><input type="checkbox" id="p-sch"' + (p.Schedule ? ' checked' : '') + '>' + esc(t('pol.sched')) + '</label>' +
+    '<div class="row" id="p-sch-fields"><label class="field"><span>' + esc(t('pol.sched.day')) + '</span><select id="p-day">' + days + '</select></label>' +
+    '<label class="field"><span>' + esc(t('pol.sched.time')) + '</span><input type="time" id="p-time" value="' + minutesToHm(sch.TimeMinutes) + '"></label>' +
+    '<label class="field"><span>' + esc(t('pol.sched.type')) + '</span><select id="p-stype"><option value="1"' + (sch.ScanType === 1 ? ' selected' : '') + '>' + esc(t('stype.1')) + '</option><option value="2"' + (sch.ScanType === 2 ? ' selected' : '') + '>' + esc(t('stype.2')) + '</option></select></label></div>' +
+    '<p class="small muted">' + esc(t('pol.sched.help')) + '</p>' +
+    '<h3>' + esc(t('d.sig')) + '</h3><label class="field"><span>' + esc(t('pol.sig')) + '</span><select id="p-sig">' + sig + '</select></label>' +
+    protEditorHtml(p) +
+    '<h3>' + esc(t('pol.pcs')) + '</h3>' +
+    (agents.length ? '<div class="pc-pick">' + agents.map(a => {
+      const other = a.PolicyId && a.PolicyId !== p.Id ? ' <span class="small muted">(' + esc(t('pol.pcs.other', a.PolicyName)) + ')</span>' : '';
+      return '<label class="check"><input type="checkbox" data-pc="' + esc(a.Id) + '"' + (p.Id && a.PolicyId === p.Id ? ' checked' : '') + '>' + esc(a.Name) + other + '</label>';
+    }).join('') + '</div>' : '<p class="muted">' + esc(t('pol.pcs.none')) + '</p>') +
+    '<p></p><div class="row"><button type="submit" class="primary">' + esc(t('pol.save')) + '</button><span class="muted small" id="p-dirty"></span><span class="spacer"></span>' +
+    (p.Id ? '<button type="button" class="danger" id="p-del">' + esc(t('pol.delete')) + '</button>' : '') + '</div></form>';
+
+  const f = $('#pol-form');
+  const dirty = () => { S.editDirty = true; $('#p-dirty').textContent = t('pol.unsaved'); };
+  f.addEventListener('input', dirty);
+  f.addEventListener('change', dirty);
+  const schToggle = () => { $('#p-sch-fields').hidden = !$('#p-sch').checked; };
+  $('#p-sch').addEventListener('change', schToggle);
+  schToggle();
+  renderPolicyExcl();
+  renderPolicyApps();
+  renderPolicyAsrCustom();
+  $('#p-apps-add').addEventListener('click', () => { readPolicyApps(); S.edit.CfaApps.push(''); renderPolicyApps(); dirty(); const ins = $$('#p-apps input'); if (ins.length) ins[ins.length - 1].focus(); });
+  $('#p-apps').addEventListener('click', e => { const b = e.target.closest('[data-rm-app]'); if (!b) return; readPolicyApps(); S.edit.CfaApps.splice(+b.dataset.rmApp, 1); renderPolicyApps(); dirty(); });
+  $('#p-asr-add').addEventListener('click', () => { readPolicyAsrCustom(); S.editAsrCustom.push({ Id: '', Action: 2 }); renderPolicyAsrCustom(); dirty(); const ins = $$('#p-asr-custom input'); if (ins.length) ins[ins.length - 1].focus(); });
+  $('#p-asr-custom').addEventListener('click', e => { const b = e.target.closest('[data-rm-asr]'); if (!b) return; readPolicyAsrCustom(); S.editAsrCustom.splice(+b.dataset.rmAsr, 1); renderPolicyAsrCustom(); dirty(); });
+  $('#p-excl-add').addEventListener('click', () => { readPolicyExcl(); S.edit.Exclusions.push({ Kind: 'Paths', Value: '', RealtimeOnly: true }); renderPolicyExcl(); dirty(); const ins = $$('#p-excl input[type=text]'); if (ins.length) ins[ins.length - 1].focus(); });
+  $('#p-excl').addEventListener('click', e => {
+    const b = e.target.closest('[data-rm]');
+    if (!b) return;
+    readPolicyExcl(); S.edit.Exclusions.splice(+b.dataset.rm, 1); renderPolicyExcl(); dirty();
+  });
+  $('#p-excl').addEventListener('change', e => { if (e.target.matches('select')) { readPolicyExcl(); renderPolicyExcl(); } });
+  f.addEventListener('submit', async e => { e.preventDefault(); await savePolicy(); });
+  const del = $('#p-del');
+  if (del) del.addEventListener('click', async () => {
+    if (!confirm(t('pol.delete.confirm', p.Name))) return;
+    await guarded(async () => { await api('policy/delete', { Id: p.Id }); S.editId = null; S.editDirty = false; toast(t('saved')); showPolicies(); });
+  });
+}
+
+// ----- 정책: 보호 설정 -----
+function modeSelect(id, v, modes) {
+  return '<select id="' + id + '"><option value=""' + (v == null ? ' selected' : '') + '>' + esc(t('pol.unmanaged')) + '</option>' +
+    modes.map(m => '<option value="' + m + '"' + (v === m ? ' selected' : '') + '>' + esc(modeText(m)) + '</option>').join('') + '</select>';
+}
+
+function protEditorHtml(p) {
+  if (!Array.isArray(p.CfaApps)) p.CfaApps = [];
+  S.editAsrCustom = (p.Asr || []).filter(r => !ASR_RULES.some(k => k[0] === r.Id)).map(r => ({ Id: r.Id, Action: r.Action }));
+  const cpus = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+  if (p.CpuLoad != null && cpus.indexOf(p.CpuLoad) < 0) cpus.push(p.CpuLoad);
+  cpus.sort((a, b) => a - b);
+  const cpu = '<select id="p-cpu"><option value="">' + esc(t('pol.unmanaged')) + '</option>' +
+    cpus.map(c => '<option value="' + c + '"' + (p.CpuLoad === c ? ' selected' : '') + '>' + c + '%</option>').join('') + '</select>';
+  const rem = '<select id="p-rem"><option value="">' + esc(t('pol.unmanaged')) + '</option>' +
+    '<option value="true"' + (p.RemovableScan === true ? ' selected' : '') + '>' + esc(t('prot.on')) + '</option>' +
+    '<option value="false"' + (p.RemovableScan === false ? ' selected' : '') + '>' + esc(t('prot.off')) + '</option></select>';
+  const cur = {};
+  (p.Asr || []).forEach(r => { cur[r.Id] = r.Action; });
+  const field = (label, ctl, help) => '<label class="field"><span>' + esc(t(label)) + '</span>' + ctl + '</label>' + (help ? '<p class="small muted">' + esc(t(help)) + '</p>' : '');
+  return '<h3>' + esc(t('pol.prot')) + '</h3><p class="small muted">' + esc(t('pol.prot.help')) + '</p>' +
+    field('prot.pua', modeSelect('p-pua', p.Pua, [0, 2, 1]), 'pol.pua.help') +
+    field('prot.cfa', modeSelect('p-cfa', p.Cfa, [0, 2, 1]), 'pol.cfa.help') +
+    '<p class="small"><strong>' + esc(t('prot.apps')) + '</strong></p><div class="excl-rows" id="p-apps"></div>' +
+    '<p><button type="button" id="p-apps-add">' + esc(t('pol.apps.add')) + '</button></p>' +
+    field('prot.net', modeSelect('p-net', p.NetProtect, [0, 2, 1]), 'pol.net.help') +
+    field('prot.cpu', cpu, 'pol.cpu.help') +
+    field('prot.rem', rem, 'pol.rem.help') +
+    '<h3>' + esc(t('pol.asr')) + '</h3><p class="small muted">' + esc(t('pol.asr.help')) + '</p>' +
+    '<div class="table-wrap"><table><tbody id="p-asr">' + ASR_RULES.map(r =>
+      '<tr><td class="small">' + esc(S.lang === 'ko' ? r[1] : r[2]) + '<br><span class="muted mono">' + esc(r[0]) + '</span></td>' +
+      '<td>' + modeSelect('asr-' + r[0], cur[r[0]] == null ? null : cur[r[0]], ASR_MODES).replace('<select ', '<select data-asr="' + r[0] + '" aria-label="' + esc(r[2]) + '" ') + '</td></tr>').join('') +
+    '</tbody></table></div>' +
+    '<p class="small"><strong>' + esc(t('pol.asr.custom')) + '</strong></p><div class="excl-rows" id="p-asr-custom"></div>' +
+    '<p><button type="button" id="p-asr-add">' + esc(t('pol.asr.add')) + '</button></p>';
+}
+
+function renderPolicyApps() {
+  const list = S.edit.CfaApps;
+  $('#p-apps').innerHTML = list.length ? list.map((v, i) =>
+    '<div class="excl-row two"><input type="text" data-app value="' + esc(v) + '" placeholder="' + esc(t('pol.apps.ph')) + '" aria-label="' + esc(t('prot.apps')) + '">' +
+    '<button type="button" class="icon danger" data-rm-app="' + i + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></div>').join('')
+    : '<p class="muted small">' + esc(t('pol.apps.none')) + '</p>';
+}
+function readPolicyApps() { S.edit.CfaApps = $$('#p-apps [data-app]').map(i => i.value.trim()); }
+
+function renderPolicyAsrCustom() {
+  $('#p-asr-custom').innerHTML = S.editAsrCustom.map((r, i) =>
+    '<div class="excl-row guid"><input type="text" data-asr-id value="' + esc(r.Id) + '" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" aria-label="GUID" class="mono">' +
+    '<select data-asr-act aria-label="action">' + ASR_MODES.map(m => '<option value="' + m + '"' + (r.Action === m ? ' selected' : '') + '>' + esc(modeText(m)) + '</option>').join('') + '</select>' +
+    '<button type="button" class="icon danger" data-rm-asr="' + i + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></div>').join('');
+}
+function readPolicyAsrCustom() {
+  S.editAsrCustom = $$('#p-asr-custom .excl-row').map(r => ({ Id: $('[data-asr-id]', r).value.trim().toLowerCase(), Action: +$('[data-asr-act]', r).value }));
+}
+
+function readPolicyProt(p) {
+  const num = id => { const v = $('#' + id).value; return v === '' ? null : +v; };
+  p.Pua = num('p-pua'); p.Cfa = num('p-cfa'); p.NetProtect = num('p-net'); p.CpuLoad = num('p-cpu');
+  const rem = $('#p-rem').value;
+  p.RemovableScan = rem === '' ? null : rem === 'true';
+  readPolicyApps();
+  p.CfaApps = S.edit.CfaApps.filter(Boolean);
+  readPolicyAsrCustom();
+  const asr = $$('#p-asr [data-asr]').filter(s => s.value !== '').map(s => ({ Id: s.dataset.asr, Action: +s.value }));
+  S.editAsrCustom.filter(r => r.Id).forEach(r => { if (!asr.some(x => x.Id === r.Id)) asr.push(r); });
+  p.Asr = asr;
+}
+
+function renderPolicyExcl() {
+  const list = S.edit.Exclusions;
+  $('#p-excl').innerHTML = list.length ? list.map((x, i) =>
+    '<div class="excl-row" data-i="' + i + '"><select data-k aria-label="kind">' + ['Paths', 'Processes', 'Extensions'].map(k => '<option value="' + k + '"' + (x.Kind === k ? ' selected' : '') + '>' + esc(t('kind.' + k)) + '</option>').join('') + '</select>' +
+    '<input type="text" data-v value="' + esc(x.Value) + '" placeholder="' + esc(t('d.excl.value.ph')) + '" aria-label="value">' +
+    '<label class="check small"' + (x.Kind === 'Paths' ? '' : ' hidden') + '><input type="checkbox" data-rt' + (x.RealtimeOnly ? ' checked' : '') + '>' + esc(t('scope.rt')) + '</label>' +
+    '<button type="button" class="icon danger" data-rm="' + i + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></div>').join('')
+    : '<p class="muted small">' + esc(t('pol.excl.none')) + '</p>';
+}
+
+function readPolicyExcl() {
+  S.edit.Exclusions = $$('#p-excl .excl-row').map(r => {
+    const kind = $('[data-k]', r).value;
+    return { Kind: kind, Value: $('[data-v]', r).value.trim(), RealtimeOnly: kind === 'Paths' && $('[data-rt]', r).checked };
+  });
+}
+
+async function savePolicy() {
+  readPolicyExcl();
+  const p = S.edit;
+  p.Name = $('#p-name').value.trim();
+  if (!p.Name) { toast(t('err.pol.name'), true); return; }
+  p.EnforceRealtime = $('#p-rtp').checked;
+  p.Exclusions = p.Exclusions.filter(x => x.Value);
+  if ($('#p-sch').checked) {
+    const tm = ($('#p-time').value || '02:00').split(':');
+    p.Schedule = { Day: +$('#p-day').value, TimeMinutes: (+tm[0]) * 60 + (+tm[1] || 0), ScanType: +$('#p-stype').value };
+  } else p.Schedule = null;
+  p.SigMaxAgeDays = +$('#p-sig').value;
+  readPolicyProt(p);
+  const ids = $$('[data-pc]').filter(c => c.checked).map(c => c.dataset.pc);
+  await guarded(async () => {
+    const saved = await api('policy/save', { Policy: p, AgentIds: ids });
+    S.editId = saved.Id;
+    S.editDirty = false;
+    toast(t('saved'));
+    showPolicies();
+  });
+}
+
+// ===== 기록 =====
+function showEvents() {
+  const agents = (S.ov && S.ov.Agents) || [];
+  $('#main').innerHTML = '<h1>' + esc(t('ev.title')) + '</h1><p></p><div class="toolbar">' +
+    '<select id="ev-pc" aria-label="PC"><option value="">' + esc(t('ev.filter.pc')) + '</option></select>' +
+    '<select id="ev-type" aria-label="type"><option value="">' + esc(t('ev.filter.type')) + '</option>' +
+    ['threat', 'rtp', 'excl', 'scan', 'sig', 'policy', 'agent'].map(k => '<option value="' + k + '">' + esc(t('evt.' + k)) + '</option>').join('') + '</select>' +
+    '<input type="search" id="ev-q" placeholder="' + esc(t('ev.search')) + '" aria-label="' + esc(t('ev.search')) + '">' +
+    '</div><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.pc')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="ev-body"></tbody></table></div>';
+  let q;
+  const reload = () => refreshEvents();
+  $('#ev-pc').addEventListener('change', reload);
+  $('#ev-type').addEventListener('change', reload);
+  $('#ev-q').addEventListener('input', () => { clearTimeout(q); q = setTimeout(reload, 300); });
+  $('#ev-body').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openDrawer(b.dataset.open); });
+  guarded(async () => {
+    S.ov = await api('overview');
+    $('#ev-pc').innerHTML = '<option value="">' + esc(t('ev.filter.pc')) + '</option>' + S.ov.Agents.map(a => '<option value="' + esc(a.Id) + '">' + esc(a.Name) + '</option>').join('');
+    refreshEvents();
+  });
+  S.timer = setInterval(refreshEvents, 5000);
+}
+
+async function refreshEvents() {
+  if (!$('#ev-body')) return;
+  const qs = new URLSearchParams({ agent: $('#ev-pc').value, type: $('#ev-type').value, q: $('#ev-q').value.trim(), limit: '500' });
+  let list;
+  try { list = await api('events?' + qs.toString()); } catch (e) { return; }
+  const names = {};
+  ((S.ov && S.ov.Agents) || []).forEach(a => { names[a.Id] = a.Name; });
+  $('#ev-body').innerHTML = list.length ? list.map(e =>
+    '<tr><td class="nowrap">' + esc(fmtTime(e.Time)) + '</td><td class="nowrap">' + (names[e.AgentId] ? '<button type="button" class="linkish" data-open="' + esc(e.AgentId) + '">' + esc(names[e.AgentId]) + '</button>' : '<span class="muted">—</span>') + '</td>' +
+    '<td class="break"><span class="' + (eventClass(e) === 'bad' ? 'error' : '') + '">' + esc(eventText(e)) + '</span></td><td class="small muted nowrap">' + esc(byText(e.By)) + '</td></tr>').join('')
+    : '<tr><td colspan="4" class="empty">' + esc(t('ev.empty')) + '</td></tr>';
+}
+
+// ===== PC 추가 =====
+async function showEnroll() {
+  $('#main').innerHTML = '<h1>' + esc(t('en.title')) + '</h1><p></p><div class="grid2">' +
+    '<div class="card"><h2>' + esc(t('en.step1')) + '</h2><form id="en-form" class="row">' +
+    '<label class="field"><span>' + esc(t('en.hours')) + '</span><select id="en-hours"><option value="1">' + esc(t('en.h1')) + '</option><option value="24" selected>' + esc(t('en.h24')) + '</option><option value="168">' + esc(t('en.h168')) + '</option></select></label>' +
+    '<label class="field"><span>' + esc(t('en.uses')) + '</span><select id="en-uses"><option value="0">' + esc(t('en.uses.0')) + '</option><option value="1">' + esc(t('en.uses.1')) + '</option><option value="10">' + esc(t('en.uses.10')) + '</option></select></label>' +
+    '<label class="field"><span>' + esc(t('en.note')) + '</span><input type="text" id="en-note" maxlength="80"></label>' +
+    '<button type="submit" class="primary">' + esc(t('en.create')) + '</button></form>' +
+    '<h3>' + esc(t('en.codes')) + '</h3><div class="table-wrap"><table><thead><tr><th>' + esc(t('en.code')) + '</th><th>' + esc(t('en.expires')) + '</th><th>' + esc(t('en.used')) + '</th><th></th></tr></thead><tbody id="en-codes"></tbody></table></div></div>' +
+    '<div class="card"><h2>' + esc(t('en.step2')) + '</h2><div id="en-inst"></div></div></div>';
+  $('#en-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    await guarded(async () => {
+      await api('enroll/create', { Hours: +$('#en-hours').value, MaxUses: +$('#en-uses').value, Note: $('#en-note').value });
+      $('#en-note').value = '';
+      loadEnroll();
+    });
+  });
+  $('#main').addEventListener('click', async e => {
+    const rv = e.target.closest('[data-revoke]');
+    if (rv && confirm(t('en.revoke.confirm'))) await guarded(async () => { await api('enroll/delete', { Id: rv.dataset.revoke }); loadEnroll(); });
+    const cp = e.target.closest('[data-copy]');
+    if (cp) {
+      const txt = $('#' + cp.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(txt); toast(t('en.copied')); }
+      catch (x) { const r = document.createRange(); r.selectNodeContents($('#' + cp.dataset.copy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+    }
+  });
+  loadEnroll();
+}
+
+async function loadEnroll() {
+  let r;
+  try { r = await api('enroll'); } catch (e) { return; }
+  $('#en-codes').innerHTML = r.Codes.length ? r.Codes.map(c =>
+    '<tr><td><span class="bigcode">' + esc(c.Code) + '</span>' + (c.Note ? '<br><span class="small muted">' + esc(c.Note) + '</span>' : '') + '</td>' +
+    '<td class="nowrap">' + esc(fmtTime(c.Expires)) + '<br><span class="badge ' + (c.Active ? 'ok' : '') + '">' + esc(t(c.Active ? 'en.active' : 'en.inactive')) + '</span></td>' +
+    '<td>' + c.Uses + (c.MaxUses ? ' / ' + c.MaxUses : '') + '</td>' +
+    '<td><button type="button" class="danger" data-revoke="' + esc(c.Code) + '">' + esc(t('en.revoke')) + '</button></td></tr>').join('')
+    : '<tr><td colspan="4" class="empty">' + esc(t('en.none')) + '</td></tr>';
+
+  const active = r.Codes.find(c => c.Active);
+  const addr = r.Addresses[0] || (location.hostname + ':' + r.Port);
+  let h = '<p class="small muted">' + esc(t('en.what', r.Port, r.DiscoveryPort)) + '</p>';
+  if (r.AgentDownload) h += '<p><a class="btn" href="/download/PolicyDrop.Agent.exe" download>' + esc(t('en.dl')) + '</a></p><p class="small muted">' + esc(t('en.sha')) + ': <span class="mono break">' + esc(r.AgentSha256 || '') + '</span></p>';
+  else h += '<p class="note">' + esc(t('en.dl.none')) + '</p>';
+  if (active) {
+    h += '<p>' + esc(t('en.inst')) + '</p><div class="codebox"><pre id="cmd1">PolicyDrop.Agent.exe --install --server ' + esc(addr) + ' --code ' + esc(active.Code) + '</pre><button type="button" data-copy="cmd1">' + esc(t('en.copy')) + '</button></div>';
+    if (r.Addresses.length > 1) h += '<p class="small muted">' + esc(t('set.addr')) + ': ' + esc(r.Addresses.join(', ')) + '</p>';
+    if (r.Discovery) h += '<p>' + esc(t('en.inst.auto')) + '</p><div class="codebox"><pre id="cmd2">PolicyDrop.Agent.exe --install --code ' + esc(active.Code) + '</pre><button type="button" data-copy="cmd2">' + esc(t('en.copy')) + '</button></div>';
+  } else h += '<p class="muted">' + esc(t('en.inst.nocode')) + '</p>';
+  h += '<p class="small muted">' + esc(t('en.notes')) + '</p>';
+  $('#en-inst').innerHTML = h;
+}
+
+// ===== 설정 =====
+async function showSettings() {
+  await guarded(async () => {
+    const [s, audit] = await Promise.all([api('settings'), api('audit')]);
+    $('#main').innerHTML = '<h1>' + esc(t('set.title')) + '</h1><p></p><div class="grid2">' +
+      '<div class="card"><h2>' + esc(t('set.server')) + '</h2><dl class="kv">' +
+      kv('set.host', esc(s.Host)) + kv('set.addr', esc(s.Addresses.join(', ') || '—')) + kv('set.port', 'TCP ' + esc(s.Port)) + kv('set.udp', 'UDP ' + esc(s.DiscoveryPort)) +
+      kv('set.data', '<span class="mono break">' + esc(s.DataDir) + '</span>') + kv('set.version', esc(s.Version)) + '</dl>' +
+      '<h3>' + esc(t('set.access')) + '</h3><form id="set-form">' +
+      '<p><label class="check"><input type="checkbox" id="set-remote"' + (s.AllowRemoteDashboard ? ' checked' : '') + '>' + esc(t('set.remote')) + '</label></p>' +
+      '<p class="note small">' + esc(t('set.remote.warn')) + '</p>' +
+      '<p><label class="check"><input type="checkbox" id="set-disc"' + (s.Discovery ? ' checked' : '') + '>' + esc(t('set.disc')) + '</label></p>' +
+      '<button type="submit" class="primary">' + esc(t('set.save')) + '</button></form></div>' +
+      '<div class="card"><h2>' + esc(t('set.pw')) + '</h2><form id="pw-form">' +
+      '<label class="field"><span>' + esc(t('set.pw.old')) + '</span><input type="password" id="pw-old" autocomplete="current-password" required></label>' +
+      '<label class="field"><span>' + esc(t('set.pw.new')) + '</span><input type="password" id="pw-new" autocomplete="new-password" required minlength="8"></label>' +
+      '<label class="field"><span>' + esc(t('setup.pw2')) + '</span><input type="password" id="pw-new2" autocomplete="new-password" required minlength="8"></label>' +
+      '<button type="submit">' + esc(t('set.pw.go')) + '</button></form><p class="small muted">' + esc(t('set.pw.reset')) + '</p></div></div>' +
+      '<div class="card"><h2>' + esc(t('set.audit')) + '</h2><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('set.audit.ip')) + '</th><th>' + esc(t('set.audit.action')) + '</th><th>' + esc(t('set.audit.detail')) + '</th></tr></thead><tbody>' +
+      (audit.length ? audit.map(a => '<tr><td class="nowrap">' + esc(fmtTime(a.Time)) + '</td><td class="mono small">' + esc(a.Ip) + '</td><td class="nowrap">' + esc(a.Action) + '</td><td class="break small">' + esc(a.Detail || '') + '</td></tr>').join('') : '<tr><td colspan="4" class="empty">—</td></tr>') +
+      '</tbody></table></div></div>';
+    $('#set-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      await guarded(async () => { await api('settings', { AllowRemoteDashboard: $('#set-remote').checked, Discovery: $('#set-disc').checked }); toast(t('saved')); });
+    });
+    $('#pw-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      if ($('#pw-new').value !== $('#pw-new2').value) { toast(t('setup.mismatch'), true); return; }
+      await guarded(async () => {
+        const r = await api('password', { Old: $('#pw-old').value, New: $('#pw-new').value });
+        S.csrf = r.Csrf;
+        toast(t('set.pw.done'));
+        $('#pw-form').reset();
+      });
+    });
+  });
+}
+
+boot();

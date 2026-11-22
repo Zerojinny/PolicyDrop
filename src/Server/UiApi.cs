@@ -1,0 +1,715 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace PolicyDrop.Server
+{
+    // ----- 대시보드 요청 형태 -----
+    class PasswordReq { public string Password, Old, New; }
+    class CommandReq { public List<string> AgentIds; public AgentCommand Command; }
+    class AssignReq { public List<string> AgentIds; public string PolicyId; }
+    class AgentUpdateReq { public string Id, Name; }
+    class AgentDeleteReq { public string Id, Mode; }
+    class PolicySaveReq { public Policy Policy; public List<string> AgentIds; }
+    class IdReq { public string Id; }
+    class EnrollCreateReq { public int Hours, MaxUses; public string Note; }
+    class SettingsReq { public bool AllowRemoteDashboard, Discovery; }
+
+    class Session
+    {
+        public string Token, Csrf, Ip;
+        public long Created, LastUsed;
+    }
+
+    // 대시보드 (같은 포트)
+    //   GET  /                 화면 (index.html, app.js, app.css — exe에 포함)
+    //   GET  /download/PolicyDrop.Agent.exe  에이전트 받기 (서버 exe 옆에 있을 때)
+    //   /api/ui/*              JSON API. 로그인 세션(쿠키) + POST는 X-PD-CSRF 헤더 필요
+    // 기본으로 서버 PC(localhost)에서만 열림. 설정에서 LAN 접속을 허용할 수 있음
+    class UiApi
+    {
+        readonly Store store;
+        readonly AgentApi agents;
+        readonly Dictionary<string, Session> sessions = new Dictionary<string, Session>();
+        readonly Dictionary<string, List<long>> loginFails = new Dictionary<string, List<long>>();
+        const string Cookie = "pd_session";
+        const long SessionIdleMs = 4L * 3600 * 1000, SessionMaxMs = 12L * 3600 * 1000;
+
+        public UiApi(Store store, AgentApi agents)
+        {
+            this.store = store;
+            this.agents = agents;
+        }
+
+        static bool IsLoopback(HttpListenerContext ctx) { return IPAddress.IsLoopback(ctx.Request.RemoteEndPoint.Address); }
+        static string Ip(HttpListenerContext ctx) { return ctx.Request.RemoteEndPoint.Address.ToString(); }
+
+        // DNS 리바인딩 막기: Host 헤더가 이 PC를 가리키는 이름일 때만
+        static bool HostAllowed(HttpListenerContext ctx)
+        {
+            return HostAllowed(ctx.Request.UserHostName, Environment.MachineName, Web.LocalIPv4());
+        }
+
+        public static bool HostAllowed(string hostHeader, string machineName, List<string> localIps)
+        {
+            string host = hostHeader ?? "";
+            if (host.StartsWith("["))
+            {
+                int end = host.IndexOf(']');
+                host = end > 0 ? host.Substring(1, end - 1) : host;
+            }
+            else
+            {
+                int colon = host.LastIndexOf(':');
+                if (colon > 0) host = host.Substring(0, colon);
+            }
+            host = host.ToLowerInvariant();
+            if (host.Length == 0) return false;
+            if (host == "localhost" || host == "127.0.0.1" || host == "::1") return true;
+            string mn = (machineName ?? "").ToLowerInvariant();
+            if (mn.Length > 0 && (host == mn || host.StartsWith(mn + "."))) return true;
+            return localIps.Contains(host);
+        }
+
+        static string Mime(string name)
+        {
+            if (name.EndsWith(".js")) return "text/javascript; charset=utf-8";
+            if (name.EndsWith(".css")) return "text/css; charset=utf-8";
+            if (name.EndsWith(".svg")) return "image/svg+xml";
+            return "text/html; charset=utf-8";
+        }
+
+        public async Task Handle(HttpListenerContext ctx, string path)
+        {
+            if (!HostAllowed(ctx)) { Web.Status(ctx, 421, "Misdirected request"); return; }
+
+            if (path.StartsWith("/download/", StringComparison.Ordinal)) { Download(ctx, path); return; }
+
+            bool loopback = IsLoopback(ctx);
+            bool remoteOk;
+            lock (store.Gate) remoteOk = store.Config.AllowRemoteDashboard;
+            if (!loopback && !remoteOk)
+            {
+                Web.Send(ctx, 403, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(
+                    "<!doctype html><meta charset=utf-8><title>PolicyDrop</title><p>PolicyDrop 대시보드는 서버 PC에서만 열 수 있습니다 (설정에서 LAN 접속을 허용할 수 있습니다).</p>" +
+                    "<p>The PolicyDrop dashboard can only be opened on the server PC (LAN access can be allowed in Settings).</p>"));
+                return;
+            }
+
+            if (!path.StartsWith("/api/ui/", StringComparison.Ordinal))
+            {
+                string name = path == "/" ? "index.html" : path.TrimStart('/');
+                if (name.IndexOf('/') >= 0 || name.IndexOf("..", StringComparison.Ordinal) >= 0) { Web.Status(ctx, 404, "not found"); return; }
+                byte[] res = Web.Resource("web." + name);
+                if (res == null) { Web.Status(ctx, 404, "not found"); return; }
+                Web.Send(ctx, 200, Mime(name), res);
+                return;
+            }
+
+            string api = path.Substring("/api/ui/".Length);
+            string method = ctx.Request.HttpMethod;
+            byte[] body = null;
+            if (method == "POST")
+            {
+                body = await Web.ReadBody(ctx, 1024 * 1024);
+                if (body == null) return;
+                // 다른 사이트에서 보낸 요청 막기
+                string origin = ctx.Request.Headers["Origin"];
+                if (!string.IsNullOrEmpty(origin))
+                {
+                    Uri o;
+                    if (!Uri.TryCreate(origin, UriKind.Absolute, out o) || !string.Equals(o.Authority, ctx.Request.Url.Authority, StringComparison.OrdinalIgnoreCase))
+                    { Web.Error(ctx, 403, "origin"); return; }
+                }
+            }
+            else if (method != "GET") { Web.Status(ctx, 405, "method"); return; }
+
+            Session s = GetSession(ctx);
+
+            // 로그인 없이 쓰는 API
+            switch (api)
+            {
+                case "session":
+                    {
+                        bool setup;
+                        lock (store.Gate) setup = string.IsNullOrEmpty(store.Config.PasswordHash);
+                        Web.SendJson(ctx, new { Setup = setup, SetupAllowed = loopback, LoggedIn = s != null, Csrf = s != null ? s.Csrf : null, Version = ServerProgram.Version, Host = Environment.MachineName });
+                        return;
+                    }
+                case "setup": Setup(ctx, body, loopback); return;
+                case "login": Login(ctx, body); return;
+                case "logout":
+                    if (s != null) lock (sessions) sessions.Remove(s.Token);
+                    ctx.Response.Headers.Add("Set-Cookie", Cookie + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+                    Web.SendJson(ctx, new { Ok = true });
+                    return;
+            }
+
+            if (s == null) { Web.Error(ctx, 401, "login"); return; }
+            if (method == "POST" && ctx.Request.Headers["X-PD-CSRF"] != s.Csrf) { Web.Error(ctx, 403, "csrf"); return; }
+
+            string json = body == null ? null : Encoding.UTF8.GetString(body);
+            try
+            {
+                switch (method + " " + api)
+                {
+                    case "GET overview": Overview(ctx); return;
+                    case "GET agent": AgentDetail(ctx, ctx.Request.QueryString["id"]); return;
+                    case "POST command": Command(ctx, Json.Read<CommandReq>(json), Ip(ctx)); return;
+                    case "POST assign": Assign(ctx, Json.Read<AssignReq>(json), Ip(ctx)); return;
+                    case "POST agent/update": AgentUpdate(ctx, Json.Read<AgentUpdateReq>(json), Ip(ctx)); return;
+                    case "POST agent/delete": AgentDelete(ctx, Json.Read<AgentDeleteReq>(json), Ip(ctx)); return;
+                    case "GET policies": lock (store.Gate) Web.SendJson(ctx, store.Policies.Values.OrderBy(p => p.Name).ToList()); return;
+                    case "POST policy/save": PolicySave(ctx, Json.Read<PolicySaveReq>(json), Ip(ctx)); return;
+                    case "POST policy/delete": PolicyDelete(ctx, Json.Read<IdReq>(json), Ip(ctx)); return;
+                    case "GET events": Events(ctx); return;
+                    case "GET enroll": EnrollInfo(ctx); return;
+                    case "POST enroll/create": EnrollCreate(ctx, Json.Read<EnrollCreateReq>(json), Ip(ctx)); return;
+                    case "POST enroll/delete": EnrollDelete(ctx, Json.Read<IdReq>(json), Ip(ctx)); return;
+                    case "GET settings": Settings(ctx); return;
+                    case "POST settings": SettingsSave(ctx, Json.Read<SettingsReq>(json), Ip(ctx)); return;
+                    case "POST password": PasswordChange(ctx, Json.Read<PasswordReq>(json), s, Ip(ctx)); return;
+                    case "GET audit": lock (store.Gate) Web.SendJson(ctx, Enumerable.Reverse(store.Audit).Take(300).ToList()); return;
+                }
+            }
+            catch (ArgumentException) { Web.Error(ctx, 400, "bad json"); return; }
+            catch (InvalidOperationException) { Web.Error(ctx, 400, "bad json"); return; }
+            Web.Error(ctx, 404, "not found");
+        }
+
+        // ===== 세션 =====
+        Session GetSession(HttpListenerContext ctx)
+        {
+            Cookie c = ctx.Request.Cookies[Cookie];
+            if (c == null || string.IsNullOrEmpty(c.Value)) return null;
+            long now = Time.NowMs();
+            lock (sessions)
+            {
+                Session s;
+                if (!sessions.TryGetValue(c.Value, out s)) return null;
+                if (now - s.LastUsed > SessionIdleMs || now - s.Created > SessionMaxMs) { sessions.Remove(s.Token); return null; }
+                s.LastUsed = now;
+                return s;
+            }
+        }
+
+        void StartSession(HttpListenerContext ctx)
+        {
+            long now = Time.NowMs();
+            var s = new Session { Token = Crypto.Hex(Crypto.RandomBytes(32)), Csrf = Crypto.Hex(Crypto.RandomBytes(16)), Ip = Ip(ctx), Created = now, LastUsed = now };
+            lock (sessions)
+            {
+                foreach (var old in sessions.Values.Where(x => now - x.LastUsed > SessionIdleMs).ToList()) sessions.Remove(old.Token);
+                sessions[s.Token] = s;
+            }
+            ctx.Response.Headers.Add("Set-Cookie", Cookie + "=" + s.Token + "; Path=/; HttpOnly; SameSite=Strict");
+            Web.SendJson(ctx, new { Ok = true, Csrf = s.Csrf });
+        }
+
+        void EndAllSessions()
+        {
+            lock (sessions) sessions.Clear();
+        }
+
+        public static string CheckPassword(string pw)
+        {
+            if (pw == null || pw.Length < 8) return "pw.short";
+            if (pw.Length > 200) return "pw.long";
+            return null;
+        }
+
+        void Setup(HttpListenerContext ctx, byte[] body, bool loopback)
+        {
+            if (body == null) { Web.Error(ctx, 405, "method"); return; }
+            if (!loopback) { Web.Error(ctx, 403, "setup.local"); return; }
+            var r = Json.Read<PasswordReq>(Encoding.UTF8.GetString(body));
+            string err = CheckPassword(r == null ? null : r.Password);
+            if (err != null) { Web.Error(ctx, 400, err); return; }
+            lock (store.Gate)
+            {
+                if (!string.IsNullOrEmpty(store.Config.PasswordHash)) { Web.Error(ctx, 409, "setup.done"); return; }
+                store.Config.PasswordHash = Crypto.HashPassword(r.Password);
+            }
+            store.SaveNow();
+            store.AddAudit(Ip(ctx), "setup", null);
+            StartSession(ctx);
+        }
+
+        void Login(HttpListenerContext ctx, byte[] body)
+        {
+            if (body == null) { Web.Error(ctx, 405, "method"); return; }
+            string ip = Ip(ctx);
+            long now = Time.NowMs();
+            lock (loginFails)
+            {
+                List<long> l;
+                if (loginFails.TryGetValue(ip, out l))
+                {
+                    l.RemoveAll(t => now - t > 5 * 60 * 1000);
+                    if (l.Count >= 5) { Web.Error(ctx, 429, "login.locked"); return; }
+                }
+            }
+            var r = Json.Read<PasswordReq>(Encoding.UTF8.GetString(body));
+            string hash;
+            lock (store.Gate) hash = store.Config.PasswordHash;
+            if (r == null || !Crypto.VerifyPassword(r.Password, hash))
+            {
+                lock (loginFails)
+                {
+                    List<long> l;
+                    if (!loginFails.TryGetValue(ip, out l)) { l = new List<long>(); loginFails[ip] = l; }
+                    l.Add(now);
+                }
+                store.AddAudit(ip, "login.failed", null);
+                Web.Error(ctx, 403, "login.wrong");
+                return;
+            }
+            lock (loginFails) loginFails.Remove(ip);
+            store.AddAudit(ip, "login", null);
+            StartSession(ctx);
+        }
+
+        void PasswordChange(HttpListenerContext ctx, PasswordReq r, Session s, string ip)
+        {
+            string hash;
+            lock (store.Gate) hash = store.Config.PasswordHash;
+            if (r == null || !Crypto.VerifyPassword(r.Old, hash)) { Web.Error(ctx, 403, "login.wrong"); return; }
+            string err = CheckPassword(r.New);
+            if (err != null) { Web.Error(ctx, 400, err); return; }
+            lock (store.Gate) store.Config.PasswordHash = Crypto.HashPassword(r.New);
+            store.SaveNow();
+            store.AddAudit(ip, "password", null);
+            EndAllSessions();
+            StartSession(ctx);
+        }
+
+        // ===== PC =====
+        static object AgentView(AgentRecord a, Dictionary<string, Policy> pols, long now)
+        {
+            Policy p = null;
+            if (a.PolicyId != null) pols.TryGetValue(a.PolicyId, out p);
+            return new
+            {
+                a.Id, a.Name, a.Hostname, a.Ip, a.AgentVersion, a.Enrolled, a.LastSeen, a.StatusTime,
+                Online = AgentApi.IsOnline(a, now),
+                a.PolicyId,
+                PolicyName = p == null ? null : p.Name,
+                PolicyVersion = p == null ? 0 : p.Version,
+                PolicySynced = p == null ? a.HavePolicyId == null : (a.HavePolicyId == p.Id && a.HavePolicyVersion == p.Version),
+                a.Status,
+            };
+        }
+
+        void Overview(HttpListenerContext ctx)
+        {
+            long now = Time.NowMs();
+            lock (store.Gate)
+            {
+                var list = store.Agents.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(a => AgentView(a, store.Policies, now)).ToList();
+                var pols = store.Policies.Values.OrderBy(p => p.Name).Select(p => new { p.Id, p.Name, p.Version }).ToList();
+                var pending = store.Commands.Where(c => c.State == "pending" || c.State == "sent" || c.State == "running")
+                    .GroupBy(c => c.AgentId).ToDictionary(g => g.Key, g => g.Select(c => c.Type).ToList());
+                Web.SendJson(ctx, new { Now = now, Agents = list, Policies = pols, Pending = pending });
+            }
+        }
+
+        void AgentDetail(HttpListenerContext ctx, string id)
+        {
+            long now = Time.NowMs();
+            lock (store.Gate)
+            {
+                AgentRecord a;
+                if (id == null || !store.Agents.TryGetValue(id, out a)) { Web.Error(ctx, 404, "agent"); return; }
+                var events = Enumerable.Reverse(store.Events).Where(e => e.AgentId == id).Take(200).ToList();
+                var cmds = Enumerable.Reverse(store.Commands).Where(c => c.AgentId == id).Take(100).ToList();
+                Web.SendJson(ctx, new { Now = now, Agent = AgentView(a, store.Policies, now), a.MachineId, Events = events, Commands = cmds });
+            }
+        }
+
+        static readonly string[] CommandTypes = { "refresh", "rtp.on", "rtp.off", "excl.add", "excl.remove", "scan", "sigupdate", "threat.clean", "threat.restore", "scan.offline" };
+
+        static bool BadText(string v, int max, bool allowQuote)
+        {
+            return v.Length > max || v.IndexOfAny(allowQuote ? new[] { '\r', '\n', '\0' } : new[] { '"', '\r', '\n', '\0' }) >= 0;
+        }
+
+        public static string ValidateCommand(AgentCommand c)
+        {
+            if (c == null || Array.IndexOf(CommandTypes, c.Type) < 0) return "cmd.type";
+            if ((c.Type == "rtp.off" || c.Type == "excl.add") && (c.Minutes < 0 || c.Minutes > 7 * 24 * 60)) return "cmd.minutes";
+            if (c.Type == "excl.add" || c.Type == "excl.remove")
+            {
+                if (c.Kind != "Paths" && c.Kind != "Processes" && c.Kind != "Extensions") return "cmd.kind";
+                string v = (c.Value ?? "").Trim();
+                if (v.Length == 0 || BadText(v, 1024, true)) return "cmd.value";
+            }
+            if (c.Type == "threat.restore")
+            {
+                // MpCmdRun 인자로 들어가므로 따옴표를 받지 않음
+                string n = (c.Value ?? "").Trim(), p = (c.Path ?? "").Trim();
+                if (n.Length == 0 && p.Length == 0) return "cmd.value";
+                if (BadText(n, 260, false) || BadText(p, 1024, false)) return "cmd.value";
+            }
+            if (c.Type == "scan")
+            {
+                if (c.ScanType != "quick" && c.ScanType != "full" && c.ScanType != "custom") return "cmd.scantype";
+                if (c.ScanType == "custom" && string.IsNullOrEmpty((c.Path ?? "").Trim())) return "cmd.path";
+            }
+            return null;
+        }
+
+        void Command(HttpListenerContext ctx, CommandReq r, string ip)
+        {
+            if (r == null || r.AgentIds == null || r.AgentIds.Count == 0) { Web.Error(ctx, 400, "cmd.agents"); return; }
+            string err = ValidateCommand(r.Command);
+            if (err != null) { Web.Error(ctx, 400, err); return; }
+            var ids = new List<string>();
+            lock (store.Gate) foreach (string id in r.AgentIds.Distinct()) if (store.Agents.ContainsKey(id)) ids.Add(id);
+            var created = new List<string>();
+            foreach (string id in ids) created.Add(agents.Queue(id, r.Command, ip).Id);
+            string names;
+            lock (store.Gate) names = string.Join(", ", ids.Select(i => store.Agents[i].Name));
+            store.AddAudit(ip, "command", r.Command.Type + Describe(r.Command) + " → " + names);
+            Web.SendJson(ctx, new { Created = created });
+        }
+
+        static string Describe(AgentCommand c)
+        {
+            switch (c.Type)
+            {
+                case "rtp.off": return " " + c.Minutes + "min";
+                case "excl.add": return " " + c.Kind + " " + c.Value + (c.RealtimeOnly ? " (realtime only)" : "") + (c.Minutes > 0 ? " for " + c.Minutes + "min" : "");
+                case "threat.restore": return " " + c.Value + (string.IsNullOrEmpty(c.Path) ? "" : " " + c.Path);
+                case "excl.remove": return " " + c.Kind + " " + c.Value;
+                case "scan": return " " + c.ScanType + (c.ScanType == "custom" ? " " + c.Path : "");
+                default: return "";
+            }
+        }
+
+        void Assign(HttpListenerContext ctx, AssignReq r, string ip)
+        {
+            if (r == null || r.AgentIds == null) { Web.Error(ctx, 400, "bad"); return; }
+            string pid = string.IsNullOrEmpty(r.PolicyId) ? null : r.PolicyId;
+            var names = new List<string>();
+            lock (store.Gate)
+            {
+                if (pid != null && !store.Policies.ContainsKey(pid)) { Web.Error(ctx, 404, "policy"); return; }
+                foreach (string id in r.AgentIds)
+                {
+                    AgentRecord a;
+                    if (!store.Agents.TryGetValue(id, out a)) continue;
+                    a.PolicyId = pid;
+                    names.Add(a.Name);
+                }
+            }
+            store.MarkDirty();
+            foreach (string id in r.AgentIds) agents.Signal(id);
+            string pname = null;
+            lock (store.Gate) if (pid != null) pname = store.Policies[pid].Name;
+            store.AddAudit(ip, "assign", (pname ?? "(none)") + " → " + string.Join(", ", names));
+            Web.SendJson(ctx, new { Ok = true });
+        }
+
+        void AgentUpdate(HttpListenerContext ctx, AgentUpdateReq r, string ip)
+        {
+            string name = r == null ? null : (r.Name ?? "").Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > 64) { Web.Error(ctx, 400, "name"); return; }
+            string old;
+            lock (store.Gate)
+            {
+                AgentRecord a;
+                if (!store.Agents.TryGetValue(r.Id ?? "", out a)) { Web.Error(ctx, 404, "agent"); return; }
+                old = a.Name;
+                a.Name = name;
+            }
+            store.MarkDirty();
+            store.AddAudit(ip, "rename", old + " → " + name);
+            Web.SendJson(ctx, new { Ok = true });
+        }
+
+        // Mode "unenroll": 에이전트에 해제 명령(되돌린 뒤 스스로 제거)을 보내고 목록에서 지움 — 온라인일 때
+        // Mode "forget"  : 목록에서만 지움 (에이전트는 이후 거부당함)
+        void AgentDelete(HttpListenerContext ctx, AgentDeleteReq r, string ip)
+        {
+            AgentRecord a;
+            lock (store.Gate) store.Agents.TryGetValue(r == null ? "" : r.Id ?? "", out a);
+            if (a == null) { Web.Error(ctx, 404, "agent"); return; }
+            if (r.Mode == "unenroll")
+            {
+                CommandRecord c = agents.Queue(a.Id, new AgentCommand { Type = "unenroll" }, ip);
+                store.AddAudit(ip, "unenroll", a.Name);
+                // 결과(또는 만료)는 정리 작업이 확인해 목록에서 지움
+                Web.SendJson(ctx, new { Ok = true, CommandId = c.Id });
+                return;
+            }
+            lock (store.Gate)
+            {
+                store.Agents.Remove(a.Id);
+                store.Commands.RemoveAll(c => c.AgentId == a.Id && (c.State == "pending" || c.State == "sent"));
+            }
+            store.ForgetGuard(a.Id);
+            store.MarkDirty();
+            store.AddAudit(ip, "forget", a.Name);
+            Web.SendJson(ctx, new { Ok = true });
+        }
+
+        // 해제 명령이 끝난 PC를 목록에서 지움 (서버 주기 작업에서 부름)
+        public void CleanupUnenrolled()
+        {
+            var gone = new List<AgentRecord>();
+            lock (store.Gate)
+            {
+                foreach (CommandRecord c in store.Commands.Where(c => c.Type == "unenroll" && c.State == "done").ToList())
+                {
+                    AgentRecord a;
+                    if (store.Agents.TryGetValue(c.AgentId, out a)) { store.Agents.Remove(a.Id); gone.Add(a); }
+                }
+            }
+            foreach (AgentRecord a in gone)
+            {
+                store.ForgetGuard(a.Id);
+                store.AddAudit("-", "removed", a.Name);
+            }
+            if (gone.Count > 0) store.MarkDirty();
+        }
+
+        // ===== 정책 =====
+        public static string ValidatePolicy(Policy p)
+        {
+            if (p == null) return "bad";
+            p.Name = (p.Name ?? "").Trim();
+            if (p.Name.Length == 0 || p.Name.Length > 80) return "pol.name";
+            if (p.Exclusions == null) p.Exclusions = new List<PolicyExclusion>();
+            if (p.Exclusions.Count > 500) return "pol.toomany";
+            foreach (PolicyExclusion e in p.Exclusions)
+            {
+                if (e == null || (e.Kind != "Paths" && e.Kind != "Processes" && e.Kind != "Extensions")) return "cmd.kind";
+                e.Value = (e.Value ?? "").Trim();
+                if (e.Value.Length == 0 || e.Value.Length > 1024 || e.Value.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0) return "cmd.value";
+                if (e.Kind != "Paths") e.RealtimeOnly = false;
+            }
+            if (p.Schedule != null)
+            {
+                if (p.Schedule.Day < 0 || p.Schedule.Day > 8) return "pol.day";
+                if (p.Schedule.TimeMinutes < 0 || p.Schedule.TimeMinutes >= 1440) return "pol.time";
+                if (p.Schedule.ScanType != 1 && p.Schedule.ScanType != 2) return "cmd.scantype";
+            }
+            if (p.SigMaxAgeDays < 0 || p.SigMaxAgeDays > 60) return "pol.sig";
+
+            if (p.Pua.HasValue && (p.Pua < 0 || p.Pua > 2)) return "pol.pua";
+            if (p.Cfa.HasValue && (p.Cfa < 0 || p.Cfa > 2)) return "pol.cfa";
+            if (p.NetProtect.HasValue && (p.NetProtect < 0 || p.NetProtect > 2)) return "pol.net";
+            if (p.CpuLoad.HasValue && (p.CpuLoad < 5 || p.CpuLoad > 100)) return "pol.cpu";
+
+            if (p.CfaApps != null)
+            {
+                var apps = new List<string>();
+                foreach (string a in p.CfaApps)
+                {
+                    string v = (a ?? "").Trim();
+                    if (v.Length == 0) continue;
+                    if (BadText(v, 1024, true)) return "pol.app";
+                    if (!apps.Exists(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase))) apps.Add(v);
+                }
+                if (apps.Count > 100) return "pol.toomany";
+                p.CfaApps = apps.Count > 0 ? apps : null;
+            }
+
+            if (p.Asr != null)
+            {
+                var rules = new List<AsrRule>();
+                foreach (AsrRule r in p.Asr)
+                {
+                    if (r == null) continue;
+                    string id = AsrRule.Norm(r.Id);
+                    if (!AsrRule.ValidId(id) || !AsrRule.ValidAction(r.Action)) return "pol.asr";
+                    rules.RemoveAll(x => x.Id == id);
+                    rules.Add(new AsrRule { Id = id, Action = r.Action });
+                }
+                if (rules.Count > 50) return "pol.toomany";
+                p.Asr = rules.Count > 0 ? rules : null;
+            }
+            return null;
+        }
+
+        void PolicySave(HttpListenerContext ctx, PolicySaveReq r, string ip)
+        {
+            Policy p = r == null ? null : r.Policy;
+            string err = ValidatePolicy(p);
+            if (err != null) { Web.Error(ctx, 400, err); return; }
+            bool created;
+            lock (store.Gate)
+            {
+                Policy old = null;
+                if (!string.IsNullOrEmpty(p.Id)) store.Policies.TryGetValue(p.Id, out old);
+                created = old == null;
+                if (created) { p.Id = Store.NewId(); p.Version = 1; }
+                else p.Version = old.Version + 1;
+                p.Updated = Time.NowMs();
+                store.Policies[p.Id] = p;
+                if (r.AgentIds != null)
+                {
+                    var want = new HashSet<string>(r.AgentIds);
+                    foreach (AgentRecord a in store.Agents.Values)
+                    {
+                        if (want.Contains(a.Id)) a.PolicyId = p.Id;
+                        else if (a.PolicyId == p.Id) a.PolicyId = null;
+                    }
+                }
+            }
+            store.MarkDirty();
+            agents.SignalAll();
+            store.AddAudit(ip, created ? "policy.create" : "policy.update", p.Name + " v" + p.Version);
+            Web.SendJson(ctx, p);
+        }
+
+        void PolicyDelete(HttpListenerContext ctx, IdReq r, string ip)
+        {
+            Policy p;
+            lock (store.Gate)
+            {
+                if (r == null || r.Id == null || !store.Policies.TryGetValue(r.Id, out p)) { Web.Error(ctx, 404, "policy"); return; }
+                store.Policies.Remove(p.Id);
+                foreach (AgentRecord a in store.Agents.Values) if (a.PolicyId == p.Id) a.PolicyId = null;
+            }
+            store.MarkDirty();
+            agents.SignalAll();
+            store.AddAudit(ip, "policy.delete", p.Name);
+            Web.SendJson(ctx, new { Ok = true });
+        }
+
+        // ===== 기록 =====
+        void Events(HttpListenerContext ctx)
+        {
+            var q = ctx.Request.QueryString;
+            string agent = q["agent"], type = q["type"], text = (q["q"] ?? "").Trim();
+            int limit;
+            if (!int.TryParse(q["limit"], out limit) || limit <= 0 || limit > 2000) limit = 500;
+            lock (store.Gate)
+            {
+                IEnumerable<StoredEvent> e = Enumerable.Reverse(store.Events);
+                if (!string.IsNullOrEmpty(agent)) e = e.Where(x => x.AgentId == agent);
+                if (!string.IsNullOrEmpty(type)) e = e.Where(x => x.Type == type || x.Type.StartsWith(type + ".", StringComparison.Ordinal));
+                if (text.Length > 0)
+                {
+                    var names = store.Agents.Values.Where(a => a.Name.IndexOf(text, StringComparison.CurrentCultureIgnoreCase) >= 0).Select(a => a.Id).ToList();
+                    e = e.Where(x => names.Contains(x.AgentId) || Has(x.Value, text) || Has(x.Detail, text) || Has(x.Kind, text) || Has(x.Type, text));
+                }
+                Web.SendJson(ctx, e.Take(limit).ToList());
+            }
+        }
+
+        static bool Has(string s, string q) { return s != null && s.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0; }
+
+        // ===== 등록 코드 =====
+        void EnrollInfo(HttpListenerContext ctx)
+        {
+            long now = Time.NowMs();
+            int port;
+            lock (store.Gate)
+            {
+                store.Config.Codes.RemoveAll(c => c.Expires < now - 7L * 86400000);
+                port = store.Config.Port;
+            }
+            string agentExe = ServerProgram.AgentExePath();
+            string sha = null;
+            if (agentExe != null)
+            {
+                try { sha = Crypto.Hex(Crypto.Sha256(File.ReadAllBytes(agentExe))); } catch { }
+            }
+            lock (store.Gate)
+            {
+                Web.SendJson(ctx, new
+                {
+                    Now = now,
+                    Codes = store.Config.Codes.OrderByDescending(c => c.Created).Select(c => new
+                    {
+                        Code = Crypto.FormatCode(c.Code), c.Created, c.Expires, c.MaxUses, c.Uses, c.Note,
+                        Active = c.Expires > now && (c.MaxUses == 0 || c.Uses < c.MaxUses),
+                    }).ToList(),
+                    Addresses = Web.LocalIPv4().Select(ip => ip + ":" + port).ToList(),
+                    Port = port,
+                    DiscoveryPort = store.Config.DiscoveryPort,
+                    Discovery = store.Config.Discovery,
+                    AgentDownload = agentExe != null,
+                    AgentSha256 = sha,
+                });
+            }
+        }
+
+        void EnrollCreate(HttpListenerContext ctx, EnrollCreateReq r, string ip)
+        {
+            int hours = r == null ? 24 : r.Hours;
+            if (hours < 1 || hours > 24 * 30) { Web.Error(ctx, 400, "enroll.hours"); return; }
+            int uses = r == null ? 0 : Math.Max(0, Math.Min(1000, r.MaxUses));
+            long now = Time.NowMs();
+            var c = new EnrollCode
+            {
+                Code = Crypto.NormCode(Crypto.NewCode()),
+                Created = now,
+                Expires = now + hours * 3600000L,
+                MaxUses = uses,
+                Note = Store.Clip(r == null ? null : (r.Note ?? "").Trim(), 80),
+            };
+            lock (store.Gate) store.Config.Codes.Add(c);
+            store.SaveNow();
+            store.AddAudit(ip, "enroll.code", hours + "h, uses " + (uses == 0 ? "unlimited" : uses.ToString()) + (string.IsNullOrEmpty(c.Note) ? "" : ", " + c.Note));
+            Web.SendJson(ctx, new { Code = Crypto.FormatCode(c.Code) });
+        }
+
+        void EnrollDelete(HttpListenerContext ctx, IdReq r, string ip)
+        {
+            string code = Crypto.NormCode(r == null ? null : r.Id);
+            int n;
+            lock (store.Gate) n = store.Config.Codes.RemoveAll(c => c.Code == code);
+            store.SaveNow();
+            if (n > 0) store.AddAudit(ip, "enroll.revoke", Crypto.FormatCode(code));
+            Web.SendJson(ctx, new { Ok = n > 0 });
+        }
+
+        void Download(HttpListenerContext ctx, string path)
+        {
+            if (path != "/download/PolicyDrop.Agent.exe") { Web.Status(ctx, 404, "not found"); return; }
+            string exe = ServerProgram.AgentExePath();
+            if (exe == null) { Web.Status(ctx, 404, "agent not found next to the server"); return; }
+            ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"PolicyDrop.Agent.exe\"";
+            Web.Send(ctx, 200, "application/octet-stream", File.ReadAllBytes(exe));
+        }
+
+        // ===== 설정 =====
+        void Settings(HttpListenerContext ctx)
+        {
+            lock (store.Gate)
+            {
+                Web.SendJson(ctx, new
+                {
+                    store.Config.Port, store.Config.DiscoveryPort, store.Config.Discovery, store.Config.AllowRemoteDashboard,
+                    DataDir = Store.Dir,
+                    Version = ServerProgram.Version,
+                    Addresses = Web.LocalIPv4(),
+                    Host = Environment.MachineName,
+                });
+            }
+        }
+
+        void SettingsSave(HttpListenerContext ctx, SettingsReq r, string ip)
+        {
+            if (r == null) { Web.Error(ctx, 400, "bad"); return; }
+            bool discChanged;
+            lock (store.Gate)
+            {
+                discChanged = store.Config.Discovery != r.Discovery;
+                store.Config.AllowRemoteDashboard = r.AllowRemoteDashboard;
+                store.Config.Discovery = r.Discovery;
+            }
+            store.SaveNow();
+            if (discChanged) ServerProgram.Core.ApplyDiscovery();
+            store.AddAudit(ip, "settings", "remote dashboard " + (r.AllowRemoteDashboard ? "on" : "off") + ", discovery " + (r.Discovery ? "on" : "off"));
+            Web.SendJson(ctx, new { Ok = true });
+        }
+    }
+}

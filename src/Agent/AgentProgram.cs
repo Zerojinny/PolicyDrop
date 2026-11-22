@@ -1,0 +1,221 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.ServiceProcess;
+using System.Threading;
+
+namespace PolicyDrop.Agent
+{
+    class AgentService : ServiceBase
+    {
+        AgentCore core;
+
+        public AgentService()
+        {
+            ServiceName = AgentCore.ServiceName;
+            CanStop = true;
+            CanShutdown = true;
+        }
+
+        protected override void OnStart(string[] args)
+        {
+            core = new AgentCore();
+            core.Start();
+        }
+
+        protected override void OnStop() { if (core != null) core.Stop(); }
+        protected override void OnShutdown() { if (core != null) core.Stop(); }
+    }
+
+    static class AgentInstaller
+    {
+        public static string InstallDir
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"PolicyDrop\Agent"); }
+        }
+
+        public static string InstalledExe { get { return Path.Combine(InstallDir, "PolicyDrop.Agent.exe"); } }
+
+        // 관리자 권한 폴더(Program Files)에 복사해 서비스로 등록. 일반 사용자가 실행 파일을 바꿔치기하지 못하게
+        public static int Install(string server, string code)
+        {
+            string norm = Crypto.NormCode(code);
+            if (norm.Length != 12)
+            {
+                Console.WriteLine(Tr.T("등록 코드가 올바르지 않습니다 (12자리, 예: K7QM-3XPA-9F2B).", "Invalid enrollment code (12 characters, e.g. K7QM-3XPA-9F2B)."));
+                return 2;
+            }
+            if (string.IsNullOrEmpty(server)) server = "auto";
+
+            if (ServiceTool.Exists(AgentCore.ServiceName))
+            {
+                Console.WriteLine(Tr.T("기존 에이전트를 멈추고 다시 설치합니다...", "Stopping the existing agent and reinstalling..."));
+                ServiceTool.StopAndWait(AgentCore.ServiceName);
+                ServiceTool.Delete(AgentCore.ServiceName);
+                Thread.Sleep(1000);
+            }
+
+            string self = Process.GetCurrentProcess().MainModule.FileName;
+            Directory.CreateDirectory(InstallDir);
+            if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase))
+                File.Copy(self, InstalledExe, true);
+
+            // 이전 상태는 정리하되, 이전 에이전트가 바꾼 것은 먼저 되돌림
+            AgentState old = AgentState.Load();
+            var log = new FileLog(Path.Combine(AgentState.Dir, "agent.log"));
+            if (old.Enrolled || old.HasChanges) AgentCore.Revert(old, log);
+
+            var st = new AgentState { Server = server, PendingCode = Crypto.FormatCode(norm), LastEventRecord = -1 };
+            st.Save();
+
+            ServiceTool.Create(AgentCore.ServiceName, "PolicyDrop Agent",
+                "PolicyDrop 에이전트 — LAN의 PolicyDrop 서버가 이 PC의 Microsoft Defender를 관리합니다. / Lets the PolicyDrop server on the LAN manage Microsoft Defender on this PC.",
+                InstalledExe);
+            ServiceTool.Start(AgentCore.ServiceName);
+            Console.WriteLine(Tr.T("설치했습니다: ", "Installed: ") + InstalledExe);
+            Console.WriteLine(Tr.T("서버에 등록하는 중...", "Enrolling with the server..."));
+
+            for (int i = 0; i < 30; i++)
+            {
+                Thread.Sleep(1000);
+                AgentState now = AgentState.Load();
+                if (now.Enrolled)
+                {
+                    Console.WriteLine(Tr.T("등록했습니다. 서버: ", "Enrolled. Server: ") + now.LastGoodServer);
+                    return 0;
+                }
+            }
+            Console.WriteLine(Tr.T("아직 등록되지 않았습니다. 서버 주소·등록 코드·방화벽(TCP " + Proto.DefaultPort + ", UDP " + Proto.DefaultDiscoveryPort + ")을 확인하세요.",
+                                   "Not enrolled yet. Check the server address, enrollment code and firewall (TCP " + Proto.DefaultPort + ", UDP " + Proto.DefaultDiscoveryPort + ")."));
+            Console.WriteLine(Tr.T("기록: ", "Log: ") + Path.Combine(AgentState.Dir, "agent.log"));
+            Console.WriteLine(Tr.T("에이전트는 계속 다시 시도합니다.", "The agent keeps retrying."));
+            return 1;
+        }
+
+        // 설치된 에이전트를 이 exe로 바꿈. 등록·정책·끄기 예약은 agent.json에 그대로 남음
+        public static int Update()
+        {
+            string self = Process.GetCurrentProcess().MainModule.FileName;
+            string err = ServiceTool.UpdateFiles(AgentCore.ServiceName, InstallDir, new[] { self }, Console.WriteLine);
+            if (err != null) { Console.WriteLine(Tr.T("업데이트 실패: ", "Update failed: ") + err); return 1; }
+            Console.WriteLine(Tr.T("업데이트했습니다: PolicyDrop Agent ", "Updated: PolicyDrop Agent ") + AgentCore.Version);
+            return 0;
+        }
+
+        public static int Uninstall()
+        {
+            if (ServiceTool.Exists(AgentCore.ServiceName))
+            {
+                ServiceTool.StopAndWait(AgentCore.ServiceName);
+                ServiceTool.Delete(AgentCore.ServiceName);
+            }
+            AgentState st = AgentState.Load();
+            var log = new FileLog(Path.Combine(AgentState.Dir, "agent.log"));
+            AgentCore.Revert(st, log);
+            AgentState.Delete();
+            Console.WriteLine(Tr.T("에이전트를 제거했습니다. 이 에이전트가 끈 실시간 보호를 켜고, 정책으로 넣은 제외를 지웠습니다.",
+                                   "Agent removed. Real-time protection turned off by the agent was turned back on, and policy exclusions were removed."));
+            Console.WriteLine(Tr.T("서버 대시보드에서도 이 PC를 삭제하세요.", "Also delete this PC in the server dashboard."));
+
+            string self = Process.GetCurrentProcess().MainModule.FileName;
+            if (self.StartsWith(InstallDir, StringComparison.OrdinalIgnoreCase))
+            {
+                Process.Start(new ProcessStartInfo(Shell.Sys("cmd.exe"), "/c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + InstallDir + "\"") { UseShellExecute = false, CreateNoWindow = true });
+            }
+            else if (Directory.Exists(InstallDir))
+            {
+                try { Directory.Delete(InstallDir, true); } catch { }
+            }
+            return 0;
+        }
+
+        public static int Status()
+        {
+            AgentState st = AgentState.Load();
+            Console.WriteLine("PolicyDrop Agent " + AgentCore.Version);
+            Console.WriteLine(Tr.T("서비스: ", "Service: ") + (ServiceTool.Exists(AgentCore.ServiceName) ? Tr.T("설치됨", "installed") : Tr.T("없음", "not installed")));
+            Console.WriteLine(Tr.T("서버 설정: ", "Server setting: ") + (st.Server ?? "-"));
+            Console.WriteLine(Tr.T("연결된 서버: ", "Connected server: ") + (st.LastGoodServer ?? "-"));
+            Console.WriteLine(Tr.T("등록: ", "Enrolled: ") + (st.Enrolled ? st.AgentId : Tr.T("아직 (코드 대기)", "not yet (pending code)")));
+            Console.WriteLine(Tr.T("정책: ", "Policy: ") + (st.Policy != null ? st.Policy.Name + " v" + st.Policy.Version : "-"));
+            if (st.TimedOffUntil.HasValue)
+                Console.WriteLine(Tr.T("실시간 보호 다시 켜짐: ", "Real-time protection back on at: ") + Time.FromMs(st.TimedOffUntil.Value).ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
+            if (st.OffIndefinite) Console.WriteLine(Tr.T("실시간 보호: 서버가 꺼 둠 (직접 켤 때까지)", "Real-time protection: turned off by the server (until turned on)"));
+            Console.WriteLine(Tr.T("기록: ", "Log: ") + Path.Combine(AgentState.Dir, "agent.log"));
+            return 0;
+        }
+    }
+
+    static class AgentProgram
+    {
+        static void Usage()
+        {
+            Console.WriteLine("PolicyDrop Agent " + AgentCore.Version);
+            Console.WriteLine();
+            Console.WriteLine(Tr.T("사용법:", "Usage:"));
+            Console.WriteLine("  PolicyDrop.Agent.exe --install --code XXXX-XXXX-XXXX [--server <host[:port]> | --server auto]");
+            Console.WriteLine("  PolicyDrop.Agent.exe --update     " + Tr.T("(설치된 에이전트를 이 버전으로 바꿈, 등록 유지)", "(replace the installed agent with this version, stays enrolled)"));
+            Console.WriteLine("  PolicyDrop.Agent.exe --uninstall");
+            Console.WriteLine("  PolicyDrop.Agent.exe --status");
+            Console.WriteLine("  PolicyDrop.Agent.exe --run        " + Tr.T("(서비스 없이 콘솔에서 실행, 시험용)", "(run in this console without the service, for testing)"));
+            Console.WriteLine();
+            Console.WriteLine(Tr.T("  --server 를 빼거나 auto 로 두면 LAN에서 서버를 찾습니다 (UDP " + Proto.DefaultDiscoveryPort + ").",
+                                   "  Omit --server or use auto to find the server on the LAN (UDP " + Proto.DefaultDiscoveryPort + ")."));
+        }
+
+        static string Arg(string[] args, string name)
+        {
+            for (int i = 0; i < args.Length - 1; i++)
+                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase)) return args[i + 1];
+            return null;
+        }
+
+        static bool Has(string[] args, string name)
+        {
+            foreach (string a in args) if (string.Equals(a, name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        static int Main(string[] args)
+        {
+            if (!Environment.UserInteractive)
+            {
+                ServiceBase.Run(new AgentService());
+                return 0;
+            }
+            try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
+
+            if (args.Length == 0 || Has(args, "--help") || Has(args, "/?")) { Usage(); return 0; }
+            if (Has(args, "--status")) return AgentInstaller.Status();
+            if (!Shell.IsAdmin())
+            {
+                Console.WriteLine(Tr.T("관리자 권한이 필요합니다. 관리자 명령 프롬프트에서 실행하세요.", "Administrator rights are required. Run from an elevated command prompt."));
+                return 5;
+            }
+            try
+            {
+                if (Has(args, "--install")) return AgentInstaller.Install(Arg(args, "--server"), Arg(args, "--code"));
+                if (Has(args, "--update")) return AgentInstaller.Update();
+                if (Has(args, "--uninstall")) return AgentInstaller.Uninstall();
+                if (Has(args, "--run"))
+                {
+                    if (ServiceTool.Exists(AgentCore.ServiceName))
+                        Console.WriteLine(Tr.T("주의: 서비스도 설치되어 있습니다. 같은 상태 파일을 쓰므로 서비스를 멈춘 뒤 시험하세요.", "Note: the service is installed too. Stop it first; both use the same state file."));
+                    var core = new AgentCore();
+                    core.Start();
+                    Console.WriteLine(Tr.T("실행 중입니다. 끝내려면 Enter.", "Running. Press Enter to stop."));
+                    Console.ReadLine();
+                    core.Stop();
+                    return 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(Tr.T("실패: ", "Failed: ") + ex.Message);
+                return 1;
+            }
+            Usage();
+            return 2;
+        }
+    }
+}

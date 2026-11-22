@@ -1,0 +1,716 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web.Script.Serialization;
+using PolicyDrop.Agent;
+using PolicyDrop.Server;
+
+namespace PolicyDrop.Tests
+{
+    // 관리자 권한·Defender 없이 돌릴 수 있는 시험. 실행: test.bat (실패가 있으면 종료 코드 1)
+    //   - 순수 로직: 암호화, 재전송 막기, 정책 차이 계산, 이벤트 해석, 입력 검사
+    //   - 통합: localhost에 실제 서버를 띄워 에이전트 등록·동기화·명령·정책·해제와 대시보드 로그인·CSRF를 확인
+    static class TestMain
+    {
+        static int passed, failed;
+
+        static void Eq<T>(T expected, T actual, string what)
+        {
+            if (EqualityComparer<T>.Default.Equals(expected, actual)) { passed++; return; }
+            failed++;
+            Console.WriteLine("FAIL  " + what + "\n      expected: " + expected + "\n      actual:   " + actual);
+        }
+
+        static void True(bool cond, string what) { Eq(true, cond, what); }
+
+        static void Throws<TEx>(Action a, string what) where TEx : Exception
+        {
+            try { a(); failed++; Console.WriteLine("FAIL  " + what + " (no exception)"); }
+            catch (TEx) { passed++; }
+            catch (Exception ex) { failed++; Console.WriteLine("FAIL  " + what + " (" + ex.GetType().Name + ": " + ex.Message + ")"); }
+        }
+
+        static int Main()
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            Files.SecureAcl = false;
+            Run("crypto", CryptoTests);
+            Run("replay", ReplayTests);
+            Run("policy plan", PolicyPlanTests);
+            Run("self log / guard", SelfLogTests);
+            Run("parsing", ParseTests);
+            Run("protection plan", ProtectionTests);
+            Run("validation", ValidationTests);
+            Run("json", JsonTests);
+            Run("integration", IntegrationTests);
+            Console.WriteLine();
+            Console.WriteLine(failed == 0 ? "ALL PASSED (" + passed + ")" : failed + " FAILED, " + passed + " passed");
+            return failed == 0 ? 0 : 1;
+        }
+
+        static void Run(string name, Action a)
+        {
+            int before = failed;
+            try { a(); }
+            catch (Exception ex) { failed++; Console.WriteLine("FAIL  " + name + " threw " + ex); }
+            Console.WriteLine((failed == before ? "ok    " : "FAIL  ") + name);
+        }
+
+        // ----- 암호화 -----
+        static void CryptoTests()
+        {
+            byte[] enc = Crypto.RandomBytes(32), mac = Crypto.RandomBytes(32), nonce = Crypto.RandomBytes(16);
+            byte[] ctx = Crypto.U("agent|/api/agent/sync");
+            byte[] plain = Encoding.UTF8.GetBytes("{\"hello\":\"세계\"}");
+            byte[] sealedMsg = Crypto.Seal(enc, mac, "req", ctx, plain, 1234567890123L, nonce);
+            long ts; byte[] n2;
+            byte[] back = Crypto.Open(enc, mac, "req", ctx, sealedMsg, out ts, out n2);
+            Eq(Encoding.UTF8.GetString(plain), Encoding.UTF8.GetString(back), "seal/open roundtrip");
+            Eq(1234567890123L, ts, "timestamp kept");
+            True(Crypto.FixedEq(nonce, n2), "nonce kept");
+
+            byte[] tampered = (byte[])sealedMsg.Clone();
+            tampered[45] ^= 1;
+            Throws<CryptographicException>(() => Crypto.Open(enc, mac, "req", ctx, tampered, out ts, out n2), "tampered ciphertext rejected");
+            Throws<CryptographicException>(() => Crypto.Open(enc, mac, "resp", ctx, sealedMsg, out ts, out n2), "wrong label rejected");
+            Throws<CryptographicException>(() => Crypto.Open(enc, mac, "req", Crypto.U("other|/api/agent/sync"), sealedMsg, out ts, out n2), "wrong context rejected");
+            Throws<CryptographicException>(() => Crypto.Open(enc, Crypto.RandomBytes(32), "req", ctx, sealedMsg, out ts, out n2), "wrong key rejected");
+            Throws<CryptographicException>(() => Crypto.Open(enc, mac, "req", ctx, new byte[10], out ts, out n2), "short message rejected");
+
+            // 등록 코드
+            string code = Crypto.NewCode();
+            Eq(14, code.Length, "code format XXXX-XXXX-XXXX");
+            Eq(12, Crypto.NormCode(code).Length, "normalized length");
+            Eq("01K7QM3XPA9F", Crypto.NormCode("oI-k7qm 3xpa-9f"), "normalize O→0, I→1, lowercase, separators");
+            Eq("ABCD-EFGH-JKMN", Crypto.FormatCode("ABCDEFGHJKMN"), "format");
+
+            // 등록 흐름 (양쪽이 같은 키를 얻는지, 다른 코드면 확인 실패)
+            using (var agent = new EcdhKey())
+            using (var server = new EcdhKey())
+            {
+                byte[] nA = Crypto.RandomBytes(16), nS = Crypto.RandomBytes(16);
+                byte[] reqMac = Crypto.EnrollRequestMac("ABCD-EFGH-JKMN", agent.PublicBlob, nA, "PC1", "guid");
+                True(Crypto.FixedEq(reqMac, Crypto.EnrollRequestMac("abcdefghjkmn", agent.PublicBlob, nA, "PC1", "guid")), "request mac uses normalized code");
+                True(!Crypto.FixedEq(reqMac, Crypto.EnrollRequestMac("ABCD-EFGH-JKMP", agent.PublicBlob, nA, "PC1", "guid")), "other code → other mac");
+                True(!Crypto.FixedEq(reqMac, Crypto.EnrollRequestMac("ABCD-EFGH-JKMN", agent.PublicBlob, nA, "PC2", "guid")), "hostname covered by mac");
+                byte[] e1, m1, e2, m2;
+                Crypto.DeriveSession(agent.Agree(server.PublicBlob), "ABCD-EFGH-JKMN", nA, nS, "id1", out e1, out m1);
+                Crypto.DeriveSession(server.Agree(agent.PublicBlob), "ABCD-EFGH-JKMN", nA, nS, "id1", out e2, out m2);
+                True(Crypto.FixedEq(e1, e2) && Crypto.FixedEq(m1, m2), "both sides derive the same keys");
+                True(!Crypto.FixedEq(e1, m1), "enc and mac keys differ");
+                True(EcdhKey.IsP256Blob(agent.PublicBlob), "public blob is P-256");
+                Throws<CryptographicException>(() => agent.Agree(new byte[72]), "bad public key rejected");
+            }
+
+            string h = Crypto.HashPassword("correct horse");
+            True(Crypto.VerifyPassword("correct horse", h), "password verifies");
+            True(!Crypto.VerifyPassword("correct horsE", h), "wrong password rejected");
+            True(!Crypto.VerifyPassword("x", null), "no hash");
+            True(!Crypto.VerifyPassword("x", "garbage"), "bad hash format");
+        }
+
+        static void ReplayTests()
+        {
+            var g = new ReplayGuard(0);
+            byte[] a = Crypto.RandomBytes(16), b = Crypto.RandomBytes(16), c = Crypto.RandomBytes(16);
+            long t = 1000000000L;
+            True(g.Accept(t, a), "first accepted");
+            True(!g.Accept(t, a), "same nonce rejected");
+            True(g.Accept(t - 60000, b), "slightly older (concurrent) accepted");
+            True(!g.Accept(t - ReplayGuard.WindowMs - 1, c), "too old rejected");
+            var g2 = new ReplayGuard(t);
+            True(!g2.Accept(t - ReplayGuard.WindowMs - 1, Crypto.RandomBytes(16)), "restored max ts still rejects old");
+        }
+
+        // ----- 정책 -----
+        static Dictionary<string, string[]> Cur(string[] paths, string[] procs)
+        {
+            return new Dictionary<string, string[]> { { "Paths", paths }, { "Processes", procs }, { "Extensions", new string[0] } };
+        }
+
+        static void PolicyPlanTests()
+        {
+            var p = new Policy
+            {
+                Exclusions = new List<PolicyExclusion>
+                {
+                    new PolicyExclusion { Kind = "Paths", Value = @"D:\Backup", RealtimeOnly = true },
+                    new PolicyExclusion { Kind = "Processes", Value = "robocopy.exe" },
+                    new PolicyExclusion { Kind = "Processes", Value = "ROBOCOPY.EXE" },   // 중복
+                    new PolicyExclusion { Kind = "Bogus", Value = "x" },
+                    new PolicyExclusion { Kind = "Paths", Value = "  " },
+                }
+            };
+            List<OwnedExclusion> want = PolicyPlan.Desired(p);
+            Eq(2, want.Count, "desired dedups and drops invalid");
+            Eq(@"D:\Backup\:{ScanTrigger:OnAccess}", want[0].Value, "realtime-only suffix");
+
+            // 처음 적용: 둘 다 없음 → 둘 다 추가
+            ExclusionPlan plan = PolicyPlan.Diff(want, Cur(new string[0], new string[0]), new List<OwnedExclusion>());
+            Eq(2, plan.Add.Count, "add missing");
+            Eq(0, plan.Remove.Count, "nothing to remove");
+
+            // 프로세스는 원래 있던 것 → 추가도 소유도 안 함
+            plan = PolicyPlan.Diff(want, Cur(new string[0], new[] { "robocopy.exe" }), new List<OwnedExclusion>());
+            Eq(1, plan.Add.Count, "pre-existing not re-added");
+            Eq(0, plan.KeepOwned.Count, "pre-existing not owned");
+
+            // 정책에서 빠진 소유 항목 → 삭제. 소유하지 않은 항목은 그대로
+            var owned = new List<OwnedExclusion> { new OwnedExclusion { Kind = "Paths", Value = @"E:\Old" }, want[0] };
+            plan = PolicyPlan.Diff(want, Cur(new[] { @"E:\Old", @"D:\Backup\:{ScanTrigger:OnAccess}", @"C:\Mine" }, new[] { "robocopy.exe" }), owned);
+            Eq(1, plan.Remove.Count, "remove owned item dropped from policy");
+            Eq(@"E:\Old", plan.Remove[0].Value, "removed the right one");
+            Eq(1, plan.KeepOwned.Count, "still-desired owned kept");
+            Eq(0, plan.Add.Count, "nothing to add");
+
+            // 누가 이미 지운 소유 항목 → 지울 것 없음
+            plan = PolicyPlan.Diff(new List<OwnedExclusion>(), Cur(new string[0], new string[0]), owned);
+            Eq(0, plan.Remove.Count, "owned but already gone");
+
+            // 정책 해제 → 소유 항목 모두 삭제
+            plan = PolicyPlan.Diff(PolicyPlan.Desired(null), Cur(new[] { @"E:\Old", @"D:\Backup\:{ScanTrigger:OnAccess}" }, new string[0]), owned);
+            Eq(2, plan.Remove.Count, "policy cleared removes all owned");
+
+            // 목록을 못 읽을 때 (조직 정책이 숨김) → 소유 기록으로 판단
+            plan = PolicyPlan.Diff(want, null, owned);
+            Eq(1, plan.Add.Count, "hidden: add only not-owned");
+            Eq(1, plan.Remove.Count, "hidden: remove owned not desired");
+
+            // 대소문자·끝 \ 무시
+            True(PolicyPlan.Same("Paths", @"d:\backup\", "paths", @"D:\Backup"), "same ignores case and trailing slash");
+
+            long now = 1000000;
+            var enforce = new Policy { EnforceRealtime = true };
+            True(PolicyPlan.ShouldEnforceRtp(enforce, "off", null, false, now), "enforce when off");
+            True(!PolicyPlan.ShouldEnforceRtp(enforce, "on", null, false, now), "not when on");
+            True(!PolicyPlan.ShouldEnforceRtp(enforce, "off", now + 1000, false, now), "not during timed off");
+            True(PolicyPlan.ShouldEnforceRtp(enforce, "off", now - 1000, false, now), "after timed off ended");
+            True(!PolicyPlan.ShouldEnforceRtp(enforce, "off", null, true, now), "not when off until turned on");
+            True(!PolicyPlan.ShouldEnforceRtp(new Policy(), "off", null, false, now), "policy does not enforce");
+            True(!PolicyPlan.ShouldEnforceRtp(null, "off", null, false, now), "no policy");
+            True(!PolicyPlan.ShouldEnforceRtp(enforce, "unknown", null, false, now), "unknown state");
+
+            True(PolicyPlan.TimedOffDue(now, now), "due at time");
+            True(!PolicyPlan.TimedOffDue(now + 1, now), "not yet");
+            True(!PolicyPlan.TimedOffDue(null, now), "no schedule");
+
+            long day = 86400000L;
+            True(PolicyPlan.SigStale(3, 4, null, now), "4 days stale at 3");
+            True(!PolicyPlan.SigStale(3, 2, null, now), "2 days fine");
+            True(!PolicyPlan.SigStale(0, 30, null, now), "not managed");
+            True(PolicyPlan.SigStale(3, null, 10 * day - 5 * day, 10 * day), "age from date");
+            True(!PolicyPlan.SigStale(3, null, null, now), "no info");
+        }
+
+        static void SelfLogTests()
+        {
+            var s = new SelfLog();
+            long t = 50000000;
+            s.Record("add", "Paths", @"D:\X", t);
+            True(s.IsMine("add", "Paths", @"d:\x\", t + 30000), "own change within 2 min");
+            True(!s.IsMine("add", "Paths", @"D:\X", t + 3 * 60000), "too late");
+            True(!s.IsMine("remove", "Paths", @"D:\X", t), "different op");
+            True(!s.IsMine("add", "Paths", @"D:\Y", t), "different value");
+            s.Record("off", null, null, t);
+            True(s.IsMine("off", null, null, t + 1000), "rtp op");
+
+            var g = new RevertGuard();
+            True(g.Allow(t) && g.Allow(t + 1) && g.Allow(t + 2), "three allowed");
+            True(!g.Allow(t + 3), "fourth in 10 min blocked");
+            True(g.Allow(t + RevertGuard.WindowMs + 10), "allowed after window");
+        }
+
+        static void ParseTests()
+        {
+            string kind, value; bool policy;
+            True(EventParse.ParseExclusion(@"HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\Y:\ = 0x0", out kind, out value, out policy), "parse path");
+            Eq("Paths", kind, "kind");
+            Eq(@"Y:\", value, "value");
+            True(!policy, "not policy");
+            True(EventParse.ParseExclusion(@"HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\Exclusions\Processes\a.exe = 0x0", out kind, out value, out policy), "parse policy");
+            True(policy, "policy path");
+            True(!EventParse.ParseExclusion(@"HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\TemporaryPaths\C:\x = 0x0", out kind, out value, out policy), "temporary paths ignored");
+            True(!EventParse.ParseExclusion(@"HKLM\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection\DisableRealtimeMonitoring = 0x1", out kind, out value, out policy), "non-exclusion ignored");
+            True(!EventParse.ParseExclusion(null, out kind, out value, out policy), "null");
+
+            Eq("quick", EventParse.ScanKind("Quick Scan"), "quick");
+            Eq("full", EventParse.ScanKind("Full Scan"), "full");
+            Eq("custom", EventParse.ScanKind("Custom Scan"), "custom");
+            Eq("other", EventParse.ScanKind(""), "other");
+
+            Eq("192.168.0.10:" + Proto.DefaultPort, ServerAddr.Normalize("192.168.0.10"), "default port");
+            Eq("srv:9000", ServerAddr.Normalize("http://srv:9000/"), "scheme and slash stripped");
+            Eq("[fe80::1]:8737", ServerAddr.Normalize("[fe80::1]:8737"), "ipv6 with port");
+            Eq("http://srv:8737/api/agent/sync", ServerAddr.Url("srv", Proto.SyncPath), "url");
+
+            Eq(@"D:\", PolicyDrop.Agent.ExclusionScope.BasePath(@"D:\:{ScanTrigger:OnAccess}"), "drive root base");
+            True(PolicyDrop.Agent.ExclusionScope.IsRealtimeOnly(@"D:\A\:{ScanTrigger:OnAccess}"), "realtime only");
+            Eq("robocopy.exe", PolicyDrop.Agent.ExclusionScope.Effective("Processes", " robocopy.exe ", true), "realtime flag ignored for processes");
+        }
+
+        static void ValidationTests()
+        {
+            Eq<string>(null, UiApi.ValidateCommand(new AgentCommand { Type = "rtp.off", Minutes = 30 }), "rtp.off ok");
+            Eq("cmd.minutes", UiApi.ValidateCommand(new AgentCommand { Type = "rtp.off", Minutes = -1 }), "negative minutes");
+            Eq("cmd.minutes", UiApi.ValidateCommand(new AgentCommand { Type = "rtp.off", Minutes = 99999 }), "too long");
+            Eq("cmd.type", UiApi.ValidateCommand(new AgentCommand { Type = "unenroll" }), "unenroll only via delete");
+            Eq("cmd.type", UiApi.ValidateCommand(new AgentCommand { Type = "format c:" }), "unknown type");
+            Eq("cmd.type", UiApi.ValidateCommand(null), "null");
+
+            // 새 명령
+            Eq<string>(null, UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "Paths", Value = @"D:\b", Minutes = 120 }), "timed exclusion ok");
+            Eq("cmd.minutes", UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "Paths", Value = @"D:\b", Minutes = -5 }), "timed exclusion negative");
+            Eq<string>(null, UiApi.ValidateCommand(new AgentCommand { Type = "threat.clean" }), "threat.clean ok");
+            Eq<string>(null, UiApi.ValidateCommand(new AgentCommand { Type = "scan.offline" }), "scan.offline ok");
+            Eq<string>(null, UiApi.ValidateCommand(new AgentCommand { Type = "threat.restore", Value = "Virus:DOS/EICAR_Test_File" }), "restore by name ok");
+            Eq("cmd.value", UiApi.ValidateCommand(new AgentCommand { Type = "threat.restore" }), "restore needs name or path");
+            Eq("cmd.value", UiApi.ValidateCommand(new AgentCommand { Type = "threat.restore", Value = "x\" -All & calc" }), "restore rejects quotes");
+            Eq("cmd.value", UiApi.ValidateCommand(new AgentCommand { Type = "threat.restore", Value = "x", Path = "C:\\a\"b" }), "restore path rejects quotes");
+
+            // 새 정책 항목
+            Eq<string>(null, UiApi.ValidatePolicy(new Policy { Name = "p", Pua = 2, Cfa = 1, NetProtect = 0, CpuLoad = 30, RemovableScan = false }), "prot policy ok");
+            Eq("pol.pua", UiApi.ValidatePolicy(new Policy { Name = "p", Pua = 3 }), "pua range");
+            Eq("pol.cfa", UiApi.ValidatePolicy(new Policy { Name = "p", Cfa = -1 }), "cfa range");
+            Eq("pol.cpu", UiApi.ValidatePolicy(new Policy { Name = "p", CpuLoad = 4 }), "cpu range");
+            Eq("pol.asr", UiApi.ValidatePolicy(new Policy { Name = "p", Asr = new List<AsrRule> { new AsrRule { Id = "nope", Action = 1 } } }), "asr bad id");
+            Eq("pol.asr", UiApi.ValidatePolicy(new Policy { Name = "p", Asr = new List<AsrRule> { new AsrRule { Id = "d4f940ab-401b-4efc-aadc-ad5f3c50688a", Action = 3 } } }), "asr bad action");
+            var pa = new Policy
+            {
+                Name = "p",
+                Asr = new List<AsrRule> { new AsrRule { Id = "D4F940AB-401B-4EFC-AADC-AD5F3C50688A", Action = 2 }, new AsrRule { Id = "d4f940ab-401b-4efc-aadc-ad5f3c50688a", Action = 1 } },
+                CfaApps = new List<string> { @" C:\a.exe ", @"c:\A.exe", "", null },
+            };
+            Eq<string>(null, UiApi.ValidatePolicy(pa), "asr/apps normalize ok");
+            Eq(1, pa.Asr.Count, "asr dedupe");
+            Eq(1, pa.Asr[0].Action, "asr last wins");
+            Eq("d4f940ab-401b-4efc-aadc-ad5f3c50688a", pa.Asr[0].Id, "asr id lowercased");
+            Eq(1, pa.CfaApps.Count, "apps dedupe + empty dropped");
+            Eq(@"C:\a.exe", pa.CfaApps[0], "apps trimmed");
+            var pe = new Policy { Name = "p", CfaApps = new List<string> { " " }, Asr = new List<AsrRule>() };
+            UiApi.ValidatePolicy(pe);
+            True(pe.CfaApps == null && pe.Asr == null, "empty lists → not managed");
+
+            var pc1 = new AgentRecord { Hostname = "LAB-01", MachineId = "guid-a" };
+            True(AgentApi.SamePc(pc1, "lab-01", "guid-a"), "re-enroll: same guid + name (any case)");
+            True(!AgentApi.SamePc(pc1, "LAB-02", "guid-a"), "cloned image: same guid, other name → new PC");
+            True(!AgentApi.SamePc(pc1, "LAB-01", "guid-b"), "other guid → new PC");
+            True(!AgentApi.SamePc(new AgentRecord { Hostname = "X" }, "X", ""), "no guid → never replace");
+            Eq("cmd.kind", UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "IpAddresses", Value = "1.2.3.4" }), "kind not offered");
+            Eq("cmd.value", UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "Paths", Value = "a\nb" }), "newline");
+            Eq("cmd.value", UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "Paths", Value = " " }), "blank");
+            Eq<string>(null, UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "Paths", Value = @"D:\Backup" }), "path ok");
+            Eq("cmd.scantype", UiApi.ValidateCommand(new AgentCommand { Type = "scan", ScanType = "deep" }), "scan type");
+            Eq("cmd.path", UiApi.ValidateCommand(new AgentCommand { Type = "scan", ScanType = "custom" }), "custom needs path");
+
+            var p = new Policy { Name = "  기본  ", Exclusions = new List<PolicyExclusion> { new PolicyExclusion { Kind = "Processes", Value = " a.exe ", RealtimeOnly = true } } };
+            Eq<string>(null, UiApi.ValidatePolicy(p), "policy ok");
+            Eq("기본", p.Name, "name trimmed");
+            Eq("a.exe", p.Exclusions[0].Value, "value trimmed");
+            True(!p.Exclusions[0].RealtimeOnly, "realtime flag cleared for processes");
+            Eq("pol.name", UiApi.ValidatePolicy(new Policy { Name = "" }), "empty name");
+            Eq("pol.day", UiApi.ValidatePolicy(new Policy { Name = "x", Schedule = new ScheduleSpec { Day = 9, ScanType = 1 } }), "bad day");
+            Eq("pol.time", UiApi.ValidatePolicy(new Policy { Name = "x", Schedule = new ScheduleSpec { Day = 0, TimeMinutes = 1440, ScanType = 1 } }), "bad time");
+            Eq("cmd.scantype", UiApi.ValidatePolicy(new Policy { Name = "x", Schedule = new ScheduleSpec { Day = 0, ScanType = 3 } }), "bad scan type");
+            Eq("pol.sig", UiApi.ValidatePolicy(new Policy { Name = "x", SigMaxAgeDays = -1 }), "bad sig days");
+
+            var ips = new List<string> { "192.168.0.10" };
+            True(UiApi.HostAllowed("localhost:8737", "SRV", ips), "host localhost");
+            True(UiApi.HostAllowed("127.0.0.1:8737", "SRV", ips), "host loopback");
+            True(UiApi.HostAllowed("[::1]:8737", "SRV", ips), "host ipv6 loopback");
+            True(UiApi.HostAllowed("srv:8737", "SRV", ips), "host machine name");
+            True(UiApi.HostAllowed("srv.corp.local", "SRV", ips), "host fqdn");
+            True(UiApi.HostAllowed("192.168.0.10:8737", "SRV", ips), "host lan ip");
+            True(!UiApi.HostAllowed("evil.example:8737", "SRV", ips), "foreign host rejected");
+            True(!UiApi.HostAllowed("srvx:8737", "SRV", ips), "prefix of machine name rejected");
+            True(!UiApi.HostAllowed("192.168.0.11", "SRV", ips), "other ip rejected");
+            True(!UiApi.HostAllowed("", "SRV", ips), "empty host rejected");
+
+            Eq("pw.short", UiApi.CheckPassword("1234567"), "short password");
+            Eq<string>(null, UiApi.CheckPassword("12345678"), "8 chars ok");
+        }
+
+        // ----- 보호 설정·ASR·시간 제한 제외 -----
+        static PrefAction FindAct(List<PrefAction> l, string name) { return l.Find(a => a.Name == name); }
+
+        static void ProtectionTests()
+        {
+            // 보호 설정: 관리 시작 → 원래 값 기록 + 바꿈
+            var originals = new List<PrefOriginal>();
+            var pol = new Policy { Pua = 1, CpuLoad = 50, RemovableScan = true };
+            var cur = new Dictionary<string, long?> { { "PUAProtection", 0 }, { "ScanAvgCPULoadFactor", 50 }, { "DisableRemovableDriveScanning", 1 }, { "EnableControlledFolderAccess", 0 } };
+            List<PrefAction> acts = PrefPlan.Plan(PrefPlan.Desired(pol), cur, originals);
+            Eq(2, acts.Count, "pref: two changes (cpu already 50)");
+            Eq(1L, FindAct(acts, "PUAProtection").Value, "pref: pua → 1");
+            Eq(0L, FindAct(acts, "DisableRemovableDriveScanning").Value, "pref: removable scan on → Disable=0");
+            Eq(3, originals.Count, "pref: originals recorded for all managed (incl. unchanged)");
+            Eq(0L, PrefPlan.Find(originals, "PUAProtection").Value.Value, "pref: original pua");
+            True(PrefPlan.Find(originals, "EnableControlledFolderAccess") == null, "pref: unmanaged not recorded");
+
+            // 다시 돌려도 원래 값은 처음 것 그대로
+            cur["PUAProtection"] = 1; cur["DisableRemovableDriveScanning"] = 0;
+            acts = PrefPlan.Plan(PrefPlan.Desired(pol), cur, originals);
+            Eq(0, acts.Count, "pref: compliant → nothing");
+            Eq(0L, PrefPlan.Find(originals, "PUAProtection").Value.Value, "pref: original kept");
+
+            // 정책에서 뺌 → 되돌림 / 원래와 같으면 기록만 지움
+            acts = PrefPlan.Plan(PrefPlan.Desired(new Policy { CpuLoad = 50 }), cur, originals);
+            Eq(2, acts.Count, "pref: two restores");
+            True(FindAct(acts, "PUAProtection").Restore && FindAct(acts, "PUAProtection").Value == 0, "pref: pua restored to 0");
+            True(FindAct(acts, "DisableRemovableDriveScanning").Value == 1, "pref: removable restored");
+            True(PrefPlan.Find(originals, "ScanAvgCPULoadFactor") != null, "pref: still-managed original kept");
+
+            // 정책 해제 + 원래 값과 같음 → 할 일 없이 기록 지움
+            var o2 = new List<PrefOriginal> { new PrefOriginal { Name = "ScanAvgCPULoadFactor", Value = 50 } };
+            acts = PrefPlan.Plan(PrefPlan.Desired(null), new Dictionary<string, long?> { { "ScanAvgCPULoadFactor", 50 } }, o2);
+            Eq(0, acts.Count, "pref: release when same → no action");
+            Eq(0, o2.Count, "pref: release drops record");
+            // 원래 값을 못 읽었으면 되돌리지 않음
+            var o3 = new List<PrefOriginal> { new PrefOriginal { Name = "PUAProtection", Value = null } };
+            Eq(0, PrefPlan.Plan(PrefPlan.Desired(null), new Dictionary<string, long?> { { "PUAProtection", 1 } }, o3).Count, "pref: unknown original → no restore");
+
+            // ASR
+            string r1 = "d4f940ab-401b-4efc-aadc-ad5f3c50688a", r2 = "9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2";
+            var owned = new List<OwnedAsr>();
+            var curAsr = new Dictionary<string, int> { { r2, 2 } };
+            var pAsr = new Policy { Asr = new List<AsrRule> { new AsrRule { Id = r1.ToUpperInvariant(), Action = 1 }, new AsrRule { Id = r2, Action = 1 }, new AsrRule { Id = "bad", Action = 1 }, new AsrRule { Id = r1, Action = 5 } } };
+            Dictionary<string, int> want = AsrPlan.Desired(pAsr);
+            Eq(2, want.Count, "asr: invalid id/action dropped, id normalized");
+            List<AsrAction> aa = AsrPlan.Plan(want, curAsr, owned);
+            Eq(2, aa.Count, "asr: two set");
+            True(owned.Find(o => o.Id == r1).Prev == null, "asr: absent rule → prev null");
+            Eq(2, owned.Find(o => o.Id == r2).Prev.Value, "asr: prev action kept");
+            curAsr[r1] = 1; curAsr[r2] = 1;
+            Eq(0, AsrPlan.Plan(want, curAsr, owned).Count, "asr: compliant");
+            aa = AsrPlan.Plan(new Dictionary<string, int>(), curAsr, owned);
+            Eq(2, aa.Count, "asr: release both");
+            True(aa.Find(a => a.Id == r1).Action == null && aa.Find(a => a.Id == r1).Release, "asr: added rule removed on release");
+            Eq(2, aa.Find(a => a.Id == r2).Action.Value, "asr: changed rule restored");
+            True(AsrRule.ValidId(r1) && !AsrRule.ValidId("d4f940ab-401b-4efc-aadc-ad5f3c50688") && !AsrRule.ValidId("d4f940ab_401b-4efc-aadc-ad5f3c50688a"), "asr: guid check");
+
+            // 시간 제한 제외
+            var timed = new List<TimedExclusion>();
+            TimedPlan.Put(timed, "Paths", @"D:\Build\", 1000);
+            TimedPlan.Put(timed, "Paths", @"d:\build", 5000);
+            Eq(1, timed.Count, "timed: same path merged");
+            Eq(5000L, timed[0].Until, "timed: extended");
+            TimedPlan.Put(timed, "Paths", @"D:\Build", 2000);
+            Eq(5000L, timed[0].Until, "timed: never shortened");
+            Eq(0, TimedPlan.Due(timed, 4999).Count, "timed: not yet due");
+            Eq(1, TimedPlan.Due(timed, 5000).Count, "timed: due");
+            TimedPlan.Drop(timed, "Paths", @"D:\BUILD");
+            Eq(0, timed.Count, "timed: dropped");
+
+            // 조직 정책 감지: PUA (루트 키), ASR 규칙
+            Func<string, string, object> saved = ManagedPolicy.Reader;
+            try
+            {
+                var reg = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+                {
+                    { ManagedPolicy.GpoRoot + "|PUAProtection", 1 },
+                    { ManagedPolicy.AsrGpoKey + "|" + r1, "1" },
+                };
+                ManagedPolicy.Reader = (k, n) => { object v; return reg.TryGetValue(k + "|" + n, out v) ? v : null; };
+                True(ManagedPolicy.Blocks("PUAProtection", (byte)0) != null, "gpo: pua 1 blocks 0");
+                True(ManagedPolicy.Blocks("PUAProtection", (byte)1) == null, "gpo: pua 1 allows 1");
+                True(ManagedPolicy.Get("EnableNetworkProtection") == null, "gpo: network protection not set");
+                True(ManagedPolicy.AsrLockedBy(r1) != null, "gpo: asr rule locked");
+                True(ManagedPolicy.AsrLockedBy(r2) == null, "gpo: other asr rule free");
+            }
+            finally { ManagedPolicy.Reader = saved; }
+
+            // 되돌릴 것 판단
+            var st = new AgentState();
+            True(!st.HasChanges, "state: nothing to revert");
+            st.OwnedAsr.Add(new OwnedAsr { Id = r1 });
+            True(st.HasChanges, "state: asr counts as change");
+            AgentState back = Json.Read<AgentState>(Json.Write(st));
+            Eq(r1, back.OwnedAsr[0].Id, "state: owned asr round-trips");
+            True(back.OwnedAsr[0].Prev == null, "state: null prev round-trips");
+        }
+
+        static void JsonTests()
+        {
+            var p = new Policy { Id = "p1", Name = "정책", Version = 3, Schedule = new ScheduleSpec { Day = 2, TimeMinutes = 150, ScanType = 2 }, Exclusions = new List<PolicyExclusion> { new PolicyExclusion { Kind = "Paths", Value = @"D:\a", RealtimeOnly = true } } };
+            Policy back = Json.Read<Policy>(Json.Write(p));
+            Eq("정책", back.Name, "unicode name");
+            Eq(150, back.Schedule.TimeMinutes, "nested");
+            Eq(@"D:\a", back.Exclusions[0].Value, "backslash");
+            Policy old = Json.Read<Policy>("{\"Id\":\"p\",\"Name\":\"old\",\"Version\":1}");
+            True(old.Pua == null && old.Cfa == null && old.RemovableScan == null && old.Asr == null && old.CfaApps == null, "old policy → new settings not managed");
+            Policy np = Json.Read<Policy>(Json.Write(new Policy { Name = "n", Pua = 0, RemovableScan = false, Asr = new List<AsrRule> { new AsrRule { Id = "x", Action = 6 } } }));
+            True(np.Pua == 0 && np.RemovableScan == false && np.Asr[0].Action == 6, "new settings round-trip (0/false kept, not null)");
+
+            // 전원이 갑자기 꺼져 본 파일이 0으로 찬 경우 → .bak에서 읽음
+            string dir = Path.Combine(Path.GetTempPath(), "pd-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string f = Path.Combine(dir, "agent.json");
+                Files.WriteAtomic(f, Json.Write(new AgentState { AgentId = "first", MacKey = "m" }));
+                Files.WriteAtomic(f, Json.Write(new AgentState { AgentId = "second", MacKey = "m" }));
+                True(File.Exists(f + ".bak") && !File.Exists(f + ".tmp"), "write: backup kept, no tmp left");
+                string from; bool damaged;
+                Eq("second", Files.ReadJson<AgentState>(f, out from, out damaged).AgentId, "read: main file");
+                Eq(f, from, "read: from main");
+                File.WriteAllBytes(f, new byte[4096]);   // 0으로 찬 파일
+                AgentState got = Files.ReadJson<AgentState>(f, out from, out damaged);
+                Eq("first", got == null ? null : got.AgentId, "read: zero-filled main → backup");
+                Eq(f + ".bak", from, "read: from backup");
+                File.WriteAllText(f + ".bak", "{\"AgentId\":\"tru");
+                True(Files.ReadJson<AgentState>(f, out from, out damaged) == null && damaged, "read: all damaged → null + damaged");
+                File.Delete(f); File.Delete(f + ".bak");
+                True(Files.ReadJson<AgentState>(f, out from, out damaged) == null && !damaged, "read: no file → not damaged");
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
+            var st = new AgentState { AgentId = "a", MacKey = "m", TimedOffUntil = 123 };
+            string j = Json.Write(st);
+            True(j.IndexOf("Enrolled", StringComparison.Ordinal) < 0, "computed property not saved");
+            Eq(123L, Json.Read<AgentState>(j).TimedOffUntil.Value, "nullable long");
+        }
+
+        // ----- 통합 -----
+        static int FreePort()
+        {
+            var l = new TcpListener(IPAddress.Loopback, 0);
+            l.Start();
+            int p = ((IPEndPoint)l.LocalEndpoint).Port;
+            l.Stop();
+            return p;
+        }
+
+        class Ui
+        {
+            readonly string baseUrl;
+            readonly CookieContainer jar = new CookieContainer();
+            public string Csrf;
+            public Ui(string baseUrl) { this.baseUrl = baseUrl; }
+
+            public int Call(string method, string path, string body, out string text, string host = null, bool csrf = true)
+            {
+                var req = (HttpWebRequest)WebRequest.Create(baseUrl + path);
+                req.Method = method;
+                req.Proxy = null;
+                req.CookieContainer = jar;
+                req.Timeout = 10000;
+                if (host != null) req.Host = host;
+                if (body != null)
+                {
+                    req.ContentType = "application/json";
+                    if (csrf && Csrf != null) req.Headers["X-PD-CSRF"] = Csrf;
+                    byte[] b = Encoding.UTF8.GetBytes(body);
+                    using (Stream s = req.GetRequestStream()) s.Write(b, 0, b.Length);
+                }
+                HttpWebResponse resp;
+                try { resp = (HttpWebResponse)req.GetResponse(); }
+                catch (WebException ex) { resp = (HttpWebResponse)ex.Response; if (resp == null) throw; }
+                using (resp)
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    text = sr.ReadToEnd();
+                    return (int)resp.StatusCode;
+                }
+            }
+
+            public Dictionary<string, object> Json(string method, string path, object body, out int status)
+            {
+                string text;
+                status = Call(method, path, body == null ? (method == "POST" ? "{}" : null) : PolicyDrop.Json.Write(body), out text);
+                try { return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text); } catch { return null; }
+            }
+        }
+
+        static void IntegrationTests()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "PolicyDropTest-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(dir);
+            ServerProgram.LogDir = dir;
+            int port = FreePort();
+            string server = "localhost:" + port;
+            var store = new Store(dir);
+            store.Open();
+            var agents = new AgentApi(store);
+            var ui = new UiApi(store, agents);
+            var web = new WebHost(agents, ui);
+            web.Start("http://localhost:" + port + "/");
+            try
+            {
+                var u = new Ui("http://localhost:" + port);
+                int status;
+                string text;
+
+                // 화면·Host 검사
+                Eq(200, u.Call("GET", "/", null, out text), "index served");
+                True(text.Contains("app.js"), "index has script");
+                Eq(200, u.Call("GET", "/app.js", null, out text), "app.js served");
+                Eq(404, u.Call("GET", "/../config.json", null, out text), "no path traversal");
+                True(u.Call("GET", "/api/ui/session", null, out text, "evil.example") >= 400, "foreign Host rejected (DNS rebinding)");
+
+                // 처음 설정 → 로그인
+                var s = u.Json("GET", "/api/ui/session", null, out status);
+                True((bool)s["Setup"], "setup needed first");
+                Eq(401, u.Call("GET", "/api/ui/overview", null, out text), "api needs login");
+                u.Json("POST", "/api/ui/setup", new { Password = "short" }, out status);
+                Eq(400, status, "short password rejected");
+                s = u.Json("POST", "/api/ui/setup", new { Password = "test-password-1" }, out status);
+                Eq(200, status, "setup ok");
+                u.Csrf = s["Csrf"] as string;
+                u.Json("POST", "/api/ui/setup", new { Password = "another-pass" }, out status);
+                Eq(409, status, "setup only once");
+                Eq(200, u.Call("GET", "/api/ui/overview", null, out text), "logged in after setup");
+
+                var u2 = new Ui("http://localhost:" + port);
+                u2.Json("POST", "/api/ui/login", new { Password = "wrong-password" }, out status);
+                Eq(403, status, "wrong password");
+                s = u2.Json("POST", "/api/ui/login", new { Password = "test-password-1" }, out status);
+                Eq(200, status, "login ok");
+                u2.Csrf = s["Csrf"] as string;
+
+                // CSRF
+                string csrf = u.Csrf;
+                u.Csrf = null;
+                u.Json("POST", "/api/ui/enroll/create", new { Hours = 1, MaxUses = 0 }, out status);
+                Eq(403, status, "POST without CSRF header rejected");
+                u.Csrf = csrf;
+
+                // 등록 코드 → 에이전트 등록
+                s = u.Json("POST", "/api/ui/enroll/create", new { Hours = 1, MaxUses = 1, Note = "test" }, out status);
+                Eq(200, status, "code created");
+                string code = s["Code"] as string;
+
+                var tx = new Transport();
+                var bad = new AgentState { PendingCode = "0000-0000-0000" };
+                Throws<AuthException>(() => tx.Enroll(server, bad), "wrong code rejected");
+
+                var st = new AgentState { PendingCode = code };
+                tx.Enroll(server, st);
+                True(st.Enrolled, "agent enrolled");
+                Eq<string>(null, st.PendingCode, "code cleared after enroll");
+                var st2 = new AgentState { PendingCode = code };
+                Throws<AuthException>(() => tx.Enroll(server, st2), "single-use code used up");
+
+                // 첫 동기화: 상태 보내기
+                SyncResponse r = tx.Sync(server, st, new SyncRequest
+                {
+                    Status = new AgentStatus { Hostname = "TESTPC", Rtp = "on", SigVersion = "1.2.3.4" },
+                    Events = new List<AgentEvent> { new AgentEvent { Time = Time.NowMs(), Type = "agent.start", Value = "1.0.0", By = "agent" } },
+                });
+                True(r != null && r.Commands.Count == 0, "first sync, no commands");
+                Eq("same", r.PolicyState, "no policy");
+                var ov = u.Json("GET", "/api/ui/overview", null, out status);
+                var list = (System.Collections.ArrayList)ov["Agents"];
+                Eq(1, list.Count, "agent listed");
+                var a0 = (Dictionary<string, object>)list[0];
+                True((bool)a0["Online"], "agent online");
+                string agentId = a0["Id"] as string;
+                Eq(st.AgentId, agentId, "same id");
+
+                // 기다리는 동기화가 명령을 바로 받는지
+                var sw = Stopwatch.StartNew();
+                var waitTask = System.Threading.Tasks.Task.Run(() => tx.Sync(server, st, new SyncRequest { Wait = true }));
+                System.Threading.Thread.Sleep(500);
+                s = u.Json("POST", "/api/ui/command", new { AgentIds = new[] { agentId }, Command = new { Type = "rtp.off", Minutes = 30 } }, out status);
+                Eq(200, status, "command queued");
+                r = waitTask.Result;
+                True(sw.ElapsedMilliseconds < 5000, "long poll woke up on new command (" + sw.ElapsedMilliseconds + " ms)");
+                Eq(1, r.Commands.Count, "command delivered");
+                Eq("rtp.off", r.Commands[0].Type, "command type");
+                Eq(30, r.Commands[0].Minutes, "command minutes");
+                string cmdId = r.Commands[0].Id;
+
+                // 확인 전에는 다시 보냄, 확인하면 안 보냄
+                r = tx.Sync(server, st, new SyncRequest());
+                Eq(1, r.Commands.Count, "redelivered until acked");
+                r = tx.Sync(server, st, new SyncRequest { Acks = new List<string> { cmdId } });
+                Eq(0, r.Commands.Count, "not resent after ack");
+                tx.Sync(server, st, new SyncRequest { Results = new List<CommandResult> { new CommandResult { Id = cmdId, Ok = false, Error = "E_TAMPER" } } });
+                var det = u.Json("GET", "/api/ui/agent?id=" + agentId, null, out status);
+                var cmds = (System.Collections.ArrayList)det["Commands"];
+                var c0 = (Dictionary<string, object>)cmds[0];
+                Eq("failed", c0["State"] as string, "result recorded");
+                Eq("E_TAMPER", c0["Error"] as string, "error recorded");
+                Eq(1, ((System.Collections.ArrayList)det["Events"]).Count, "event stored");
+
+                u.Json("POST", "/api/ui/command", new { AgentIds = new[] { agentId }, Command = new { Type = "excl.add", Kind = "Paths", Value = "a\nb" } }, out status);
+                Eq(400, status, "invalid command rejected by server");
+
+                // 정책
+                s = u.Json("POST", "/api/ui/policy/save", new
+                {
+                    Policy = new { Name = "기본", EnforceRealtime = true, Exclusions = new[] { new { Kind = "Paths", Value = @"D:\Backup", RealtimeOnly = true } }, SigMaxAgeDays = 3 },
+                    AgentIds = new[] { agentId },
+                }, out status);
+                Eq(200, status, "policy saved");
+                string pid = s["Id"] as string;
+                Eq(1, (int)s["Version"], "version 1");
+                r = tx.Sync(server, st, new SyncRequest());
+                Eq("set", r.PolicyState, "policy sent");
+                Eq("기본", r.Policy.Name, "policy content");
+                r = tx.Sync(server, st, new SyncRequest { PolicyId = pid, PolicyVersion = 1 });
+                Eq("same", r.PolicyState, "policy in sync");
+                u.Json("POST", "/api/ui/assign", new { AgentIds = new[] { agentId }, PolicyId = (string)null }, out status);
+                r = tx.Sync(server, st, new SyncRequest { PolicyId = pid, PolicyVersion = 1 });
+                Eq("none", r.PolicyState, "policy removed");
+
+                // 재전송 공격: 같은 봉인 메시지를 두 번
+                byte[] enc = Convert.FromBase64String(st.EncKey), mac = Convert.FromBase64String(st.MacKey);
+                byte[] msg = Crypto.Seal(enc, mac, "req", Crypto.U(st.AgentId + "|" + Proto.SyncPath), Encoding.UTF8.GetBytes("{}"), Time.NowMs(), Crypto.RandomBytes(16));
+                Eq(200, RawPost(server, st.AgentId, msg), "sealed request accepted once");
+                Eq(401, RawPost(server, st.AgentId, msg), "replayed request rejected");
+                byte[] forged = (byte[])msg.Clone();
+                forged[forged.Length - 1] ^= 1;
+                Eq(401, RawPost(server, st.AgentId, forged), "forged mac rejected");
+                Eq(401, RawPost(server, "nobody", msg), "unknown agent rejected");
+
+                // 응답 위조: 다른 키로 봉인된 응답은 에이전트가 거부 (키를 바꿔 확인)
+                var wrong = new AgentState { AgentId = st.AgentId, EncKey = st.EncKey, MacKey = Convert.ToBase64String(Crypto.RandomBytes(32)) };
+                Throws<AuthException>(() => tx.Sync(server, wrong, new SyncRequest()), "agent with wrong key rejected");
+
+                // 해제: 명령 → 결과 → 목록에서 지워짐
+                s = u.Json("POST", "/api/ui/agent/delete", new { Id = agentId, Mode = "unenroll" }, out status);
+                Eq(200, status, "unenroll queued");
+                r = tx.Sync(server, st, new SyncRequest());
+                Eq("unenroll", r.Commands[0].Type, "unenroll delivered");
+                tx.Sync(server, st, new SyncRequest { Acks = new List<string> { r.Commands[0].Id }, Results = new List<CommandResult> { new CommandResult { Id = r.Commands[0].Id, Ok = true } } });
+                ui.CleanupUnenrolled();
+                ov = u.Json("GET", "/api/ui/overview", null, out status);
+                Eq(0, ((System.Collections.ArrayList)ov["Agents"]).Count, "agent removed after unenroll");
+                Throws<AuthException>(() => tx.Sync(server, st, new SyncRequest()), "removed agent rejected");
+
+                // 저장·다시 열기
+                store.SaveNow();
+                var again = new Store(dir);
+                again.Open();
+                True(again.Policies.ContainsKey(pid), "policy persisted");
+                True(!string.IsNullOrEmpty(again.Config.PasswordHash), "password persisted");
+                True(again.Audit.Count > 0, "audit persisted");
+                again.Close();
+
+                // 로그아웃
+                u.Json("POST", "/api/ui/logout", null, out status);
+                Eq(401, u.Call("GET", "/api/ui/overview", null, out text), "logged out");
+            }
+            finally
+            {
+                web.Stop();
+                store.Close();
+                try { Directory.Delete(dir, true); } catch { }
+            }
+        }
+
+        static int RawPost(string server, string agentId, byte[] body)
+        {
+            var req = (HttpWebRequest)WebRequest.Create(ServerAddr.Url(server, Proto.SyncPath));
+            req.Method = "POST";
+            req.Proxy = null;
+            req.Headers[Proto.AgentHeader] = agentId;
+            using (Stream s = req.GetRequestStream()) s.Write(body, 0, body.Length);
+            try { using (var r = (HttpWebResponse)req.GetResponse()) return (int)r.StatusCode; }
+            catch (WebException ex) { var r = ex.Response as HttpWebResponse; if (r == null) throw; using (r) return (int)r.StatusCode; }
+        }
+    }
+}

@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
+using System.Web.Script.Serialization;
+
+namespace PolicyDrop
+{
+    static class Json
+    {
+        static JavaScriptSerializer Make()
+        {
+            var s = new JavaScriptSerializer();
+            s.MaxJsonLength = int.MaxValue;
+            s.RecursionLimit = 64;
+            return s;
+        }
+
+        public static string Write(object o) { return Make().Serialize(o); }
+        public static T Read<T>(string s) { return Make().Deserialize<T>(s); }
+    }
+
+    // 콘솔 문구 언어. 시스템 UI 언어가 한국어면 한국어
+    static class Tr
+    {
+        public static bool Ko = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ko";
+        public static string T(string ko, string en) { return Ko ? ko : en; }
+    }
+
+    static class Files
+    {
+        public static bool SecureAcl = true;   // 시험에서는 끔 (임시 폴더 권한을 바꾸지 않도록)
+
+        // 관리자·SYSTEM만 읽고 쓸 수 있는 폴더 (키가 들어 있으므로 일반 사용자는 읽지도 못하게)
+        public static void EnsureSecureDir(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            if (!SecureAcl) return;
+            try
+            {
+                var sec = new DirectorySecurity();
+                sec.SetAccessRuleProtection(true, false);
+                var inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+                sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                    FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+                sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+                    FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+                Directory.SetAccessControl(dir, sec);
+            }
+            catch { }
+        }
+
+        // 임시 파일에 쓴 뒤 바꿔 끼움 → 쓰는 도중 꺼져도 이전 파일이 남음
+        //   디스크까지 쓴 뒤(Flush(true)) 바꿔 끼워, 전원이 갑자기 꺼져도 빈 파일·0으로 찬 파일이 남지 않게 함.
+        //   바로 전 내용은 .bak으로 남김 (ReadJson이 본 파일을 못 읽으면 씀)
+        public static void WriteAtomic(string path, string text)
+        {
+            string tmp = path + ".tmp", bak = path + ".bak";
+            byte[] data = new UTF8Encoding(false).GetBytes(text);
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                fs.Write(data, 0, data.Length);
+                fs.Flush(true);
+            }
+            if (File.Exists(path))
+            {
+                try { File.Replace(tmp, path, bak, true); return; } catch { }
+                try { File.Copy(path, bak, true); } catch { }
+                File.Delete(path);
+            }
+            File.Move(tmp, path);
+        }
+
+        // path → .bak → .tmp 순서로, JSON으로 읽히는 첫 파일. from = 읽은 파일 (없으면 null)
+        //   damaged = 파일은 있는데 하나도 읽히지 않음
+        public static T ReadJson<T>(string path, out string from, out bool damaged) where T : class
+        {
+            from = null;
+            damaged = false;
+            foreach (string f in new[] { path, path + ".bak", path + ".tmp" })
+            {
+                string s = ReadOrNull(f);
+                if (s == null) continue;
+                if (s.Trim().Trim('\0').Length == 0) { damaged = true; continue; }
+                try
+                {
+                    T v = Json.Read<T>(s);
+                    if (v != null) { from = f; damaged = false; return v; }
+                }
+                catch { }
+                damaged = true;
+            }
+            return null;
+        }
+
+        public static string ReadOrNull(string path)
+        {
+            try { return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : null; } catch { return null; }
+        }
+
+        // 파일 끝에서 최대 maxLines 줄
+        public static List<string> TailLines(string path, int maxLines)
+        {
+            var lines = new List<string>();
+            if (!File.Exists(path)) return lines;
+            try
+            {
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var sr = new StreamReader(fs, Encoding.UTF8))
+                {
+                    var q = new Queue<string>();
+                    string line;
+                    while ((line = sr.ReadLine()) != null)
+                    {
+                        if (line.Length == 0) continue;
+                        q.Enqueue(line);
+                        if (q.Count > maxLines) q.Dequeue();
+                    }
+                    lines.AddRange(q);
+                }
+            }
+            catch { }
+            return lines;
+        }
+    }
+
+    // 간단한 파일 기록 (1MB 넘으면 .old 로 돌림)
+    class FileLog
+    {
+        readonly string path;
+        readonly object gate = new object();
+
+        public FileLog(string path) { this.path = path; }
+
+        public void Write(string msg)
+        {
+            string line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg;
+            lock (gate)
+            {
+                try
+                {
+                    var fi = new FileInfo(path);
+                    if (fi.Exists && fi.Length > 1024 * 1024)
+                    {
+                        string old = Path.ChangeExtension(path, ".old.log");
+                        if (File.Exists(old)) File.Delete(old);
+                        File.Move(path, old);
+                    }
+                    File.AppendAllText(path, line + "\r\n", new UTF8Encoding(false));
+                }
+                catch { }
+            }
+            if (Environment.UserInteractive) Console.WriteLine(line);
+        }
+    }
+
+    // sc.exe / netsh 같은 도구 실행
+    static class Shell
+    {
+        public static int Run(string exe, string args, out string output)
+        {
+            var psi = new ProcessStartInfo(exe, args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using (Process p = Process.Start(psi))
+            {
+                string o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                output = o.Trim();
+                return p.ExitCode;
+            }
+        }
+
+        public static int Run(string exe, string args)
+        {
+            string ignored;
+            return Run(exe, args, out ignored);
+        }
+
+        public static string Sys(string exe) { return Path.Combine(Environment.SystemDirectory, exe); }
+
+        public static bool IsAdmin()
+        {
+            try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); }
+            catch { return false; }
+        }
+    }
+
+    // Windows 서비스 등록·삭제 (sc.exe)
+    static class ServiceTool
+    {
+        public static bool Exists(string name)
+        {
+            return Shell.Run(Shell.Sys("sc.exe"), "query \"" + name + "\"") == 0;
+        }
+
+        public static void Create(string name, string display, string description, string binPath)
+        {
+            string o;
+            int rc = Shell.Run(Shell.Sys("sc.exe"), "create \"" + name + "\" binPath= \"\\\"" + binPath + "\\\"\" start= auto obj= LocalSystem DisplayName= \"" + display + "\"", out o);
+            if (rc != 0) throw new Exception("sc create: " + o);
+            Shell.Run(Shell.Sys("sc.exe"), "description \"" + name + "\" \"" + description + "\"");
+            // 비정상 종료 시 1분 뒤 다시 시작
+            Shell.Run(Shell.Sys("sc.exe"), "failure \"" + name + "\" reset= 86400 actions= restart/60000/restart/60000/restart/300000");
+        }
+
+        public static void Start(string name) { Shell.Run(Shell.Sys("sc.exe"), "start \"" + name + "\""); }
+
+        static string Query(string name)
+        {
+            string o;
+            Shell.Run(Shell.Sys("sc.exe"), "query \"" + name + "\"", out o);
+            return o ?? "";
+        }
+
+        public static bool IsStopped(string name)
+        {
+            string o = Query(name);
+            return o.IndexOf("STOPPED", StringComparison.OrdinalIgnoreCase) >= 0 || o.IndexOf("1060", StringComparison.Ordinal) >= 0;
+        }
+
+        public static bool IsRunning(string name)
+        {
+            return Query(name).IndexOf("RUNNING", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        public static bool StopAndWait(string name, int seconds = 15)
+        {
+            Shell.Run(Shell.Sys("sc.exe"), "stop \"" + name + "\"");
+            for (int i = 0; i < seconds * 2; i++)
+            {
+                if (IsStopped(name)) return true;
+                System.Threading.Thread.Sleep(500);
+            }
+            return IsStopped(name);
+        }
+
+        public static void Delete(string name) { Shell.Run(Shell.Sys("sc.exe"), "delete \"" + name + "\""); }
+
+        // 실행 파일 경로가 target인 다른 프로세스를 끝냄 (서비스가 멈추지 않을 때)
+        static void KillByPath(string target)
+        {
+            string full = Path.GetFullPath(target);
+            int me = Process.GetCurrentProcess().Id;
+            foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(target)))
+            {
+                try
+                {
+                    if (p.Id == me) continue;
+                    if (!string.Equals(Path.GetFullPath(p.MainModule.FileName), full, StringComparison.OrdinalIgnoreCase)) continue;
+                    p.Kill();
+                    p.WaitForExit(5000);
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+        }
+
+        static bool CopyRetry(string src, string dst)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { File.Copy(src, dst, true); return true; }
+                catch (IOException) { if (i >= 20) return false; }
+                catch (UnauthorizedAccessException) { if (i >= 20) return false; }
+                System.Threading.Thread.Sleep(500);
+            }
+        }
+
+        // 서비스를 멈추고 → 실행 파일을 바꾸고 → 다시 시작. 데이터·설정은 그대로.
+        // 바꾸거나 시작하는 데 실패하면 이전 파일(.old)로 되돌려 다시 시작함. 성공하면 null, 실패하면 이유.
+        public static string UpdateFiles(string service, string installDir, string[] sources, Action<string> say)
+        {
+            if (!Exists(service)) return Tr.T("서비스가 설치되어 있지 않습니다. --install 로 설치하세요.", "The service is not installed. Use --install.");
+            var pairs = new List<KeyValuePair<string, string>>();
+            foreach (string s in sources)
+            {
+                if (s == null || !File.Exists(s)) continue;
+                string dst = Path.Combine(installDir, Path.GetFileName(s));
+                if (string.Equals(Path.GetFullPath(s), Path.GetFullPath(dst), StringComparison.OrdinalIgnoreCase)) continue;
+                pairs.Add(new KeyValuePair<string, string>(s, dst));
+            }
+            if (pairs.Count == 0)
+                return Tr.T("설치된 파일 자체를 실행했습니다. 새로 빌드한 exe(예: bin\\)에서 --update 를 실행하세요.",
+                            "You ran the installed copy itself. Run --update from the new build (e.g. bin\\).");
+
+            say(Tr.T("서비스를 멈추는 중...", "Stopping the service..."));
+            if (!StopAndWait(service))
+            {
+                say(Tr.T("멈추지 않아 프로세스를 끝냅니다.", "It did not stop; ending the process."));
+                foreach (var p in pairs) KillByPath(p.Value);
+            }
+
+            Directory.CreateDirectory(installDir);
+            var done = new List<KeyValuePair<string, string>>();
+            string error = null;
+            foreach (var p in pairs)
+            {
+                string old = p.Value + ".old";
+                if (File.Exists(p.Value) && !CopyRetry(p.Value, old)) { error = Tr.T("백업 실패: ", "Backup failed: ") + p.Value; break; }
+                if (!CopyRetry(p.Key, p.Value)) { error = Tr.T("파일을 바꿀 수 없습니다 (사용 중): ", "Cannot replace the file (in use): ") + p.Value; break; }
+                done.Add(p);
+                say(Tr.T("바꿈: ", "Replaced: ") + p.Value);
+            }
+
+            if (error == null)
+            {
+                say(Tr.T("서비스를 시작하는 중...", "Starting the service..."));
+                Start(service);
+                for (int i = 0; i < 30 && !IsRunning(service); i++) System.Threading.Thread.Sleep(500);
+                if (IsRunning(service)) return null;
+                error = Tr.T("새 버전이 시작되지 않았습니다.", "The new version did not start.");
+                StopAndWait(service, 5);
+            }
+
+            // 되돌리기
+            foreach (var p in done)
+            {
+                string old = p.Value + ".old";
+                if (File.Exists(old) && CopyRetry(old, p.Value)) say(Tr.T("되돌림: ", "Restored: ") + p.Value);
+            }
+            Start(service);
+            return error;
+        }
+    }
+}

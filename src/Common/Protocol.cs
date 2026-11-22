@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+
+namespace PolicyDrop
+{
+    // 에이전트와 서버가 주고받는 JSON 형태. 시각은 모두 Unix 밀리초(UTC).
+    static class Proto
+    {
+        public const int DefaultPort = 8737;          // HTTP (대시보드 + 에이전트 API)
+        public const int DefaultDiscoveryPort = 8738; // UDP LAN 검색
+        public const string DiscoverMagic = "PDDISCOVER1";
+        public const string ServerMagic = "PDSERVER1";
+        public const int WaitSeconds = 25;            // 롱 폴링 최대 대기
+        public const string AgentHeader = "X-PD-Agent";
+
+        public const string SyncPath = "/api/agent/sync";
+        public const string EnrollPath = "/api/agent/enroll";
+    }
+
+    // ----- 등록 -----
+    class EnrollRequest
+    {
+        public string AgentPub, NonceA, Hostname, MachineId, AgentVersion, Mac;
+    }
+
+    class EnrollResponse
+    {
+        public string AgentId, ServerPub, NonceS, Mac, Error;
+    }
+
+    // ----- 동기화 -----
+    class SyncRequest
+    {
+        public bool Wait;                       // 보낼 것이 없으면 true → 서버가 명령이 생길 때까지 최대 25초 기다림
+        public AgentStatus Status;              // 바뀌었거나 오래됐을 때만
+        public List<AgentEvent> Events;
+        public List<CommandResult> Results;
+        public List<string> Acks;               // 받은 명령 ID (서버는 확인받을 때까지 같은 명령을 다시 보냄)
+        public string PolicyId;                 // 지금 가진 정책 (매번 보냄)
+        public int PolicyVersion;
+    }
+
+    class SyncResponse
+    {
+        public List<AgentCommand> Commands;
+        public string PolicyState;              // "same" / "set" (Policy 포함) / "none" (정책 해제)
+        public Policy Policy;
+        public long ServerTime;
+    }
+
+    class AgentStatus
+    {
+        public string Hostname, Domain, OsName, OsBuild, AgentVersion, User;
+        public List<string> Ips;
+        public string Rtp;                      // "on" / "off" / "unknown"
+        public bool Tamper;
+        public string RtpPolicy;                // 조직 정책이 고정한 값: null / "on" / "off"
+        public long? TimedOffUntil;             // 서버 명령으로 끈 경우 다시 켜질 시각
+        public bool OffIndefinite;              // 서버 명령으로 "직접 켤 때까지" 끔
+        public string SigVersion, EngineVersion, PlatformVersion;
+        public long? SigUpdated;
+        public int? SigAgeDays;
+        public long? QuickScanEnd, FullScanEnd;
+        public List<string> ExclPaths, ExclProcesses, ExclExtensions;
+        public bool ExclHidden, LocalExclIgnored;
+        public string Busy;                     // 진행 중인 오래 걸리는 작업 (예: "scan:full", "sigupdate")
+        public string PolicyId;
+        public int PolicyVersion;
+        public bool? PolicyCompliant;
+        public List<string> PolicyIssues;
+        public long? PolicyApplied;
+        public long BootTime;
+
+        // 보호 설정 (읽지 못하면 null)
+        public int? Pua;                        // PUAProtection 0 끔 / 1 차단 / 2 감사
+        public int? Cfa;                        // EnableControlledFolderAccess 0 끔 / 1 차단 / 2 감사 (3·4 디스크 수정만)
+        public int? NetProtect;                 // EnableNetworkProtection 0 끔 / 1 차단 / 2 감사
+        public int? CpuLoad;                    // ScanAvgCPULoadFactor (%)
+        public bool? RemovableScan;             // 이동식 드라이브 검사 (= !DisableRemovableDriveScanning)
+        public List<string> CfaApps;            // 랜섬웨어 보호 허용 앱
+        public List<AsrRule> Asr;               // ASR 규칙 (설정된 것만)
+        public List<ThreatInfo> Threats;        // 최근 위협 (새것부터)
+        public List<TimedExclusion> TimedExcl;  // 시간이 지나면 지울 제외
+    }
+
+    class AsrRule
+    {
+        public string Id;           // 규칙 GUID (소문자)
+        public int Action;          // 0 끔 / 1 차단 / 2 감사 / 6 경고
+
+        public static bool ValidAction(int a) { return a == 0 || a == 1 || a == 2 || a == 6; }
+
+        public static string Norm(string id) { return (id ?? "").Trim().ToLowerInvariant(); }
+
+        public static bool ValidId(string id)
+        {
+            if (id == null || id.Length != 36) return false;
+            for (int i = 0; i < 36; i++)
+            {
+                char c = id[i];
+                bool dash = i == 8 || i == 13 || i == 18 || i == 23;
+                if (dash ? c != '-' : !Uri.IsHexDigit(c)) return false;
+            }
+            return true;
+        }
+    }
+
+    class ThreatInfo
+    {
+        public long Id;             // ThreatID
+        public string Name;
+        public int Severity;        // SeverityID 0 알 수 없음 / 1 낮음 / 2 보통 / 4 높음 / 5 심각
+        public int Category;
+        public int Status;          // ThreatStatusID 1 발견 / 2 치료 / 3 격리 / 4 제거 / 5 허용 / 6 차단 / 102~ 실패
+        public bool Active;
+        public long? Detected, Changed;
+        public List<string> Resources;
+        public string Process, User;
+    }
+
+    class TimedExclusion
+    {
+        public string Kind, Value;  // Defender에 등록한 값 (범위 접미사 포함)
+        public long Until;
+    }
+
+    class AgentEvent
+    {
+        public long Time;
+        public string Type;     // 아래 Types 참고
+        public string Kind, Value, Detail;
+        public string By;       // "server" / "policy" / "timer" / "external" / "agent"
+    }
+
+    // 이벤트 종류
+    //   agent.start, agent.enrolled, agent.error
+    //   rtp.on, rtp.off (Detail = 분, 0 = 직접 켤 때까지)
+    //   excl.add, excl.remove (Kind = Paths/Processes/Extensions, Value)
+    //   threat (Value = 위협 이름, Detail = 경로, Kind = 심각도), threat.action (Detail = 조치)
+    //   scan.done, scan.fail (Kind = quick/full/custom)
+    //   sig.done (Value = 새 버전), sig.fail
+    //   policy.applied (Value = 정책 이름), policy.issue (Detail = 문제)
+    //   threat.clean (Detail = 결과), threat.restore (Value = 위협 이름, Detail = 경로), scan.offline
+
+    class AgentCommand
+    {
+        public string Id;
+        public string Type;         // refresh / rtp.on / rtp.off / excl.add / excl.remove / scan / sigupdate / unenroll
+                                    // threat.clean (활성 위협 모두 제거) / threat.restore (격리 복원) / scan.offline (다시 시작해 오프라인 검사)
+        public string Kind, Value;  // 제외: Kind = Paths / Processes / Extensions. threat.restore: Value = 위협 이름
+        public bool RealtimeOnly;
+        public int Minutes;         // rtp.off: 0 = 직접 켤 때까지. excl.add: 0 = 계속, N = N분 뒤 자동 제거
+        public string ScanType;     // quick / full / custom
+        public string Path;         // custom 검사 경로. threat.restore: 복원할 파일 (없으면 그 위협의 모든 항목)
+        public long Created;
+    }
+
+    class CommandResult
+    {
+        public string Id;
+        public bool Ok;
+        public string Error, Info;
+        public long Finished;
+    }
+
+    // ----- 정책 -----
+    class Policy
+    {
+        public string Id, Name;
+        public int Version;
+        public long Updated;
+        public bool EnforceRealtime;                    // 꺼져 있으면 다시 켬 (서버 명령으로 끈 기간 제외)
+        public List<PolicyExclusion> Exclusions;
+        public ScheduleSpec Schedule;                   // null = 예약 검사는 관리 안 함
+        public int SigMaxAgeDays;                       // 0 = 관리 안 함. 이보다 오래되면 업데이트
+
+        // 보호 설정 (null = 관리 안 함). 정책이 바꾼 설정은 원래 값을 기억했다가, 정책에서 빼면 되돌림
+        public int? Pua;                                // 0 끔 / 1 차단 / 2 감사
+        public int? Cfa;                                // 랜섬웨어 보호 0 끔 / 1 차단 / 2 감사
+        public List<string> CfaApps;                    // 랜섬웨어 보호 허용 앱 (정책이 넣은 것만 관리)
+        public int? NetProtect;                         // 네트워크 보호 0 끔 / 1 차단 / 2 감사
+        public List<AsrRule> Asr;                       // ASR 규칙 (정책에 있는 규칙만 관리)
+        public int? CpuLoad;                            // 검사 CPU 한도 5~100 %
+        public bool? RemovableScan;                     // 전체 검사 때 이동식 드라이브 검사
+    }
+
+    class PolicyExclusion
+    {
+        public string Kind;         // Paths / Processes / Extensions
+        public string Value;
+        public bool RealtimeOnly;   // Paths 에만 의미 있음
+    }
+
+    class ScheduleSpec
+    {
+        public int Day;             // 0 = 매일, 1~7 = 일~토, 8 = 안 함
+        public int TimeMinutes;     // 자정부터 분
+        public int ScanType;        // 1 = 빠른, 2 = 전체
+    }
+
+    static class Time
+    {
+        static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        public static long NowMs() { return (long)(DateTime.UtcNow - Epoch).TotalMilliseconds; }
+        public static long ToMs(DateTime t) { return (long)(t.ToUniversalTime() - Epoch).TotalMilliseconds; }
+        public static DateTime FromMs(long ms) { return Epoch.AddMilliseconds(ms); }
+    }
+}
