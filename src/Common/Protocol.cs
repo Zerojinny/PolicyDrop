@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace PolicyDrop
 {
@@ -15,6 +16,31 @@ namespace PolicyDrop
 
         public const string SyncPath = "/api/agent/sync";
         public const string EnrollPath = "/api/agent/enroll";
+        public const string DownloadPath = "/download/PolicyDrop.Agent.exe";
+        public const int MaxServers = 12;
+
+        // 서버 주소 목록에 넣어도 되는 값 ("호스트:포트", "1.2.3.4:8737", "[::1]:8737")
+        public static bool ValidServerAddr(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s.Length > 100) return false;
+            foreach (char c in s)
+                if (!(char.IsLetterOrDigit(c) && c < 128) && c != '.' && c != '-' && c != ':' && c != '[' && c != ']' && c != '_') return false;
+            return true;
+        }
+
+        // 목록의 표식 (순서까지 같아야 같은 목록)
+        public static string ServersTag(List<string> servers)
+        {
+            if (servers == null || servers.Count == 0) return "";
+            return Crypto.Hex(Crypto.Sha256(Encoding.UTF8.GetBytes(string.Join("\n", servers.ToArray())))).Substring(0, 16);
+        }
+
+        // "1.2.0" < "1.10.0" 처럼 숫자로 비교. 읽을 수 없으면 null
+        public static Version ParseVersion(string v)
+        {
+            Version r;
+            return !string.IsNullOrEmpty(v) && Version.TryParse(v.Trim(), out r) ? r : null;
+        }
     }
 
     // ----- 등록 -----
@@ -38,6 +64,7 @@ namespace PolicyDrop
         public List<string> Acks;               // 받은 명령 ID (서버는 확인받을 때까지 같은 명령을 다시 보냄)
         public string PolicyId;                 // 지금 가진 정책 (매번 보냄)
         public int PolicyVersion;
+        public string ServersTag;               // 지금 가진 서버 주소 목록의 표식 (서버가 다르면 새 목록을 보냄)
     }
 
     class SyncResponse
@@ -46,6 +73,17 @@ namespace PolicyDrop
         public string PolicyState;              // "same" / "set" (Policy 포함) / "none" (정책 해제)
         public Policy Policy;
         public long ServerTime;
+        public List<string> Servers;            // 이 서버에 닿을 수 있는 주소 "호스트:포트" (ServersTag가 다를 때만)
+        public string ServersTag;
+        public AgentPackage Update;             // 설치할 새 에이전트 (자동 업데이트·업데이트 요청일 때만)
+    }
+
+    // 새 에이전트 exe. 서명된 응답으로 받은 해시와 맞을 때만 설치 (내려받기 자체는 평문 HTTP)
+    class AgentPackage
+    {
+        public string Version, Sha256;          // Sha256 = 소문자 16진수
+        public long Size;
+        public string Path;                     // 서버의 내려받기 경로 (/download/PolicyDrop.Agent.exe)
     }
 
     class AgentStatus

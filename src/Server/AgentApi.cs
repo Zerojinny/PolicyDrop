@@ -144,6 +144,7 @@ namespace PolicyDrop.Server
                     {
                         rec.Name = old.Name;
                         rec.PolicyId = old.PolicyId;
+                        rec.GroupId = old.GroupId;
                         store.Agents.Remove(old.Id);
                         store.ForgetGuard(old.Id);
                         replaced = old.Id;
@@ -198,12 +199,19 @@ namespace PolicyDrop.Server
                 a.LastSeen = now;
                 a.HavePolicyId = req.PolicyId;
                 a.HavePolicyVersion = req.PolicyVersion;
+                a.HaveServersTag = req.ServersTag;
                 a.Ip = ip;
                 if (req.Status != null)
                 {
                     a.Status = req.Status;
                     a.StatusTime = now;
                     if (!string.IsNullOrEmpty(req.Status.AgentVersion)) a.AgentVersion = Store.Clip(req.Status.AgentVersion, 20);
+                    // 요청한 업데이트가 끝났으면 (새 버전이 되었으면) 요청을 지움
+                    if (a.UpdateRequested)
+                    {
+                        AgentPackage pkg = AgentPackageCache.Get();
+                        if (pkg == null || !Updates.IsNewer(pkg.Version, a.AgentVersion)) a.UpdateRequested = false;
+                    }
                     if (!string.IsNullOrEmpty(req.Status.Hostname)) a.Hostname = Store.Clip(req.Status.Hostname, 64);
                 }
                 if (req.Results != null)
@@ -271,8 +279,10 @@ namespace PolicyDrop.Server
 
         string PolicyStateLocked(AgentRecord a)
         {
+            // 최종 정책 = PC 직접 지정 → 그룹 → 위 그룹 (Groups.Effective)
             Policy p = null;
-            if (a.PolicyId != null) store.Policies.TryGetValue(a.PolicyId, out p);
+            string pid = Groups.Effective(a, store.Groups, store.Policies);
+            if (pid != null) store.Policies.TryGetValue(pid, out p);
             if (p == null) return a.HavePolicyId == null ? "same" : "none";
             return a.HavePolicyId == p.Id && a.HavePolicyVersion == p.Version ? "same" : "set";
         }
@@ -311,10 +321,32 @@ namespace PolicyDrop.Server
                     if (c.State == "pending") { c.State = "sent"; c.Sent = now; }
                 }
                 r.PolicyState = PolicyStateLocked(a);
-                if (r.PolicyState == "set") r.Policy = store.Policies[a.PolicyId];
+                if (r.PolicyState == "set") r.Policy = store.Policies[Groups.Effective(a, store.Groups, store.Policies)];
+
+                // 서버 주소 목록: 에이전트가 가진 것과 다를 때만
+                List<string> servers = AdvertisedLocked();
+                r.ServersTag = Proto.ServersTag(servers);
+                if (a.HaveServersTag != r.ServersTag) r.Servers = servers;
+
+                // 새 에이전트
+                AgentPackage pkg = AgentPackageCache.Get();
+                if (pkg != null && Updates.ShouldOffer(pkg.Version, a.AgentVersion, store.Config.AutoUpdate, a.UpdateRequested)) r.Update = pkg;
             }
             return r;
         }
+
+        // 이 PC의 IP 목록은 30초마다만 다시 읽음 (모든 동기화마다 읽지 않게)
+        List<string> ipCache;
+        long ipCacheAt;
+
+        List<string> AdvertisedLocked()
+        {
+            long now = Time.NowMs();
+            if (ipCache == null || now - ipCacheAt > 30000) { ipCache = Web.LocalIPv4(); ipCacheAt = now; }
+            return Updates.Advertised(store.Config.ExtraAddrs, store.Config.AutoAddrs, Environment.MachineName, ipCache, store.Config.Port);
+        }
+
+        public List<string> Advertised() { lock (store.Gate) return AdvertisedLocked(); }
 
         // 대시보드에서 명령 만들기
         public CommandRecord Queue(string agentId, AgentCommand cmd, string by)

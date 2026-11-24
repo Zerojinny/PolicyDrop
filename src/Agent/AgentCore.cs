@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.2.2";
+        public const string Version = "1.4.0";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -173,6 +173,7 @@ namespace PolicyDrop.Agent
                         PolicyId = st.Policy == null ? null : st.Policy.Id,
                         // 다른(예전) 에이전트가 받은 정책이면 버전 0으로 보고 → 서버가 정책 전체를 다시 보냄
                         PolicyVersion = st.Policy == null || PolicyStale(st) ? 0 : st.Policy.Version,
+                        ServersTag = st.ServersTag,
                     };
                     if (needStatus) sentStatusJson = statusJson;
                     req.Wait = nEvents == 0 && sentResults.Count == 0 && sentAcks.Count == 0 && !needStatus;
@@ -213,7 +214,7 @@ namespace PolicyDrop.Agent
                     fails = 0;
                     if (doUnenroll != null) { Unenroll(); return; }
                     if (doOffline) StartOfflineScan();
-                    HandleResponse(resp);
+                    HandleResponse(resp, server);
                 }
                 catch (AuthException ex)
                 {
@@ -248,17 +249,18 @@ namespace PolicyDrop.Agent
             return c.Count > 0 ? c[0] : null;
         }
 
-        // 연결이 계속 안 되면 서버 주소가 바뀌었을 수 있음 → LAN 검색으로 찾은 주소 중 서명 확인이 되는 곳으로
+        // 연결이 계속 안 되면 서버 주소가 바뀌었을 수 있음 →
+        //   설치 때 정한 주소, 서버가 미리 알려 준 주소(새 IP·PC 이름), LAN 검색 순서로 시도해 서명 확인이 되는 곳으로
+        //   (서명은 이 PC의 키로만 맞출 수 있으므로 가짜 서버로 옮겨 가지 않음)
         void TryRediscover(int fails)
         {
             if (fails < 3 || fails % 3 != 0) return;
-            List<string> cands = Transport.Discover(Proto.DefaultDiscoveryPort, 2000);
-            string configured;
-            lock (gate) configured = string.IsNullOrEmpty(st.Server) || st.Server == "auto" ? null : ServerAddr.Normalize(st.Server);
-            if (configured != null && !cands.Contains(configured)) cands.Insert(0, configured);
+            List<string> found = Transport.Discover(Proto.DefaultDiscoveryPort, 2000);
+            List<string> cands;
+            lock (gate) cands = ServerAddr.Candidates(st.Server, st.KnownServers, found, st.LastGoodServer);
             foreach (string c in cands)
             {
-                if (c == st.LastGoodServer) continue;
+                if (Stopping) return;
                 try
                 {
                     SyncResponse r = tx.Sync(c, st, new SyncRequest { Wait = false });
@@ -305,8 +307,86 @@ namespace PolicyDrop.Agent
 
         public static bool PolicyStale(AgentState s) { return s.Policy != null && s.PolicyAgentVersion != Version; }
 
-        void HandleResponse(SyncResponse resp)
+        // ===== 자동 업데이트 =====
+        //   1) 서명된 응답으로 받은 버전·크기·SHA-256 확인 → 2) 서버에서 exe를 내려받아 크기·해시·파일 버전 확인
+        //   3) 관리자·SYSTEM만 쓸 수 있는 폴더(%ProgramData%\PolicyDrop\Agent\update)에 두고 "--self-update"로 실행
+        //   4) 그 프로세스가 서비스를 멈추고 파일을 바꾼 뒤 다시 시작 (시작 못 하면 이전 파일로 되돌림 — ServiceTool.UpdateFiles)
+        bool updating;
+
+        public static bool AcceptUpdate(AgentPackage pkg, string myVersion)
         {
+            if (pkg == null || pkg.Size <= 0 || pkg.Size > 32L * 1024 * 1024) return false;
+            if (pkg.Sha256 == null || pkg.Sha256.Length != 64) return false;
+            foreach (char c in pkg.Sha256) if (!Uri.IsHexDigit(c)) return false;
+            Version v = Proto.ParseVersion(pkg.Version), mine = Proto.ParseVersion(myVersion);
+            return v != null && mine != null && v > mine;   // 낮은 버전으로는 되돌리지 않음
+        }
+
+        void MaybeUpdate(AgentPackage pkg, string server)
+        {
+            if (!AcceptUpdate(pkg, Version)) return;
+            if (Environment.UserInteractive || !ServiceTool.Exists(ServiceName)) return;   // --run 콘솔 시험 중에는 하지 않음
+            long now = Time.NowMs();
+            lock (gate)
+            {
+                if (updating) return;
+                if (st.UpdateTriedVersion == pkg.Version && now - st.UpdateTriedAt < 3600 * 1000L) return;
+                updating = true;
+                st.UpdateTriedVersion = pkg.Version;
+                st.UpdateTriedAt = now;
+                stateDirty = true;
+            }
+            var t = new Thread(() => RunUpdate(pkg, server)) { IsBackground = true, Name = "update" };
+            t.Start();
+        }
+
+        void RunUpdate(AgentPackage pkg, string server)
+        {
+            try
+            {
+                log.Write("update: downloading " + pkg.Version + " from " + server);
+                byte[] data = Transport.Download(ServerAddr.Url(server, Proto.DownloadPath), 32L * 1024 * 1024);
+                if (data.Length != pkg.Size) throw new Exception("size mismatch (" + data.Length + " != " + pkg.Size + ")");
+                if (!string.Equals(Crypto.Hex(Crypto.Sha256(data)), pkg.Sha256, StringComparison.OrdinalIgnoreCase)) throw new Exception("SHA-256 mismatch");
+                string dir = Path.Combine(AgentState.Dir, "update");
+                Files.EnsureSecureDir(dir);
+                string exe = Path.Combine(dir, "PolicyDrop.Agent.exe");
+                File.WriteAllBytes(exe, data);
+                Version fv = ServiceTool.ExeVersion(exe), want = Proto.ParseVersion(pkg.Version);
+                if (fv == null || want == null || fv.ToString(3) != want.ToString(3)) throw new Exception("file version mismatch (" + (fv == null ? "?" : fv.ToString(3)) + ")");
+                Emit("agent.update", null, pkg.Version, Version, "server");
+                lock (gate) SaveLocked();
+                log.Write("update: starting " + exe + " --self-update");
+                Process.Start(new ProcessStartInfo(exe, "--self-update") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = dir });
+            }
+            catch (Exception ex)
+            {
+                log.Write("update failed: " + ex.Message);
+                Emit("agent.update.fail", null, pkg.Version, ex.Message, "server");
+            }
+            finally { lock (gate) updating = false; }
+        }
+
+        void HandleResponse(SyncResponse resp, string server)
+        {
+            // 서버가 알려 준 주소 목록 (다음에 서버 IP가 바뀌면 이 주소로 다시 찾음)
+            if (resp.Servers != null && resp.ServersTag != null)
+            {
+                List<string> list = ServerAddr.Clean(resp.Servers);
+                lock (gate)
+                {
+                    if (st.ServersTag != resp.ServersTag)
+                    {
+                        st.KnownServers = list;
+                        st.ServersTag = resp.ServersTag;
+                        stateDirty = true;
+                        log.Write("server addresses: " + string.Join(", ", list.ToArray()));
+                    }
+                }
+            }
+
+            if (resp.Update != null) MaybeUpdate(resp.Update, server);
+
             if (resp.Commands != null)
             {
                 foreach (AgentCommand c in resp.Commands)

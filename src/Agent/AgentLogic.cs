@@ -381,6 +381,36 @@ namespace PolicyDrop.Agent
     // 서버 주소 "호스트", "호스트:포트", "[IPv6]:포트" → http://…
     static class ServerAddr
     {
+        // 서버가 알려 준 주소 목록에서 쓸 수 있는 것만 (잘못된 값·중복 제외, 최대 Proto.MaxServers)
+        public static List<string> Clean(List<string> list)
+        {
+            var r = new List<string>();
+            if (list == null) return r;
+            foreach (string s in list)
+            {
+                string v = Normalize(s);
+                if (Proto.ValidServerAddr(v) && !r.Exists(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase)) && r.Count < Proto.MaxServers) r.Add(v);
+            }
+            return r;
+        }
+
+        // 다시 찾을 때 시도할 순서: 설치할 때 정한 주소 → 서버가 알려 준 주소 → LAN 검색 (지금 주소는 뺌)
+        public static List<string> Candidates(string configured, List<string> known, List<string> discovered, string current)
+        {
+            var r = new List<string>();
+            Action<string> add = s =>
+            {
+                if (string.IsNullOrEmpty(s) || string.Equals(s, "auto", StringComparison.OrdinalIgnoreCase)) return;
+                string v = Normalize(s);
+                if (string.Equals(v, current, StringComparison.OrdinalIgnoreCase)) return;
+                if (!r.Exists(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase))) r.Add(v);
+            };
+            add(configured);
+            if (known != null) foreach (string k in known) add(k);
+            if (discovered != null) foreach (string d in discovered) add(d);
+            return r;
+        }
+
         public static string Normalize(string s)
         {
             s = (s ?? "").Trim();

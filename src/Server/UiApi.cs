@@ -13,11 +13,14 @@ namespace PolicyDrop.Server
     class CommandReq { public List<string> AgentIds; public AgentCommand Command; }
     class AssignReq { public List<string> AgentIds; public string PolicyId; }
     class AgentUpdateReq { public string Id, Name; }
-    class AgentDeleteReq { public string Id, Mode; }
+    class AgentDeleteReq { public string Id, Mode; public List<string> Ids; }   // Mode: "unenroll" / "forget"
     class PolicySaveReq { public Policy Policy; public List<string> AgentIds; }
     class IdReq { public string Id; }
+    class GroupSaveReq { public string Id, Name, ParentId, PolicyId; }      // PolicyId: "" = 물려받음, "-" = 정책 없음
+    class GroupMoveReq { public List<string> AgentIds; public string GroupId; }   // GroupId: "" = 미분류
     class EnrollCreateReq { public int Hours, MaxUses; public string Note; }
-    class SettingsReq { public bool AllowRemoteDashboard, Discovery; }
+    class SettingsReq { public bool AllowRemoteDashboard, Discovery, AutoAddrs, AutoUpdate; public List<string> ExtraAddrs; }
+    class AgentsReq { public List<string> AgentIds; }
 
     class Session
     {
@@ -163,9 +166,13 @@ namespace PolicyDrop.Server
                     case "POST assign": Assign(ctx, Json.Read<AssignReq>(json), Ip(ctx)); return;
                     case "POST agent/update": AgentUpdate(ctx, Json.Read<AgentUpdateReq>(json), Ip(ctx)); return;
                     case "POST agent/delete": AgentDelete(ctx, Json.Read<AgentDeleteReq>(json), Ip(ctx)); return;
+                    case "POST agent/upgrade": AgentUpgrade(ctx, Json.Read<AgentsReq>(json), Ip(ctx)); return;
                     case "GET policies": lock (store.Gate) Web.SendJson(ctx, store.Policies.Values.OrderBy(p => p.Name).ToList()); return;
                     case "POST policy/save": PolicySave(ctx, Json.Read<PolicySaveReq>(json), Ip(ctx)); return;
                     case "POST policy/delete": PolicyDelete(ctx, Json.Read<IdReq>(json), Ip(ctx)); return;
+                    case "POST group/save": GroupSave(ctx, Json.Read<GroupSaveReq>(json), Ip(ctx)); return;
+                    case "POST group/delete": GroupDelete(ctx, Json.Read<IdReq>(json), Ip(ctx)); return;
+                    case "POST group/move": GroupMove(ctx, Json.Read<GroupMoveReq>(json), Ip(ctx)); return;
                     case "GET events": Events(ctx); return;
                     case "GET enroll": EnrollInfo(ctx); return;
                     case "POST enroll/create": EnrollCreate(ctx, Json.Read<EnrollCreateReq>(json), Ip(ctx)); return;
@@ -288,15 +295,27 @@ namespace PolicyDrop.Server
         }
 
         // ===== PC =====
-        static object AgentView(AgentRecord a, Dictionary<string, Policy> pols, long now)
+        // PolicyId·PolicyName = 최종 정책 (그룹에서 물려받은 것 포함). DirectPolicyId = PC에 직접 지정한 값 (null = 물려받음, "-" = 정책 없음)
+        static object AgentView(AgentRecord a, Dictionary<string, Policy> pols, Dictionary<string, GroupRecord> groups, long now)
         {
+            AgentPackage pkg = AgentPackageCache.Get();
+            string pkgVersion = pkg == null ? null : pkg.Version;
             Policy p = null;
-            if (a.PolicyId != null) pols.TryGetValue(a.PolicyId, out p);
+            string from;
+            string pid = Groups.Effective(a, groups, pols, out from);
+            if (pid != null) pols.TryGetValue(pid, out p);
             return new
             {
                 a.Id, a.Name, a.Hostname, a.Ip, a.AgentVersion, a.Enrolled, a.LastSeen, a.StatusTime,
                 Online = AgentApi.IsOnline(a, now),
-                a.PolicyId,
+                PolicyId = pid,
+                DirectPolicyId = a.PolicyId,
+                PolicyFrom = from == null || from == "pc" ? from : "group",
+                PolicyFromGroup = from == null || from == "pc" ? null : Groups.PathOf(groups, from),
+                a.GroupId,
+                GroupPath = Groups.PathOf(groups, a.GroupId),
+                UpdateAvailable = pkgVersion != null && Updates.IsNewer(pkgVersion, a.AgentVersion),
+                a.UpdateRequested,
                 PolicyName = p == null ? null : p.Name,
                 PolicyVersion = p == null ? 0 : p.Version,
                 PolicySynced = p == null ? a.HavePolicyId == null : (a.HavePolicyId == p.Id && a.HavePolicyVersion == p.Version),
@@ -309,11 +328,17 @@ namespace PolicyDrop.Server
             long now = Time.NowMs();
             lock (store.Gate)
             {
-                var list = store.Agents.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(a => AgentView(a, store.Policies, now)).ToList();
+                var list = store.Agents.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(a => AgentView(a, store.Policies, store.Groups, now)).ToList();
                 var pols = store.Policies.Values.OrderBy(p => p.Name).Select(p => new { p.Id, p.Name, p.Version }).ToList();
                 var pending = store.Commands.Where(c => c.State == "pending" || c.State == "sent" || c.State == "running")
                     .GroupBy(c => c.AgentId).ToDictionary(g => g.Key, g => g.Select(c => c.Type).ToList());
-                Web.SendJson(ctx, new { Now = now, Agents = list, Policies = pols, Pending = pending });
+                var groups = store.Groups.Values.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).Select(g =>
+                {
+                    string from;
+                    string inh = Groups.Inherited(g.Id, store.Groups, store.Policies, out from);
+                    return new { g.Id, g.Name, g.ParentId, g.PolicyId, InheritedPolicyId = inh, InheritedFrom = from == null ? null : Groups.PathOf(store.Groups, from) };
+                }).ToList();
+                Web.SendJson(ctx, new { Now = now, Agents = list, Policies = pols, Groups = groups, Pending = pending });
             }
         }
 
@@ -326,7 +351,7 @@ namespace PolicyDrop.Server
                 if (id == null || !store.Agents.TryGetValue(id, out a)) { Web.Error(ctx, 404, "agent"); return; }
                 var events = Enumerable.Reverse(store.Events).Where(e => e.AgentId == id).Take(200).ToList();
                 var cmds = Enumerable.Reverse(store.Commands).Where(c => c.AgentId == id).Take(100).ToList();
-                Web.SendJson(ctx, new { Now = now, Agent = AgentView(a, store.Policies, now), a.MachineId, Events = events, Commands = cmds });
+                Web.SendJson(ctx, new { Now = now, Agent = AgentView(a, store.Policies, store.Groups, now), a.MachineId, Events = events, Commands = cmds });
             }
         }
 
@@ -393,11 +418,12 @@ namespace PolicyDrop.Server
         void Assign(HttpListenerContext ctx, AssignReq r, string ip)
         {
             if (r == null || r.AgentIds == null) { Web.Error(ctx, 400, "bad"); return; }
+            // "" / null = 그룹 정책 따르기, "-" = 정책 없음 (그룹 정책도 받지 않음), 그 밖 = 정책
             string pid = string.IsNullOrEmpty(r.PolicyId) ? null : r.PolicyId;
             var names = new List<string>();
             lock (store.Gate)
             {
-                if (pid != null && !store.Policies.ContainsKey(pid)) { Web.Error(ctx, 404, "policy"); return; }
+                if (pid != null && pid != Groups.NoPolicy && !store.Policies.ContainsKey(pid)) { Web.Error(ctx, 404, "policy"); return; }
                 foreach (string id in r.AgentIds)
                 {
                     AgentRecord a;
@@ -408,9 +434,9 @@ namespace PolicyDrop.Server
             }
             store.MarkDirty();
             foreach (string id in r.AgentIds) agents.Signal(id);
-            string pname = null;
-            lock (store.Gate) if (pid != null) pname = store.Policies[pid].Name;
-            store.AddAudit(ip, "assign", (pname ?? "(none)") + " → " + string.Join(", ", names));
+            string pname;
+            lock (store.Gate) pname = pid == null ? "(inherit)" : pid == Groups.NoPolicy ? "(none)" : store.Policies[pid].Name;
+            store.AddAudit(ip, "assign", pname + " → " + string.Join(", ", names));
             Web.SendJson(ctx, new { Ok = true });
         }
 
@@ -433,28 +459,47 @@ namespace PolicyDrop.Server
 
         // Mode "unenroll": 에이전트에 해제 명령(되돌린 뒤 스스로 제거)을 보내고 목록에서 지움 — 온라인일 때
         // Mode "forget"  : 목록에서만 지움 (에이전트는 이후 거부당함)
+        // Id 하나 또는 Ids 여러 개
         void AgentDelete(HttpListenerContext ctx, AgentDeleteReq r, string ip)
         {
-            AgentRecord a;
-            lock (store.Gate) store.Agents.TryGetValue(r == null ? "" : r.Id ?? "", out a);
-            if (a == null) { Web.Error(ctx, 404, "agent"); return; }
+            if (r == null || (r.Mode != "unenroll" && r.Mode != "forget")) { Web.Error(ctx, 400, "bad"); return; }
+            var ids = r.Ids != null ? r.Ids.Distinct().ToList() : new List<string> { r.Id ?? "" };
+            var targets = new List<AgentRecord>();
+            lock (store.Gate)
+                foreach (string id in ids)
+                {
+                    AgentRecord a;
+                    if (store.Agents.TryGetValue(id ?? "", out a)) targets.Add(a);
+                }
+            if (targets.Count == 0) { Web.Error(ctx, 404, "agent"); return; }
+
             if (r.Mode == "unenroll")
             {
-                CommandRecord c = agents.Queue(a.Id, new AgentCommand { Type = "unenroll" }, ip);
-                store.AddAudit(ip, "unenroll", a.Name);
+                string lastCmd = null;
+                int queued = 0;
+                foreach (AgentRecord a in targets)
+                {
+                    bool already;
+                    lock (store.Gate) already = store.Commands.Exists(c => c.AgentId == a.Id && c.Type == "unenroll" && (c.State == "pending" || c.State == "sent" || c.State == "running"));
+                    if (already) continue;   // 여러 번 눌러도 해제 명령은 하나만
+                    lastCmd = agents.Queue(a.Id, new AgentCommand { Type = "unenroll" }, ip).Id;
+                    queued++;
+                }
+                store.AddAudit(ip, "unenroll", string.Join(", ", targets.Select(a => a.Name)));
                 // 결과(또는 만료)는 정리 작업이 확인해 목록에서 지움
-                Web.SendJson(ctx, new { Ok = true, CommandId = c.Id });
+                Web.SendJson(ctx, new { Ok = true, Count = queued, CommandId = lastCmd });
                 return;
             }
             lock (store.Gate)
-            {
-                store.Agents.Remove(a.Id);
-                store.Commands.RemoveAll(c => c.AgentId == a.Id && (c.State == "pending" || c.State == "sent"));
-            }
-            store.ForgetGuard(a.Id);
+                foreach (AgentRecord a in targets)
+                {
+                    store.Agents.Remove(a.Id);
+                    store.Commands.RemoveAll(c => c.AgentId == a.Id && (c.State == "pending" || c.State == "sent"));
+                }
+            foreach (AgentRecord a in targets) store.ForgetGuard(a.Id);
             store.MarkDirty();
-            store.AddAudit(ip, "forget", a.Name);
-            Web.SendJson(ctx, new { Ok = true });
+            store.AddAudit(ip, "forget", string.Join(", ", targets.Select(a => a.Name)));
+            Web.SendJson(ctx, new { Ok = true, Count = targets.Count });
         }
 
         // 해제 명령이 끝난 PC를 목록에서 지움 (서버 주기 작업에서 부름)
@@ -574,11 +619,86 @@ namespace PolicyDrop.Server
             {
                 if (r == null || r.Id == null || !store.Policies.TryGetValue(r.Id, out p)) { Web.Error(ctx, 404, "policy"); return; }
                 store.Policies.Remove(p.Id);
+                // 지운 정책을 쓰던 PC·그룹은 위 그룹 정책을 물려받음
                 foreach (AgentRecord a in store.Agents.Values) if (a.PolicyId == p.Id) a.PolicyId = null;
+                foreach (GroupRecord g in store.Groups.Values) if (g.PolicyId == p.Id) g.PolicyId = null;
             }
             store.MarkDirty();
             agents.SignalAll();
             store.AddAudit(ip, "policy.delete", p.Name);
+            Web.SendJson(ctx, new { Ok = true });
+        }
+
+        // ===== 그룹 =====
+        void GroupSave(HttpListenerContext ctx, GroupSaveReq r, string ip)
+        {
+            if (r == null) { Web.Error(ctx, 400, "bad"); return; }
+            string id = string.IsNullOrEmpty(r.Id) ? null : r.Id;
+            string parent = string.IsNullOrEmpty(r.ParentId) ? null : r.ParentId;
+            string pid = string.IsNullOrEmpty(r.PolicyId) ? null : r.PolicyId;
+            string name = (r.Name ?? "").Trim();
+            bool created;
+            lock (store.Gate)
+            {
+                if (id != null && !store.Groups.ContainsKey(id)) { Web.Error(ctx, 404, "group"); return; }
+                string err = Groups.Validate(store.Groups, store.Policies, id, name, parent, pid);
+                if (err != null) { Web.Error(ctx, 400, err); return; }
+                created = id == null;
+                GroupRecord g = created ? new GroupRecord { Id = Store.NewId() } : store.Groups[id];
+                g.Name = name;
+                g.ParentId = parent;
+                g.PolicyId = pid;
+                store.Groups[g.Id] = g;
+                id = g.Id;
+            }
+            store.MarkDirty();
+            agents.SignalAll();   // 물려받는 정책이 바뀌었을 수 있음
+            string path;
+            lock (store.Gate) path = Groups.PathOf(store.Groups, id);
+            store.AddAudit(ip, created ? "group.create" : "group.update", path + " (policy: " + (pid ?? "inherit") + ")");
+            Web.SendJson(ctx, new { Id = id });
+        }
+
+        // 지우면 그 안의 하위 그룹과 PC는 위 그룹으로 올라감 (PC를 잃지 않게)
+        void GroupDelete(HttpListenerContext ctx, IdReq r, string ip)
+        {
+            GroupRecord g;
+            string path;
+            lock (store.Gate)
+            {
+                if (r == null || r.Id == null || !store.Groups.TryGetValue(r.Id, out g)) { Web.Error(ctx, 404, "group"); return; }
+                path = Groups.PathOf(store.Groups, g.Id);
+                foreach (GroupRecord c in store.Groups.Values) if (c.ParentId == g.Id) c.ParentId = g.ParentId;
+                foreach (AgentRecord a in store.Agents.Values) if (a.GroupId == g.Id) a.GroupId = g.ParentId;
+                store.Groups.Remove(g.Id);
+            }
+            store.MarkDirty();
+            agents.SignalAll();
+            store.AddAudit(ip, "group.delete", path);
+            Web.SendJson(ctx, new { Ok = true });
+        }
+
+        void GroupMove(HttpListenerContext ctx, GroupMoveReq r, string ip)
+        {
+            if (r == null || r.AgentIds == null) { Web.Error(ctx, 400, "bad"); return; }
+            string gid = string.IsNullOrEmpty(r.GroupId) ? null : r.GroupId;
+            var names = new List<string>();
+            string path;
+            lock (store.Gate)
+            {
+                if (gid != null && !store.Groups.ContainsKey(gid)) { Web.Error(ctx, 404, "group"); return; }
+                foreach (string id in r.AgentIds.Distinct())
+                {
+                    AgentRecord a;
+                    if (!store.Agents.TryGetValue(id, out a)) continue;
+                    a.GroupId = gid;
+                    names.Add(a.Name);
+                }
+                path = gid == null ? "(ungrouped)" : Groups.PathOf(store.Groups, gid);
+            }
+            store.MarkDirty();
+            foreach (string id in r.AgentIds) agents.Signal(id);
+            store.AddAudit(ip, "group.move", string.Join(", ", names) + " → " + path);
             Web.SendJson(ctx, new { Ok = true });
         }
 
@@ -685,6 +805,9 @@ namespace PolicyDrop.Server
         {
             lock (store.Gate)
             {
+                List<string> adv = agents.Advertised();
+                string tag = Proto.ServersTag(adv);
+                AgentPackage pkg = AgentPackageCache.Get();
                 Web.SendJson(ctx, new
                 {
                     store.Config.Port, store.Config.DiscoveryPort, store.Config.Discovery, store.Config.AllowRemoteDashboard,
@@ -692,24 +815,81 @@ namespace PolicyDrop.Server
                     Version = ServerProgram.Version,
                     Addresses = Web.LocalIPv4(),
                     Host = Environment.MachineName,
+                    // 서버 주소 알리기
+                    store.Config.ExtraAddrs, store.Config.AutoAddrs,
+                    Advertised = adv,
+                    AgentsTotal = store.Agents.Count,
+                    AgentsWithAddrs = store.Agents.Values.Count(a => a.HaveServersTag == tag),
+                    // 자동 업데이트
+                    store.Config.AutoUpdate,
+                    Package = pkg,
+                    AgentsUpToDate = pkg == null ? 0 : store.Agents.Values.Count(a => !Updates.IsNewer(pkg.Version, a.AgentVersion)),
                 });
             }
+        }
+
+        public static string ValidateAddrs(List<string> addrs, out List<string> clean)
+        {
+            clean = new List<string>();
+            if (addrs == null) return null;
+            foreach (string a in addrs)
+            {
+                string v = (a ?? "").Trim();
+                if (v.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) v = v.Substring(7);
+                v = v.TrimEnd('/');
+                if (v.Length == 0) continue;
+                if (!Proto.ValidServerAddr(v)) return "set.addr";
+                if (!clean.Exists(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase))) clean.Add(v);
+            }
+            if (clean.Count > 10) return "set.addr.many";
+            return null;
         }
 
         void SettingsSave(HttpListenerContext ctx, SettingsReq r, string ip)
         {
             if (r == null) { Web.Error(ctx, 400, "bad"); return; }
-            bool discChanged;
+            List<string> extra;
+            string err = ValidateAddrs(r.ExtraAddrs, out extra);
+            if (err != null) { Web.Error(ctx, 400, err); return; }
+            bool discChanged, addrsChanged;
             lock (store.Gate)
             {
                 discChanged = store.Config.Discovery != r.Discovery;
+                addrsChanged = r.ExtraAddrs != null && (string.Join("\n", extra.ToArray()) != string.Join("\n", store.Config.ExtraAddrs.ToArray()) || store.Config.AutoAddrs != r.AutoAddrs);
                 store.Config.AllowRemoteDashboard = r.AllowRemoteDashboard;
                 store.Config.Discovery = r.Discovery;
+                if (r.ExtraAddrs != null) { store.Config.ExtraAddrs = extra; store.Config.AutoAddrs = r.AutoAddrs; }
+                store.Config.AutoUpdate = r.AutoUpdate;
             }
             store.SaveNow();
-            if (discChanged) ServerProgram.Core.ApplyDiscovery();
-            store.AddAudit(ip, "settings", "remote dashboard " + (r.AllowRemoteDashboard ? "on" : "off") + ", discovery " + (r.Discovery ? "on" : "off"));
+            if (discChanged && ServerProgram.Core != null) ServerProgram.Core.ApplyDiscovery();
+            agents.SignalAll();   // 새 주소 목록·업데이트를 바로 전달
+            store.AddAudit(ip, "settings", "remote dashboard " + (r.AllowRemoteDashboard ? "on" : "off") + ", discovery " + (r.Discovery ? "on" : "off") +
+                ", auto update " + (r.AutoUpdate ? "on" : "off") + (addrsChanged ? ", addresses: " + string.Join(" ", extra.ToArray()) + (r.AutoAddrs ? " +auto" : "") : ""));
             Web.SendJson(ctx, new { Ok = true });
+        }
+
+        // 고른 PC의 에이전트를 서버에 있는 새 버전으로 (자동 업데이트가 꺼져 있어도)
+        void AgentUpgrade(HttpListenerContext ctx, AgentsReq r, string ip)
+        {
+            if (r == null || r.AgentIds == null) { Web.Error(ctx, 400, "bad"); return; }
+            AgentPackage pkg = AgentPackageCache.Get();
+            if (pkg == null) { Web.Error(ctx, 404, "package"); return; }
+            var names = new List<string>();
+            lock (store.Gate)
+            {
+                foreach (string id in r.AgentIds.Distinct())
+                {
+                    AgentRecord a;
+                    if (!store.Agents.TryGetValue(id, out a) || !Updates.IsNewer(pkg.Version, a.AgentVersion)) continue;
+                    a.UpdateRequested = true;
+                    names.Add(a.Name);
+                }
+            }
+            store.MarkDirty();
+            foreach (string id in r.AgentIds) agents.Signal(id);
+            if (names.Count > 0) store.AddAudit(ip, "agent.upgrade", pkg.Version + " → " + string.Join(", ", names));
+            Web.SendJson(ctx, new { Requested = names.Count });
         }
     }
 }

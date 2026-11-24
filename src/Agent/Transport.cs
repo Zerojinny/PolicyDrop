@@ -162,6 +162,31 @@ namespace PolicyDrop.Agent
             return Json.Read<SyncResponse>(Encoding.UTF8.GetString(plain));
         }
 
+        // ===== 새 에이전트 내려받기 =====
+        // 평문 HTTP. 받은 뒤 서명된 응답의 해시로 확인하므로 중간에서 바꿔치기해도 설치되지 않음
+        public static byte[] Download(string url, long maxBytes)
+        {
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.Method = "GET";
+            req.Proxy = null;
+            req.Timeout = 60000;
+            req.ReadWriteTimeout = 60000;
+            req.UserAgent = "PolicyDrop-Agent/" + AgentCore.Version;
+            using (var resp = (HttpWebResponse)req.GetResponse())
+            using (Stream rs = resp.GetResponseStream())
+            {
+                var ms = new MemoryStream();
+                var buf = new byte[65536];
+                int n;
+                while ((n = rs.Read(buf, 0, buf.Length)) > 0)
+                {
+                    if (ms.Length + n > maxBytes) throw new Exception("download too large");
+                    ms.Write(buf, 0, n);
+                }
+                return ms.ToArray();
+            }
+        }
+
         // ===== LAN 검색 =====
         // UDP 방송으로 서버를 찾음 → "주소:포트" 목록. 응답을 믿지 않고, 등록·서명 확인에 성공한 주소만 씀
         public static List<string> Discover(int udpPort, int timeoutMs)

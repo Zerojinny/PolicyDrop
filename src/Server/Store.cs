@@ -12,7 +12,10 @@ namespace PolicyDrop.Server
     {
         public string Id, Name, Hostname, MachineId, AgentVersion, Ip;
         public string EncKey, MacKey;
-        public string PolicyId;                       // 지정한 정책
+        public string PolicyId;                       // 직접 지정한 정책 (null = 그룹에서 물려받음, "-" = 정책 없음)
+        public string GroupId;                        // 속한 그룹 (null = 미분류)
+        public string HaveServersTag;                 // 에이전트가 가진 서버 주소 목록의 표식
+        public bool UpdateRequested;                  // 대시보드에서 이 PC의 에이전트 업데이트를 요청함 (새 버전이 되면 지움)
         public string HavePolicyId;                   // 에이전트가 지금 가진 정책 (마지막 요청 기준)
         public int HavePolicyVersion;
         public long Enrolled, LastSeen, LastTs, StatusTime;
@@ -35,6 +38,9 @@ namespace PolicyDrop.Server
         public string PasswordHash;
         public bool AllowRemoteDashboard;
         public List<EnrollCode> Codes = new List<EnrollCode>();
+        public List<string> ExtraAddrs = new List<string>();   // 에이전트에 알릴 추가 주소 (서버 IP를 바꾸기 전에 새 IP를 넣어 둠)
+        public bool AutoAddrs = true;                           // 이 PC 이름과 지금 IP도 알림
+        public bool AutoUpdate;                                 // 에이전트 자동 업데이트 (기본 꺼짐)
     }
 
     class CommandRecord : AgentCommand
@@ -71,6 +77,7 @@ namespace PolicyDrop.Server
         public ServerConfig Config;
         public Dictionary<string, AgentRecord> Agents = new Dictionary<string, AgentRecord>();
         public Dictionary<string, Policy> Policies = new Dictionary<string, Policy>();
+        public Dictionary<string, GroupRecord> Groups = new Dictionary<string, GroupRecord>();
         public List<CommandRecord> Commands = new List<CommandRecord>();
         public List<StoredEvent> Events = new List<StoredEvent>();     // 최근 것만 메모리에
         public List<AuditEntry> Audit = new List<AuditEntry>();
@@ -105,10 +112,16 @@ namespace PolicyDrop.Server
             Files.EnsureSecureDir(dir);
             Config = Load<ServerConfig>(P("config.json")) ?? new ServerConfig();
             if (Config.Codes == null) Config.Codes = new List<EnrollCode>();
+            if (Config.ExtraAddrs == null) Config.ExtraAddrs = new List<string>();
             var agents = Load<List<AgentRecord>>(P("agents.json"));
             if (agents != null) foreach (AgentRecord a in agents) Agents[a.Id] = a;
             var pols = Load<List<Policy>>(P("policies.json"));
             if (pols != null) foreach (Policy p in pols) Policies[p.Id] = p;
+            var groups = Load<List<GroupRecord>>(P("groups.json"));
+            if (groups != null) foreach (GroupRecord g in groups) Groups[g.Id] = g;
+            // 없어진 그룹을 가리키면 맨 위·미분류로
+            foreach (GroupRecord g in Groups.Values) if (g.ParentId != null && !Groups.ContainsKey(g.ParentId)) g.ParentId = null;
+            foreach (AgentRecord a in Agents.Values) if (a.GroupId != null && !Groups.ContainsKey(a.GroupId)) a.GroupId = null;
             Commands = Load<List<CommandRecord>>(P("commands.json")) ?? new List<CommandRecord>();
             foreach (string line in Files.TailLines(P("events.jsonl"), MaxEventsInMemory))
             {
@@ -126,7 +139,7 @@ namespace PolicyDrop.Server
 
         public void SaveNow()
         {
-            string cfg, ag, po, co;
+            string cfg, ag, po, co, gr;
             lock (Gate)
             {
                 dirty = false;
@@ -140,6 +153,7 @@ namespace PolicyDrop.Server
                 ag = Json.Write(Agents.Values.ToList());
                 po = Json.Write(Policies.Values.ToList());
                 co = Json.Write(Commands);
+                gr = Json.Write(Groups.Values.ToList());
             }
             try
             {
@@ -147,6 +161,7 @@ namespace PolicyDrop.Server
                 Files.WriteAtomic(P("agents.json"), ag);
                 Files.WriteAtomic(P("policies.json"), po);
                 Files.WriteAtomic(P("commands.json"), co);
+                Files.WriteAtomic(P("groups.json"), gr);
             }
             catch (Exception ex) { ServerProgram.Log("save failed: " + ex.Message); }
         }

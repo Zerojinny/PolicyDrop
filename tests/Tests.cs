@@ -295,6 +295,80 @@ namespace PolicyDrop.Tests
             UiApi.ValidatePolicy(pe);
             True(pe.CfaApps == null && pe.Asr == null, "empty lists → not managed");
 
+            // 그룹 트리
+            var pols = new Dictionary<string, Policy> { { "pA", new Policy { Id = "pA" } }, { "pB", new Policy { Id = "pB" } } };
+            var grs = new Dictionary<string, GroupRecord>
+            {
+                { "top", new GroupRecord { Id = "top", Name = "본관", PolicyId = "pA" } },
+                { "lab", new GroupRecord { Id = "lab", Name = "컴퓨터실1", ParentId = "top" } },
+                { "row", new GroupRecord { Id = "row", Name = "1열", ParentId = "lab" } },
+                { "off", new GroupRecord { Id = "off", Name = "교무실", ParentId = "top", PolicyId = "-" } },
+            };
+            string from;
+            Eq("pA", Groups.Effective(new AgentRecord { GroupId = "row" }, grs, pols, out from), "grp: inherits two levels up");
+            Eq("top", from, "grp: from top");
+            Eq<string>(null, Groups.Effective(new AgentRecord { GroupId = "off" }, grs, pols, out from), "grp: explicit none in group");
+            Eq("off", from, "grp: none comes from that group");
+            Eq("pB", Groups.Effective(new AgentRecord { GroupId = "row", PolicyId = "pB" }, grs, pols, out from), "grp: pc direct wins");
+            Eq("pc", from, "grp: from pc");
+            Eq<string>(null, Groups.Effective(new AgentRecord { GroupId = "row", PolicyId = "-" }, grs, pols), "grp: pc none wins");
+            Eq<string>(null, Groups.Effective(new AgentRecord(), grs, pols, out from), "grp: ungrouped → none");
+            True(from == null, "grp: ungrouped from nothing");
+            Eq<string>(null, Groups.Effective(new AgentRecord { PolicyId = "gone" }, grs, pols), "grp: deleted policy → none");
+            Eq("본관 / 컴퓨터실1 / 1열", Groups.PathOf(grs, "row"), "grp: path");
+            Eq(2, Groups.Subtree(grs, "lab").Count, "grp: subtree of lab (lab + 1열)");
+            Eq(4, Groups.Subtree(grs, "top").Count, "grp: subtree of top");
+            Eq("grp.cycle", Groups.Validate(grs, pols, "top", "본관", "row", null), "grp: no move under own descendant");
+            Eq("grp.cycle", Groups.Validate(grs, pols, "lab", "컴퓨터실1", "lab", null), "grp: no self parent");
+            Eq("grp.dup", Groups.Validate(grs, pols, null, " 컴퓨터실1 ", "top", null), "grp: duplicate sibling name");
+            Eq<string>(null, Groups.Validate(grs, pols, null, "컴퓨터실1", "off", null), "grp: same name elsewhere ok");
+            Eq("grp.name", Groups.Validate(grs, pols, null, "a/b", null, null), "grp: slash not allowed");
+            Eq("grp.parent", Groups.Validate(grs, pols, null, "x", "nope", null), "grp: unknown parent");
+            Eq("policy", Groups.Validate(grs, pols, null, "x", null, "nope"), "grp: unknown policy");
+            var deep = new Dictionary<string, GroupRecord>();
+            for (int i = 0; i < Groups.MaxDepth; i++) deep["d" + i] = new GroupRecord { Id = "d" + i, Name = "d" + i, ParentId = i == 0 ? null : "d" + (i - 1) };
+            Eq("grp.depth", Groups.Validate(deep, pols, null, "x", "d" + (Groups.MaxDepth - 1), null), "grp: depth limit");
+            Eq<string>(null, Groups.Validate(deep, pols, null, "x", "d" + (Groups.MaxDepth - 2), null), "grp: max depth ok");
+
+            // 서버 주소 알리기
+            Eq("pd:8737", Updates.WithPort("pd", 8737), "addr: port added");
+            Eq("10.0.0.5:9000", Updates.WithPort("http://10.0.0.5:9000/", 8737), "addr: scheme/slash stripped, port kept");
+            Eq("[::1]:8737", Updates.WithPort("[::1]", 8737), "addr: ipv6 port added");
+            List<string> adv = Updates.Advertised(new List<string> { "10.0.0.99", "bad addr", "10.0.0.99:8737" }, true, "SRV", new List<string> { "10.0.0.5", "10.0.0.6" }, 8737);
+            Eq("10.0.0.99:8737|SRV:8737|10.0.0.5:8737|10.0.0.6:8737", string.Join("|", adv.ToArray()), "addr: extra first, then name and IPs, deduped, invalid dropped");
+            Eq(1, Updates.Advertised(new List<string> { "a" }, false, "SRV", new List<string> { "10.0.0.5" }, 1).Count, "addr: auto off → extras only");
+            var many = new List<string>();
+            for (int i = 0; i < 30; i++) many.Add("10.0.1." + i);
+            Eq(Proto.MaxServers, Updates.Advertised(many, false, null, null, 1).Count, "addr: capped");
+            True(Proto.ValidServerAddr("pd-server.school.local:8737") && Proto.ValidServerAddr("[fe80::1]:8737"), "addr: valid forms");
+            True(!Proto.ValidServerAddr("a b") && !Proto.ValidServerAddr("x/y") && !Proto.ValidServerAddr("evil\"host") && !Proto.ValidServerAddr("한글"), "addr: invalid forms");
+            string tagA = Proto.ServersTag(new List<string> { "a:1", "b:1" });
+            True(tagA.Length == 16 && tagA == Proto.ServersTag(new List<string> { "a:1", "b:1" }) && tagA != Proto.ServersTag(new List<string> { "b:1", "a:1" }), "addr: tag stable, order matters");
+            Eq("", Proto.ServersTag(new List<string>()), "addr: empty tag");
+            Eq(2, ServerAddr.Clean(new List<string> { "10.0.0.5", "10.0.0.5:8737", "x y", null, "pd" }).Count, "agent: clean list");
+            Eq("10.0.0.1:8737|10.0.0.9:8737|pd:8737|10.0.0.7:8737",
+               string.Join("|", ServerAddr.Candidates("10.0.0.1", new List<string> { "10.0.0.9:8737", "10.0.0.2:8737", "pd" }, new List<string> { "10.0.0.7:8737", "10.0.0.9:8737" }, "10.0.0.2:8737").ToArray()),
+               "agent: candidates = configured, known, discovered; current skipped; deduped");
+            Eq(0, ServerAddr.Candidates("auto", null, null, null).Count, "agent: auto is not an address");
+            List<string> cleanAddrs;
+            Eq<string>(null, UiApi.ValidateAddrs(new List<string> { " 10.0.0.9 ", "", "http://pd:8737/" }, out cleanAddrs), "settings: addresses ok");
+            Eq("10.0.0.9|pd:8737", string.Join("|", cleanAddrs.ToArray()), "settings: addresses cleaned");
+            Eq("set.addr", UiApi.ValidateAddrs(new List<string> { "a b" }, out cleanAddrs), "settings: bad address");
+
+            // 자동 업데이트 판단
+            True(Updates.ShouldOffer("1.4.0", "1.3.9", true, false), "upd: auto on, newer");
+            True(Updates.ShouldOffer("1.10.0", "1.9.0", false, true), "upd: requested, numeric compare");
+            True(!Updates.ShouldOffer("1.4.0", "1.3.9", false, false), "upd: off and not requested");
+            True(!Updates.ShouldOffer("1.4.0", "1.4.0", true, true), "upd: same version");
+            True(!Updates.ShouldOffer("1.3.0", "1.4.0", true, true), "upd: never downgrade");
+            True(!Updates.ShouldOffer("1.4.0", null, true, true), "upd: unknown agent version");
+            string sha = new string('a', 64);
+            True(AgentCore.AcceptUpdate(new AgentPackage { Version = "9.0.0", Sha256 = sha, Size = 1000 }, "1.4.0"), "agent upd: accept newer");
+            True(!AgentCore.AcceptUpdate(new AgentPackage { Version = "1.0.0", Sha256 = sha, Size = 1000 }, "1.4.0"), "agent upd: refuse downgrade");
+            True(!AgentCore.AcceptUpdate(new AgentPackage { Version = "9.0.0", Sha256 = "zz" + sha.Substring(2), Size = 1000 }, "1.4.0"), "agent upd: bad hash text");
+            True(!AgentCore.AcceptUpdate(new AgentPackage { Version = "9.0.0", Sha256 = sha, Size = 0 }, "1.4.0"), "agent upd: bad size");
+            True(!AgentCore.AcceptUpdate(null, "1.4.0"), "agent upd: none");
+
             // --update 버전 확인
             Eq<string>(null, ServiceTool.CheckVersions(new Version(1, 1, 0), new Version(1, 2, 1), false), "update: newer ok");
             Eq("same", ServiceTool.CheckVersions(new Version(1, 2, 1), new Version(1, 2, 1), false), "update: same refused");
@@ -598,6 +672,7 @@ namespace PolicyDrop.Tests
             string server = "localhost:" + port;
             var store = new Store(dir);
             store.Open();
+            store.Config.Port = port;   // 알리는 주소에 붙는 포트
             var agents = new AgentApi(store);
             var ui = new UiApi(store, agents);
             var web = new WebHost(agents, ui);
@@ -721,6 +796,77 @@ namespace PolicyDrop.Tests
                 r = tx.Sync(server, st, new SyncRequest { PolicyId = pid, PolicyVersion = 1 });
                 Eq("none", r.PolicyState, "policy removed");
 
+                // 서버 주소 알리기: 처음엔 목록을 보내고, 같은 표식을 보내면 다시 보내지 않음
+                u.Json("POST", "/api/ui/settings", new { AllowRemoteDashboard = false, Discovery = false, ExtraAddrs = new[] { "10.9.9.9", "pd-new" }, AutoAddrs = false, AutoUpdate = false }, out status);
+                Eq(200, status, "settings with addresses saved");
+                u.Json("POST", "/api/ui/settings", new { AllowRemoteDashboard = false, Discovery = false, ExtraAddrs = new[] { "a b" }, AutoAddrs = false, AutoUpdate = false }, out status);
+                Eq(400, status, "bad address rejected");
+                r = tx.Sync(server, st, new SyncRequest());
+                Eq("10.9.9.9:" + port + "|pd-new:" + port, r.Servers == null ? "(none)" : string.Join("|", r.Servers.ToArray()), "server list sent with configured port");
+                string srvTag = r.ServersTag;
+                r = tx.Sync(server, st, new SyncRequest { ServersTag = srvTag });
+                True(r.Servers == null && r.ServersTag == srvTag, "same tag → list not resent");
+                var setv = u.Json("GET", "/api/ui/settings", null, out status);
+                Eq(1, (int)setv["AgentsWithAddrs"], "settings: agent has the list");
+
+                // 업데이트 요청: 서버 옆 에이전트 exe(빌드 결과가 있으면 복사)의 버전·해시를 서명된 응답으로 받음
+                string agentExe = Path.Combine(Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName), "PolicyDrop.Agent.exe");
+                string built = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(agentExe), @"..\..\bin\PolicyDrop.Agent.exe"));
+                if (File.Exists(built))
+                {
+                    File.Copy(built, agentExe, true);
+                    r = tx.Sync(server, st, new SyncRequest { ServersTag = srvTag, Status = new AgentStatus { AgentVersion = "1.0.0", Hostname = "T" } });
+                    True(r.Update == null, "no update offered unless requested or auto");
+                    s = u.Json("POST", "/api/ui/agent/upgrade", new { AgentIds = new[] { agentId } }, out status);
+                    Eq(1, (int)s["Requested"], "upgrade requested");
+                    r = tx.Sync(server, st, new SyncRequest { ServersTag = srvTag });
+                    True(r.Update != null, "update offered after request");
+                    byte[] dl = Transport.Download(server.StartsWith("http") ? server + Proto.DownloadPath : "http://" + server + Proto.DownloadPath, 64L * 1024 * 1024);
+                    Eq(r.Update.Size, (long)dl.Length, "download size matches");
+                    Eq(r.Update.Sha256, Crypto.Hex(Crypto.Sha256(dl)).ToLowerInvariant(), "download hash matches signed hash");
+                    True(AgentCore.AcceptUpdate(r.Update, "1.0.0"), "agent would accept it");
+                    r = tx.Sync(server, st, new SyncRequest { ServersTag = srvTag, Status = new AgentStatus { AgentVersion = r.Update.Version, Hostname = "T" } });
+                    True(r.Update == null, "request cleared once the agent reports the new version");
+                    File.Delete(agentExe);
+                }
+                else Console.WriteLine("      (skipped update download test: build bin\\PolicyDrop.Agent.exe first)");
+
+                // 그룹: 위 그룹에 정책 → 하위 그룹의 PC가 물려받음
+                s = u.Json("POST", "/api/ui/group/save", new { Name = "본관", ParentId = "", PolicyId = pid }, out status);
+                Eq(200, status, "group created");
+                string g1 = s["Id"] as string;
+                s = u.Json("POST", "/api/ui/group/save", new { Name = "컴퓨터실1", ParentId = g1, PolicyId = "" }, out status);
+                string g2 = s["Id"] as string;
+                u.Json("POST", "/api/ui/group/save", new { Name = "컴퓨터실1", ParentId = g1, PolicyId = "" }, out status);
+                Eq(400, status, "duplicate sibling name rejected");
+                u.Json("POST", "/api/ui/group/save", new { Id = g1, Name = "본관", ParentId = g2, PolicyId = pid }, out status);
+                Eq(400, status, "moving a group under its own child rejected");
+                u.Json("POST", "/api/ui/group/move", new { AgentIds = new[] { agentId }, GroupId = g2 }, out status);
+                Eq(200, status, "pc moved to group");
+                r = tx.Sync(server, st, new SyncRequest());
+                Eq("set", r.PolicyState, "inherited policy sent");
+                Eq(pid, r.Policy.Id, "inherited from parent group");
+                var ovg = u.Json("GET", "/api/ui/overview", null, out status);
+                var ag0 = (Dictionary<string, object>)((System.Collections.ArrayList)ovg["Agents"])[0];
+                Eq("group", ag0["PolicyFrom"] as string, "overview: policy from group");
+                Eq("본관", ag0["PolicyFromGroup"] as string, "overview: from which group");
+                Eq("본관 / 컴퓨터실1", ag0["GroupPath"] as string, "overview: group path");
+                // PC에 "정책 없음"을 직접 지정하면 그룹 정책보다 우선
+                u.Json("POST", "/api/ui/assign", new { AgentIds = new[] { agentId }, PolicyId = "-" }, out status);
+                r = tx.Sync(server, st, new SyncRequest { PolicyId = pid, PolicyVersion = 1 });
+                Eq("none", r.PolicyState, "explicit none overrides group");
+                u.Json("POST", "/api/ui/assign", new { AgentIds = new[] { agentId }, PolicyId = "" }, out status);
+                r = tx.Sync(server, st, new SyncRequest());
+                Eq("set", r.PolicyState, "back to inheriting");
+                // 그룹을 지우면 PC는 위 그룹으로 → 여전히 물려받음
+                u.Json("POST", "/api/ui/group/delete", new { Id = g2 }, out status);
+                Eq(200, status, "group deleted");
+                r = tx.Sync(server, st, new SyncRequest { PolicyId = pid, PolicyVersion = 1 });
+                Eq("same", r.PolicyState, "pc moved up, still inherits");
+                u.Json("POST", "/api/ui/group/delete", new { Id = g1 }, out status);
+                r = tx.Sync(server, st, new SyncRequest { PolicyId = pid, PolicyVersion = 1 });
+                Eq("none", r.PolicyState, "no group left → no policy");
+
                 // 재전송 공격: 같은 봉인 메시지를 두 번
                 byte[] enc = Convert.FromBase64String(st.EncKey), mac = Convert.FromBase64String(st.MacKey);
                 byte[] msg = Crypto.Seal(enc, mac, "req", Crypto.U(st.AgentId + "|" + Proto.SyncPath), Encoding.UTF8.GetBytes("{}"), Time.NowMs(), Crypto.RandomBytes(16));
@@ -736,9 +882,17 @@ namespace PolicyDrop.Tests
                 Throws<AuthException>(() => tx.Sync(server, wrong, new SyncRequest()), "agent with wrong key rejected");
 
                 // 해제: 명령 → 결과 → 목록에서 지워짐
+                u.Json("POST", "/api/ui/agent/delete", new { Ids = new[] { agentId }, Mode = "wipe" }, out status);
+                Eq(400, status, "unknown remove mode rejected");
+                u.Json("POST", "/api/ui/agent/delete", new { Ids = new[] { "nope" }, Mode = "forget" }, out status);
+                Eq(404, status, "remove: no matching PC");
+                s = u.Json("POST", "/api/ui/agent/delete", new { Ids = new[] { agentId, "nope" }, Mode = "unenroll" }, out status);
+                Eq(200, status, "unenroll queued (bulk form)");
+                Eq(1, (int)s["Count"], "bulk: unknown ids ignored");
                 s = u.Json("POST", "/api/ui/agent/delete", new { Id = agentId, Mode = "unenroll" }, out status);
-                Eq(200, status, "unenroll queued");
+                Eq(0, (int)s["Count"], "bulk: second unenroll not queued twice");
                 r = tx.Sync(server, st, new SyncRequest());
+                Eq(1, r.Commands.FindAll(c => c.Type == "unenroll").Count, "only one unenroll command");
                 Eq("unenroll", r.Commands[0].Type, "unenroll delivered");
                 tx.Sync(server, st, new SyncRequest { Acks = new List<string> { r.Commands[0].Id }, Results = new List<CommandResult> { new CommandResult { Id = r.Commands[0].Id, Ok = true } } });
                 ui.CleanupUnenrolled();

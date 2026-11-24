@@ -18,6 +18,7 @@ const L = {
 
     'pcs.title': 'PC', 'pcs.count': '{0}대 · 온라인 {1}대', 'pcs.empty': '아직 등록된 PC가 없습니다. "PC 추가" 탭에서 에이전트를 설치하세요.',
     'pcs.sel': '{0}대 선택', 'pcs.selnone': 'PC를 골라 한꺼번에 실행할 수 있습니다',
+    'pcs.pol.all': '전체', 'pcs.pol.empty': '이 정책을 쓰는 PC가 없습니다.', 'pcs.pol.edit': '이 정책 편집', 'pcs.pol.strict': '제외 자동 제거 중',
     'col.name': '이름', 'col.conn': '연결', 'col.rtp': '실시간 보호', 'col.sig': '보호 업데이트', 'col.scan': '마지막 검사', 'col.policy': '정책', 'col.work': '진행',
     'act.on': '실시간 보호 켜기', 'act.off': '실시간 보호 끄기…', 'act.quick': '빠른 검사', 'act.full': '전체 검사', 'act.sig': '보호 업데이트',
     'act.assign': '정책 지정…', 'act.assign.none': '(정책 없음)', 'act.refresh': '상태 새로 고침', 'act.custom': '이 경로 검사',
@@ -26,7 +27,8 @@ const L = {
     'confirm.off.0': '{0}대의 실시간 보호를 끕니다 (직접 켤 때까지).\n대시보드에서 켤 때까지 꺼져 있습니다.\n\n계속할까요?',
     'confirm.full': '{0}대에서 전체 검사를 시작합니다. 몇 시간 걸릴 수 있고 PC가 느려질 수 있습니다. 계속할까요?',
     'confirm.assign': '{0}대에 정책 "{1}"을(를) 지정합니다. 계속할까요?',
-    'confirm.unassign': '{0}대의 정책을 해제합니다. 정책으로 넣은 제외는 각 PC에서 지워집니다. 계속할까요?',
+    'confirm.unassign': '{0}대의 정책을 해제합니다 (그룹 정책도 받지 않음). 정책으로 넣은 제외는 각 PC에서 지워집니다. 계속할까요?',
+    'confirm.inherit': '{0}대가 그룹 정책을 따르게 합니다. 계속할까요?', 'act.assign.inherit': '(그룹 정책 따르기)',
     'sent': '명령을 보냈습니다 ({0}대).', 'saved': '저장했습니다.',
 
     'online': '온라인', 'offline': '오프라인', 'seen': '{0} 전',
@@ -90,7 +92,7 @@ const L = {
     'pol.sched': '예약 검사 관리', 'pol.sched.day': '요일', 'pol.sched.time': '시각', 'pol.sched.type': '종류',
     'pol.sched.help': 'Windows 자동 유지 관리와 함께 실행되어 정한 시각보다 늦어질 수 있습니다.',
     'pol.sig': '보호 업데이트가 오래되면 업데이트', 'pol.sig.off': '관리 안 함', 'pol.sig.days': '{0}일 넘으면',
-    'pol.pcs': '이 정책을 쓸 PC', 'pol.pcs.none': '등록된 PC가 없습니다.', 'pol.pcs.other': '현재: {0}',
+    'pol.pcs': '이 정책을 직접 지정할 PC', 'pol.pcs.none': '등록된 PC가 없습니다.', 'pol.pcs.other': '현재: {0}',
     'pol.save': '저장', 'pol.delete': '삭제', 'pol.delete.confirm': '정책 "{0}"을(를) 삭제할까요? 이 정책을 쓰던 PC에서는 정책으로 넣은 제외가 지워집니다.',
     'pol.version': '버전 {0} · {1} 수정', 'pol.unsaved': '저장하지 않은 변경', 'pol.discard': '저장하지 않은 정책 변경을 버릴까요?',
     'day.0': '매일', 'day.1': '일요일', 'day.2': '월요일', 'day.3': '화요일', 'day.4': '수요일', 'day.5': '목요일', 'day.6': '금요일', 'day.7': '토요일', 'day.8': '안 함',
@@ -172,6 +174,41 @@ const L = {
     'risk.badge': '의심 제외 {0}건', 'ioc.badge': '감염 흔적', 'd.ioc': '감염 흔적', 'ioc.mockdir': '가짜 시스템 폴더: {0}',
     'd.ioc.help': 'PolicyDrop은 파일을 지우지 않습니다. 그 PC의 관리자 명령 프롬프트에서 아래 명령으로 지운 뒤 전체 검사하세요. 그 폴더를 가리키는 제외가 있으면 먼저 지우세요.',
     'is.guard.hidden': '조직 정책이 제외 목록을 숨겨 정책 밖 제외를 확인할 수 없습니다.', 'is.guard.fail': '정책 밖 {0} 제외 "{1}"을(를) 지우지 못했습니다: {2}',
+    // 그룹
+    'grp.title': '그룹', 'grp.new': '새 그룹', 'grp.none': '미분류', 'grp.move': '그룹으로 옮기기…', 'grp.empty': '이 그룹에 PC가 없습니다.',
+    'grp.help': '그룹을 고르면 그 아래 PC만 보이고, 그룹의 이름·위치·정책을 바꿀 수 있습니다. 그룹 정책은 하위 그룹과 PC가 물려받습니다.',
+    'grp.name': '이름', 'grp.parent': '위 그룹', 'grp.top': '(맨 위)', 'grp.pol.inherit': '위 그룹 정책 따르기',
+    'grp.inherit.from': '물려받는 정책: {0} ({1}).', 'grp.inherit.none': '위 그룹에서 물려받는 정책이 없습니다.',
+    'grp.pol.help': 'PC에 직접 지정한 정책이 그룹 정책보다 우선합니다.', 'grp.child': '하위 그룹 추가',
+    'grp.child.prompt': '"{0}" 아래에 만들 그룹 이름', 'grp.new.prompt': '새 그룹 이름',
+    'grp.delete.confirm': '그룹 "{0}"을(를) 지울까요?\n그 안의 하위 그룹과 PC는 위 그룹으로 옮겨집니다.',
+    'grp.move.confirm': '{0}대를 "{1}"(으)로 옮길까요?\n그룹 정책을 따르는 PC는 정책이 바뀔 수 있습니다.',
+    'd.group': '그룹', 'pol.src.pc': '직접 지정', 'pol.src.group': '그룹: {0}', 'pol.pcs.group': '그룹 {1}에서 {0}',
+    'pol.groups': '이 정책을 쓰는 그룹: {0}', 'pol.pcs.help': '체크한 PC에는 이 정책을 직접 지정합니다. 체크를 끄면 그 PC는 그룹 정책을 따릅니다. 그룹 정책은 PC 탭의 그룹에서 정합니다.',
+    'err.grp.name': '그룹 이름을 입력하세요 (60자까지, / 없이).', 'err.grp.dup': '같은 위치에 같은 이름의 그룹이 있습니다.', 'err.grp.cycle': '그룹을 자기 아래로 옮길 수 없습니다.',
+    'err.grp.depth': '그룹은 8단계까지 만들 수 있습니다.', 'err.grp.parent': '위 그룹을 찾을 수 없습니다.', 'err.group': '그룹을 찾을 수 없습니다.', 'err.policy': '정책을 찾을 수 없습니다.',
+    // 서버 주소 알리기·자동 업데이트
+    'set.addrs': '서버 주소 알리기', 'set.addrs.help': '에이전트는 여기 나온 주소들을 기억해 두었다가, 서버에 연결되지 않으면 차례로 시도합니다. 응답은 PC별 키로 서명되므로 다른 서버로 옮겨 가지 않습니다.',
+    'set.addrs.extra': '추가로 알릴 주소 (한 줄에 하나, 포트는 빼도 됨)', 'set.addrs.auto': '이 PC의 이름과 지금 IP도 알림', 'set.addrs.now': '지금 알리는 주소:',
+    'set.addrs.got': '이 목록을 받은 PC: {0} / {1}', 'set.addrs.howto': '서버 IP를 바꾸는 순서',
+    'set.addrs.step1': '새 IP(또는 바뀌지 않는 이름)를 위 칸에 넣고 저장합니다.',
+    'set.addrs.step2': '"이 목록을 받은 PC"가 전체 대수가 될 때까지 기다립니다. 켜져 있는 PC는 몇 초, 꺼진 PC는 켜질 때 받습니다.',
+    'set.addrs.step3': '서버 PC의 IP를 바꿉니다. 에이전트는 30초쯤 뒤 새 주소로 다시 연결합니다.',
+    'set.addrs.step4': '모두 다시 연결되면 옛 주소는 지워도 됩니다. 방화벽 규칙은 같은 서브넷만 받으므로, PC들과 서버가 다른 서브넷이 되면 방화벽 규칙도 고쳐야 합니다.',
+    'set.upd': '에이전트 자동 업데이트', 'set.upd.ver': '서버에 있는 에이전트', 'set.upd.sha': 'SHA-256', 'set.upd.uptodate': '이 버전 이상인 PC: {0} / {1}',
+    'set.upd.auto': '새 버전이 있으면 모든 PC를 자동으로 업데이트',
+    'set.upd.help': '서버를 --update로 바꾸면 옆의 에이전트도 새 버전이 됩니다. 에이전트는 서명된 응답으로 받은 SHA-256과 맞을 때만 설치하고, 새 버전이 시작되지 않으면 이전 버전으로 되돌립니다. 꺼 두어도 PC 탭에서 골라 "에이전트 업데이트"를 할 수 있습니다.',
+    'set.upd.warn': '업데이트는 서버가 모든 PC에서 프로그램을 SYSTEM 권한으로 바꾸는 일입니다. 서버 PC와 대시보드 비밀번호를 잘 지켜 주세요. 1.4.0보다 오래된 에이전트는 한 번은 그 PC에서 직접 --update 해야 합니다.',
+    'act.upgrade': '에이전트 업데이트', 'confirm.upgrade': '{0}대의 에이전트를 서버에 있는 버전으로 업데이트할까요?\n각 PC에서 에이전트가 몇 초 동안 다시 시작됩니다.',
+    'upd.sent': '업데이트를 요청했습니다 ({0}대).', 'upd.none': '업데이트할 PC가 없습니다 (이미 최신입니다).', 'upd.avail': '새 버전 있음', 'upd.pending': '업데이트 대기',
+    'ev.agent.update': '에이전트 업데이트 시작: {1} → {0}', 'ev.agent.update.fail': '에이전트 업데이트 실패 ({0}): {1}',
+    'err.package': '서버 옆에 에이전트 파일이 없습니다.', 'err.set.addr': '주소 형식이 올바르지 않습니다 (예: 192.168.0.20, pd-server:8737).', 'err.set.addr.many': '추가 주소는 10개까지입니다.',
+    'act.remove': 'PC 제거…',
+    'bulk.unenroll.confirm': '{0}대의 에이전트를 해제하고 목록에서 제거할까요?\n각 PC에서 에이전트가 끈 실시간 보호를 켜고, 정책으로 넣은 제외와 바꾼 설정을 되돌린 뒤 스스로 지웁니다.',
+    'bulk.unenroll.offline': '이 중 오프라인 {0}대는 15분 안에 켜지지 않으면 명령이 만료되어 목록에 남습니다. 그런 PC는 "목록에서만 삭제"를 쓰고, 그 PC에서 PolicyDrop.Agent.exe --uninstall 로 지우세요.',
+    'bulk.unenroll.sent': '{0}대에 해제 명령을 보냈습니다. 처리되면 목록에서 사라집니다.',
+    'bulk.forget.confirm': '{0}대를 목록에서만 삭제할까요?\n에이전트는 PC에 남고 서버가 거부합니다. 각 PC에서 PolicyDrop.Agent.exe --uninstall 로 지우세요.',
+    'bulk.forget.done': '{0}대를 목록에서 삭제했습니다.',
   },
   en: {
     'tab.pcs': 'PCs', 'tab.policies': 'Policies', 'tab.events': 'Events', 'tab.enroll': 'Add PCs', 'tab.settings': 'Settings',
@@ -188,6 +225,7 @@ const L = {
 
     'pcs.title': 'PCs', 'pcs.count': '{0} PCs · {1} online', 'pcs.empty': 'No PCs yet. Install the agent from the "Add PCs" tab.',
     'pcs.sel': '{0} selected', 'pcs.selnone': 'Select PCs to act on several at once',
+    'pcs.pol.all': 'All', 'pcs.pol.empty': 'No PCs use this policy.', 'pcs.pol.edit': 'Edit this policy', 'pcs.pol.strict': 'removing outside exclusions',
     'col.name': 'Name', 'col.conn': 'Connection', 'col.rtp': 'Real-time protection', 'col.sig': 'Protection updates', 'col.scan': 'Last scan', 'col.policy': 'Policy', 'col.work': 'Activity',
     'act.on': 'Turn on real-time protection', 'act.off': 'Turn off real-time protection…', 'act.quick': 'Quick scan', 'act.full': 'Full scan', 'act.sig': 'Update protection',
     'act.assign': 'Assign policy…', 'act.assign.none': '(No policy)', 'act.refresh': 'Refresh status', 'act.custom': 'Scan this path',
@@ -196,7 +234,8 @@ const L = {
     'confirm.off.0': 'Turn off real-time protection on {0} PC(s) until turned on?\nIt stays off until you turn it on from the dashboard.',
     'confirm.full': 'Start a full scan on {0} PC(s)? It can take hours and slow the PC down.',
     'confirm.assign': 'Assign policy "{1}" to {0} PC(s)?',
-    'confirm.unassign': 'Remove the policy from {0} PC(s)? Exclusions added by the policy are removed from each PC.',
+    'confirm.unassign': 'Remove the policy from {0} PC(s) (no group policy either)? Exclusions added by the policy are removed from each PC.',
+    'confirm.inherit': 'Make {0} PC(s) follow their group policy?', 'act.assign.inherit': '(Follow group policy)',
     'sent': 'Command sent ({0} PCs).', 'saved': 'Saved.',
 
     'online': 'Online', 'offline': 'Offline', 'seen': '{0} ago',
@@ -260,7 +299,7 @@ const L = {
     'pol.sched': 'Manage scheduled scan', 'pol.sched.day': 'Day', 'pol.sched.time': 'Time', 'pol.sched.type': 'Type',
     'pol.sched.help': 'Runs with Windows automatic maintenance and may start later than the set time.',
     'pol.sig': 'Update when protection updates are old', 'pol.sig.off': 'Not managed', 'pol.sig.days': 'Older than {0} days',
-    'pol.pcs': 'PCs using this policy', 'pol.pcs.none': 'No PCs enrolled.', 'pol.pcs.other': 'now: {0}',
+    'pol.pcs': 'PCs assigned this policy directly', 'pol.pcs.none': 'No PCs enrolled.', 'pol.pcs.other': 'now: {0}',
     'pol.save': 'Save', 'pol.delete': 'Delete', 'pol.delete.confirm': 'Delete policy "{0}"? Exclusions it added are removed from the PCs that used it.',
     'pol.version': 'Version {0} · changed {1}', 'pol.unsaved': 'Unsaved changes', 'pol.discard': 'Discard unsaved policy changes?',
     'day.0': 'Every day', 'day.1': 'Sunday', 'day.2': 'Monday', 'day.3': 'Tuesday', 'day.4': 'Wednesday', 'day.5': 'Thursday', 'day.6': 'Friday', 'day.7': 'Saturday', 'day.8': 'Never',
@@ -339,6 +378,39 @@ const L = {
     'risk.badge': '{0} suspicious exclusion(s)', 'ioc.badge': 'Signs of infection', 'd.ioc': 'Signs of infection', 'ioc.mockdir': 'Fake system folder: {0}',
     'd.ioc.help': 'PolicyDrop does not delete files. On that PC, delete it with the command below from an elevated prompt, then run a full scan. Remove any exclusion pointing to that folder first.',
     'is.guard.hidden': 'An organization policy hides the exclusion list, so outside exclusions cannot be checked.', 'is.guard.fail': 'Could not remove {0} exclusion "{1}" outside the policy: {2}',
+    'grp.title': 'Groups', 'grp.new': 'New group', 'grp.none': 'Ungrouped', 'grp.move': 'Move to group…', 'grp.empty': 'No PCs in this group.',
+    'grp.help': 'Pick a group to see only its PCs and change its name, place and policy. Subgroups and PCs inherit the group policy.',
+    'grp.name': 'Name', 'grp.parent': 'Parent group', 'grp.top': '(Top level)', 'grp.pol.inherit': 'Follow parent group policy',
+    'grp.inherit.from': 'Inherited policy: {0} ({1}).', 'grp.inherit.none': 'No policy is inherited from parent groups.',
+    'grp.pol.help': 'A policy assigned directly to a PC wins over the group policy.', 'grp.child': 'Add subgroup',
+    'grp.child.prompt': 'Name of the group to create under "{0}"', 'grp.new.prompt': 'New group name',
+    'grp.delete.confirm': 'Delete group "{0}"?\nIts subgroups and PCs move up to the parent group.',
+    'grp.move.confirm': 'Move {0} PC(s) to "{1}"?\nPCs that follow the group policy may get a different policy.',
+    'd.group': 'Group', 'pol.src.pc': 'assigned directly', 'pol.src.group': 'group: {0}', 'pol.pcs.group': '{0} from group {1}',
+    'pol.groups': 'Groups using this policy: {0}', 'pol.pcs.help': 'Checked PCs get this policy directly. Unchecked PCs follow their group policy. Set group policies in the groups on the PCs tab.',
+    'err.grp.name': 'Enter a group name (up to 60 characters, no /).', 'err.grp.dup': 'A group with this name already exists here.', 'err.grp.cycle': 'A group cannot be moved under itself.',
+    'err.grp.depth': 'Groups can be nested up to 8 levels.', 'err.grp.parent': 'Parent group not found.', 'err.group': 'Group not found.', 'err.policy': 'Policy not found.',
+    'set.addrs': 'Announce server addresses', 'set.addrs.help': 'Agents remember these addresses and try them in turn when they cannot reach the server. Replies are signed with each PC key, so agents never move to another server.',
+    'set.addrs.extra': 'Extra addresses to announce (one per line, port optional)', 'set.addrs.auto': 'Also announce this PC name and current IPs', 'set.addrs.now': 'Announced now:',
+    'set.addrs.got': 'PCs with this list: {0} / {1}', 'set.addrs.howto': 'How to change the server IP',
+    'set.addrs.step1': 'Add the new IP (or a name that does not change) above and save.',
+    'set.addrs.step2': 'Wait until "PCs with this list" reaches the total. Online PCs get it in seconds; PCs that are off get it when they start.',
+    'set.addrs.step3': 'Change the server PC IP. Agents reconnect to the new address after about 30 seconds.',
+    'set.addrs.step4': 'When all are back, you can remove the old address. The firewall rules only accept the same subnet, so fix them if the PCs and server end up on different subnets.',
+    'set.upd': 'Automatic agent updates', 'set.upd.ver': 'Agent on the server', 'set.upd.sha': 'SHA-256', 'set.upd.uptodate': 'PCs at this version or later: {0} / {1}',
+    'set.upd.auto': 'Update all PCs automatically when a new version is available',
+    'set.upd.help': 'Updating the server with --update also updates the agent next to it. Agents install it only if it matches the SHA-256 in the signed reply, and roll back if the new version does not start. With this off you can still pick PCs on the PCs tab and use "Update agent".',
+    'set.upd.warn': 'Updates let the server replace a program on every PC with SYSTEM rights. Protect the server PC and the dashboard password. Agents older than 1.4.0 must be updated once with --update on the PC.',
+    'act.upgrade': 'Update agent', 'confirm.upgrade': 'Update the agent on {0} PC(s) to the version on the server?\nThe agent restarts for a few seconds on each PC.',
+    'upd.sent': 'Update requested ({0} PCs).', 'upd.none': 'No PCs to update (already up to date).', 'upd.avail': 'new version available', 'upd.pending': 'Update pending',
+    'ev.agent.update': 'Agent update started: {1} → {0}', 'ev.agent.update.fail': 'Agent update failed ({0}): {1}',
+    'err.package': 'There is no agent file next to the server.', 'err.set.addr': 'Invalid address (e.g. 192.168.0.20, pd-server:8737).', 'err.set.addr.many': 'Up to 10 extra addresses.',
+    'act.remove': 'Remove PCs…',
+    'bulk.unenroll.confirm': 'Unenroll the agent on {0} PC(s) and remove them from the list?\nEach agent turns real-time protection back on if it turned it off, reverts policy exclusions and settings, then deletes itself.',
+    'bulk.unenroll.offline': '{0} of them are offline. If they do not come online within 15 minutes the command expires and they stay in the list. Use "Remove from list only" for those and run PolicyDrop.Agent.exe --uninstall on each PC.',
+    'bulk.unenroll.sent': 'Unenroll sent to {0} PC(s). They disappear from the list once done.',
+    'bulk.forget.confirm': 'Remove {0} PC(s) from the list only?\nThe agents stay on the PCs and the server rejects them. Run PolicyDrop.Agent.exe --uninstall on each PC.',
+    'bulk.forget.done': '{0} PC(s) removed from the list.',
   },
 };
 
@@ -393,7 +465,7 @@ function pickLang() {
 const S = {
   lang: pickLang(),
   csrf: null, tab: 'pcs', session: null,
-  ov: null, selected: new Set(),
+  ov: null, selected: new Set(), pcPol: '', pcGroup: '',
   detailId: null, detail: null,
   policies: [], editId: null, edit: null, editDirty: false, editAsrCustom: [],
   timer: null,
@@ -537,6 +609,8 @@ function eventText(e) {
       const p = String(e.Value || '').split('|');
       return t('ev.threat.clean', p[0], p[1]);
     }
+    case 'agent.update': return t('ev.agent.update', e.Value || '', e.Detail || '');
+    case 'agent.update.fail': return t('ev.agent.update.fail', e.Value || '', e.Detail || '');
     case 'threat.restore': return t('ev.threat.restore', (e.Value || '') + (e.Detail ? ' — ' + e.Detail : ''));
     case 'threat': return t('ev.threat', e.Value) + (e.Kind ? ' · ' + e.Kind : '') + (e.Detail ? ' — ' + e.Detail : '');
     case 'threat.action': return t('ev.threat.action', e.Value, e.Kind) + (e.Detail ? ' — ' + e.Detail : '');
@@ -566,6 +640,7 @@ function eventClass(e) {
   if (e.Type === 'threat' || e.Type === 'threat.action' || e.Type.endsWith('.fail') || e.Type === 'agent.error' || e.Type === 'policy.issue') return 'bad';
   if (e.Type === 'threat.clean' && e.Detail) return 'bad';
   if (e.Type === 'excl.guard') return 'bad';
+  if (e.Type === 'agent.update.fail') return 'bad';
   if (e.Type === 'threat.restore' || e.Type === 'scan.offline') return 'warn';
   if (e.Type === 'rtp.off' || (e.By === 'external' && (e.Type.startsWith('excl.') || e.Type.startsWith('rtp.')))) return 'warn';
   return '';
@@ -623,21 +698,29 @@ function scanCell(a) {
   const q = s.QuickScanEnd, f = s.FullScanEnd;
   return '<div class="stack small"><span>' + esc(t('scan.quick')) + ': ' + esc(q ? fmtTime(q) : t('never')) + '</span><span class="muted">' + esc(t('scan.full')) + ': ' + esc(f ? fmtTime(f) : t('never')) + '</span></div>';
 }
-function policyCell(a) {
-  if (!a.PolicyId) return '<span class="muted">' + esc(t('pol.none')) + '</span>';
+// link = 정책 이름을 눌러 정책 편집으로 (PC 표)
+function policyCell(a, link) {
+  if (!a.PolicyId) return '<span class="muted">' + esc(t('pol.none')) + (a.DirectPolicyId === '-' ? ' (' + esc(t('pol.src.pc')) + ')' : '') + '</span>';
   let b;
   const s = a.Status;
   if (!a.PolicySynced) b = '<span class="badge">' + esc(t('pol.sync')) + '</span>';
   else if (!s || s.PolicyCompliant == null) b = '<span class="badge">' + esc(t('pol.wait')) + '</span>';
   else if (s.PolicyCompliant) b = '<span class="badge ok">' + esc(t('pol.ok')) + '</span>';
   else b = '<span class="badge warn" title="' + esc((s.PolicyIssues || []).map(issueText).join('\n')) + '">' + esc(t('pol.issue', (s.PolicyIssues || []).length)) + '</span>';
-  return '<div class="stack"><span>' + esc(a.PolicyName) + '</span>' + b + '</div>';
+  const name = link
+    ? '<button type="button" class="linkish" data-pol-open="' + esc(a.PolicyId) + '" title="' + esc(t('pcs.pol.edit')) + '">' + esc(a.PolicyName) + '</button>'
+    : '<span>' + esc(a.PolicyName) + '</span>';
+  const strict = a.Status && a.Status.PolicyStrict ? '<span class="small muted">' + esc(t('pcs.pol.strict')) + '</span>' : '';
+  const src = '<span class="small muted">' + esc(a.PolicyFrom === 'group' ? t('pol.src.group', a.PolicyFromGroup) : t('pol.src.pc')) + '</span>';
+  return '<div class="stack">' + name + b + src + strict + '</div>';
 }
 function workCell(a, pending) {
   const out = [];
   const st = a.Status || {};
   if ((st.Iocs || []).length) out.push('<span class="badge bad">' + esc(t('ioc.badge')) + '</span>');
   if ((st.RiskyExcl || []).length) out.push('<span class="badge bad">' + esc(t('risk.badge', st.RiskyExcl.length)) + '</span>');
+  if (a.UpdateRequested) out.push('<span class="badge warn">' + esc(t('upd.pending')) + '</span>');
+  else if (a.UpdateAvailable) out.push('<span class="small muted">' + esc(t('upd.avail')) + '</span>');
   const nThreat = activeThreats(a.Status);
   if (nThreat) out.push('<span class="badge bad">' + esc(t('d.threats.active', nThreat)) + '</span>');
   if (a.Status && a.Status.Busy) out.push('<span class="badge warn">' + esc(t('busy.' + a.Status.Busy)) + '</span>');
@@ -745,6 +828,11 @@ function durOptions() {
 function showPcs() {
   $('#main').innerHTML =
     '<div class="row"><h1>' + esc(t('pcs.title')) + '</h1><span class="muted" id="pc-count"></span></div><p></p>' +
+    '<div class="split pcs-split"><aside>' +
+    '<div class="row"><h2 class="spacer">' + esc(t('grp.title')) + '</h2><button type="button" data-grp-new="root">' + esc(t('grp.new')) + '</button></div>' +
+    '<nav class="tree" id="pc-tree" aria-label="' + esc(t('grp.title')) + '"></nav>' +
+    '<div id="grp-edit"></div></aside><div class="pcs-main">' +
+    '<div class="chips" id="pc-pol" role="group" aria-label="' + esc(t('col.policy')) + '"></div>' +
     '<div class="toolbar" id="pc-toolbar">' +
     '<strong id="sel-count"></strong>' +
     '<button type="button" data-bulk="rtp.on">' + esc(t('act.on')) + '</button>' +
@@ -753,12 +841,16 @@ function showPcs() {
     '<button type="button" data-bulk="full">' + esc(t('act.full')) + '</button>' +
     '<button type="button" data-bulk="sigupdate">' + esc(t('act.sig')) + '</button>' +
     '<button type="button" data-bulk="clean">' + esc(t('act.clean')) + '</button>' +
+    '<button type="button" data-bulk="upgrade">' + esc(t('act.upgrade')) + '</button>' +
     '<select data-bulk-assign aria-label="' + esc(t('act.assign')) + '"></select>' +
+    '<select data-bulk-group aria-label="' + esc(t('grp.move')) + '"></select>' +
     '<button type="button" data-bulk="refresh">' + esc(t('act.refresh')) + '</button>' +
+    '<select data-bulk-remove class="danger" aria-label="' + esc(t('act.remove')) + '"><option value="">' + esc(t('act.remove')) + '</option>' +
+    '<option value="unenroll">' + esc(t('d.unenroll')) + '</option><option value="forget">' + esc(t('d.forget')) + '</option></select>' +
     '</div><div class="table-wrap"><table><thead><tr>' +
-    '<th class="c"><input type="checkbox" id="sel-all" aria-label="all"></th><th>' + esc(t('col.name')) + '</th><th>' + esc(t('col.conn')) + '</th><th>' + esc(t('col.rtp')) + '</th>' +
-    '<th>' + esc(t('col.sig')) + '</th><th>' + esc(t('col.scan')) + '</th><th>' + esc(t('col.policy')) + '</th><th>' + esc(t('col.work')) + '</th>' +
-    '</tr></thead><tbody id="pc-body"></tbody></table></div>';
+    '<th class="c"><input type="checkbox" id="sel-all" aria-label="all"></th><th>' + esc(t('col.name')) + '</th><th>' + esc(t('col.policy')) + '</th><th>' + esc(t('col.conn')) + '</th><th>' + esc(t('col.rtp')) + '</th>' +
+    '<th>' + esc(t('col.sig')) + '</th><th>' + esc(t('col.scan')) + '</th><th>' + esc(t('col.work')) + '</th>' +
+    '</tr></thead><tbody id="pc-body"></tbody></table></div></div></div>';
 
   const tb = $('#pc-toolbar');
   tb.addEventListener('click', e => {
@@ -770,6 +862,7 @@ function showPcs() {
     else if (k === 'quick') sendCmd(ids, { Type: 'scan', ScanType: 'quick' });
     else if (k === 'full') { if (confirm(t('confirm.full', ids.length))) sendCmd(ids, { Type: 'scan', ScanType: 'full' }); }
     else if (k === 'clean') { if (confirm(t('confirm.clean', ids.length))) sendCmd(ids, { Type: 'threat.clean' }); }
+    else if (k === 'upgrade') { if (confirm(t('confirm.upgrade', ids.length))) upgradeAgents(ids); }
     else sendCmd(ids, { Type: k });
   });
   $('[data-bulk-off]', tb).addEventListener('change', e => {
@@ -783,11 +876,38 @@ function showPcs() {
     const v = e.target.value;
     e.target.value = '';
     if (v === '') return;
-    assignPolicy(Array.from(S.selected), v === '-' ? null : v);
+    assignPolicy(Array.from(S.selected), v);
+  });
+  $('[data-bulk-remove]', tb).addEventListener('change', e => {
+    const v = e.target.value;
+    e.target.value = '';
+    if (v) removePcs(Array.from(S.selected), v);
+  });
+  $('[data-bulk-group]', tb).addEventListener('change', e => {
+    const v = e.target.value;
+    e.target.value = '';
+    if (v === '') return;
+    moveToGroup(Array.from(S.selected), v === '~' ? '' : v);
+  });
+  // 그룹 나무: 고르기·새 그룹
+  $('.pcs-split > aside').addEventListener('click', e => {
+    const n = e.target.closest('[data-grp]');
+    if (n) { selectGroup(n.dataset.grp); return; }
+    const c = e.target.closest('[data-grp-new]');
+    if (c) newGroup(c.dataset.grpNew === 'root' ? '' : S.pcGroup);
   });
   $('#sel-all').addEventListener('change', e => {
     if (!S.ov) return;
-    S.selected = e.target.checked ? new Set(S.ov.Agents.map(a => a.Id)) : new Set();
+    S.selected = e.target.checked ? new Set(visibleAgents().map(a => a.Id)) : new Set();
+    renderPcBody();
+  });
+  $('#pc-pol').addEventListener('click', e => {
+    const b = e.target.closest('[data-polf]');
+    if (!b) return;
+    S.pcPol = b.dataset.polf;
+    // 거른 뒤 보이지 않는 PC는 선택에서 뺌 (보이지 않는 PC에 명령이 가지 않게)
+    const vis = new Set(visibleAgents().map(a => a.Id));
+    S.selected.forEach(id => { if (!vis.has(id)) S.selected.delete(id); });
     renderPcBody();
   });
   $('#pc-body').addEventListener('change', e => {
@@ -796,9 +916,14 @@ function showPcs() {
     if (c.checked) S.selected.add(c.dataset.sel); else S.selected.delete(c.dataset.sel);
     renderPcBody();
   });
-  $('#pc-body').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openDrawer(b.dataset.open); });
+  $('#pc-body').addEventListener('click', e => {
+    const p = e.target.closest('[data-pol-open]');
+    if (p) { S.editId = p.dataset.polOpen; setTab('policies'); return; }
+    const b = e.target.closest('[data-open]');
+    if (b) openDrawer(b.dataset.open);
+  });
 
-  refreshPcs();
+  refreshPcs().then(() => renderGroupEditor());
   S.timer = setInterval(refreshPcs, 3000);
 }
 
@@ -814,10 +939,157 @@ async function refreshPcs() {
   if (S.detailId) refreshDetail();
 }
 
+// 값: '~' = 그룹 정책 따르기, '-' = 정책 없음, 그 밖 = 정책 ID
 function policyAssignOptions() {
   const pols = (S.ov && S.ov.Policies) || [];
-  return '<option value="">' + esc(t('act.assign')) + '</option><option value="-">' + esc(t('act.assign.none')) + '</option>' +
+  return '<option value="">' + esc(t('act.assign')) + '</option><option value="~">' + esc(t('act.assign.inherit')) + '</option>' +
+    '<option value="-">' + esc(t('act.assign.none')) + '</option>' +
     pols.map(p => '<option value="' + esc(p.Id) + '">' + esc(p.Name) + '</option>').join('');
+}
+
+// ----- 그룹 -----
+function groupsList() { return (S.ov && S.ov.Groups) || []; }
+function groupById(id) { return groupsList().find(g => g.Id === id); }
+
+// 나무 순서(위 그룹 → 그 아래, 이름순)로 펼친 목록 [{ g, d }]
+function groupTree() {
+  const kids = {};
+  groupsList().forEach(g => { const k = g.ParentId || ''; (kids[k] = kids[k] || []).push(g); });
+  Object.keys(kids).forEach(k => kids[k].sort((a, b) => a.Name.localeCompare(b.Name, S.lang)));
+  const out = [];
+  const walk = (pid, d) => (kids[pid] || []).forEach(g => { out.push({ g: g, d: d }); walk(g.Id, d + 1); });
+  walk('', 0);
+  return out;
+}
+function groupSubtree(id) {
+  const ids = new Set([id]);
+  let grew = true;
+  while (grew) { grew = false; groupsList().forEach(g => { if (g.ParentId && ids.has(g.ParentId) && !ids.has(g.Id)) { ids.add(g.Id); grew = true; } }); }
+  return ids;
+}
+function groupPath(id) {
+  const names = [];
+  for (let g = groupById(id), i = 0; g && i < 64; g = groupById(g.ParentId), i++) names.unshift(g.Name);
+  return names.join(' / ');
+}
+function groupOptions(placeholder, excludeIds) {
+  return (placeholder != null ? '<option value="">' + esc(placeholder) + '</option>' : '') +
+    groupTree().filter(x => !excludeIds || !excludeIds.has(x.g.Id))
+      .map(x => '<option value="' + esc(x.g.Id) + '">' + '  '.repeat(x.d) + esc(x.g.Name) + '</option>').join('');
+}
+
+// 그룹 거르기: '' = 전체, '~' = 미분류, 그 밖 = 그 그룹과 하위 그룹
+function inGroupScope(a) {
+  const g = S.pcGroup || '';
+  if (!g) return true;
+  if (g === '~') return !a.GroupId;
+  return !!a.GroupId && groupSubtree(g).has(a.GroupId);
+}
+
+// 정책 거르기: '' = 모두, '-' = 정책 없음, 그 밖 = 정책 ID
+function visibleAgents() {
+  const list = ((S.ov && S.ov.Agents) || []).filter(inGroupScope);
+  const f = S.pcPol || '';
+  if (!f) return list;
+  return list.filter(a => f === '-' ? !a.PolicyId : a.PolicyId === f);
+}
+
+function renderGroupTree() {
+  const el = $('#pc-tree');
+  if (!el) return;
+  if (S.pcGroup && S.pcGroup !== '~' && !groupById(S.pcGroup)) { S.pcGroup = ''; renderGroupEditor(); }
+  const agents = S.ov.Agents;
+  const pols = {};
+  (S.ov.Policies || []).forEach(p => { pols[p.Id] = p.Name; });
+  const node = (id, label, n, d, tag) => '<button type="button" data-grp="' + esc(id) + '" aria-current="' + ((S.pcGroup || '') === id) + '" style="padding-left:' + (10 + d * 16) + 'px">' +
+    '<span class="tname">' + esc(label) + (tag || '') + '</span><span class="n">' + n + '</span></button>';
+  const pol = g => g.PolicyId === '-' ? ' <span class="tpol none">' + esc(t('pol.none')) + '</span>'
+    : g.PolicyId ? ' <span class="tpol">' + esc(pols[g.PolicyId] || '?') + '</span>' : '';
+  el.innerHTML = node('', t('pcs.pol.all'), agents.length, 0) +
+    groupTree().map(x => { const sub = groupSubtree(x.g.Id); return node(x.g.Id, x.g.Name, agents.filter(a => a.GroupId && sub.has(a.GroupId)).length, x.d, pol(x.g)); }).join('') +
+    node('~', t('grp.none'), agents.filter(a => !a.GroupId).length, 0);
+}
+
+function selectGroup(id) {
+  S.pcGroup = id;
+  const vis = new Set(visibleAgents().map(a => a.Id));
+  S.selected.forEach(x => { if (!vis.has(x)) S.selected.delete(x); });
+  renderGroupEditor();
+  renderPcBody();
+}
+
+// 고른 그룹 편집 (3초 새로 고침 때는 다시 그리지 않음 — 입력 중인 값이 지워지지 않게)
+function renderGroupEditor() {
+  const box = $('#grp-edit');
+  if (!box) return;
+  const g = groupById(S.pcGroup);
+  if (!g) { box.innerHTML = '<p class="small muted">' + esc(t('grp.help')) + '</p>'; return; }
+  const pols = (S.ov && S.ov.Policies) || [];
+  const inh = g.InheritedPolicyId ? (pols.find(p => p.Id === g.InheritedPolicyId) || {}).Name : null;
+  const inhText = inh ? t('grp.inherit.from', inh, g.InheritedFrom) : t('grp.inherit.none');
+  box.innerHTML = '<form class="card grp-form" id="grp-form"><h3>' + esc(groupPath(g.Id)) + '</h3>' +
+    '<label class="field"><span>' + esc(t('grp.name')) + '</span><input type="text" id="g-name" maxlength="60" required value="' + esc(g.Name) + '"></label>' +
+    '<label class="field"><span>' + esc(t('grp.parent')) + '</span><select id="g-parent">' + groupOptions(t('grp.top'), groupSubtree(g.Id)) + '</select></label>' +
+    '<label class="field"><span>' + esc(t('col.policy')) + '</span><select id="g-pol">' +
+    '<option value="">' + esc(t('grp.pol.inherit')) + ' (' + esc(inh || t('pol.none')) + ')</option>' +
+    '<option value="-">' + esc(t('act.assign.none')) + '</option>' +
+    pols.map(p => '<option value="' + esc(p.Id) + '">' + esc(p.Name) + '</option>').join('') + '</select></label>' +
+    '<p class="small muted">' + esc(inhText) + ' ' + esc(t('grp.pol.help')) + '</p>' +
+    '<div class="row"><button type="submit" class="primary">' + esc(t('pol.save')) + '</button>' +
+    '<button type="button" data-grp-new="child">' + esc(t('grp.child')) + '</button><span class="spacer"></span>' +
+    '<button type="button" class="danger" id="g-del">' + esc(t('pol.delete')) + '</button></div></form>';
+  $('#g-parent').value = g.ParentId || '';
+  $('#g-pol').value = g.PolicyId || '';
+  $('#grp-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('#g-name').value.trim();
+    if (!name) { toast(t('err.grp.name'), true); return; }
+    await guarded(async () => {
+      await api('group/save', { Id: g.Id, Name: name, ParentId: $('#g-parent').value, PolicyId: $('#g-pol').value });
+      toast(t('saved'));
+      await refreshPcs();
+      renderGroupEditor();
+    });
+  });
+  $('#g-del').addEventListener('click', async () => {
+    if (!confirm(t('grp.delete.confirm', groupPath(g.Id)))) return;
+    await guarded(async () => {
+      await api('group/delete', { Id: g.Id });
+      S.pcGroup = g.ParentId || '';
+      await refreshPcs();
+      renderGroupEditor();
+    });
+  });
+}
+
+async function newGroup(parentId) {
+  if (parentId === '~') parentId = '';
+  const name = prompt(parentId ? t('grp.child.prompt', groupPath(parentId)) : t('grp.new.prompt'));
+  if (name == null || !name.trim()) return;
+  await guarded(async () => {
+    const r = await api('group/save', { Name: name.trim(), ParentId: parentId || '', PolicyId: '' });
+    await refreshPcs();
+    selectGroup(r.Id);
+  });
+}
+
+async function moveToGroup(ids, gid) {
+  if (!ids.length) return;
+  if (!confirm(t('grp.move.confirm', ids.length, gid ? groupPath(gid) : t('grp.none')))) return;
+  await guarded(async () => { await api('group/move', { AgentIds: ids, GroupId: gid }); toast(t('saved')); refreshPcs(); });
+}
+
+function renderPolicyChips() {
+  const el = $('#pc-pol');
+  if (!el) return;
+  const agents = S.ov.Agents.filter(inGroupScope), pols = S.ov.Policies || [];
+  if (S.pcPol && S.pcPol !== '-' && !pols.some(p => p.Id === S.pcPol)) S.pcPol = '';
+  const chip = (id, label, n, cls) => '<button type="button" class="chip' + (cls ? ' ' + cls : '') + '" data-polf="' + esc(id) + '" aria-pressed="' + ((S.pcPol || '') === id) + '">' +
+    esc(label) + ' <span class="n">' + n + '</span></button>';
+  const none = agents.filter(a => !a.PolicyId).length;
+  el.innerHTML = chip('', t('pcs.pol.all'), agents.length) +
+    pols.map(p => chip(p.Id, p.Name, agents.filter(a => a.PolicyId === p.Id).length)).join('') +
+    chip('-', t('pol.none'), none, none ? 'muted' : '');
 }
 
 function renderPcBody() {
@@ -826,17 +1098,24 @@ function renderPcBody() {
   const now = ov.Now;
   const online = ov.Agents.filter(a => a.Online).length;
   $('#pc-count').textContent = t('pcs.count', ov.Agents.length, online);
+  renderGroupTree();
+  renderPolicyChips();
+  const bg = $('[data-bulk-group]');
+  if (bg && document.activeElement !== bg) bg.innerHTML = '<option value="">' + esc(t('grp.move')) + '</option><option value="~">' + esc(t('grp.none')) + '</option>' + groupOptions(null);
+  const shown = visibleAgents();
   const n = S.selected.size;
   $('#sel-count').textContent = n ? t('pcs.sel', n) : t('pcs.selnone');
   $$('#pc-toolbar button, #pc-toolbar select').forEach(el => { el.disabled = n === 0; });
   const as = $('[data-bulk-assign]');
   if (as && document.activeElement !== as) as.innerHTML = policyAssignOptions();
   const all = $('#sel-all');
-  all.checked = n > 0 && n === ov.Agents.length;
-  all.indeterminate = n > 0 && n < ov.Agents.length;
+  const nShownSel = shown.filter(a => S.selected.has(a.Id)).length;
+  all.checked = nShownSel > 0 && nShownSel === shown.length;
+  all.indeterminate = nShownSel > 0 && nShownSel < shown.length;
 
   if (!ov.Agents.length) { $('#pc-body').innerHTML = '<tr><td colspan="8" class="empty">' + esc(t('pcs.empty')) + '</td></tr>'; return; }
-  $('#pc-body').innerHTML = ov.Agents.map(a => {
+  if (!shown.length) { $('#pc-body').innerHTML = '<tr><td colspan="8" class="empty">' + esc(t(S.pcPol ? 'pcs.pol.empty' : 'grp.empty')) + '</td></tr>'; return; }
+  $('#pc-body').innerHTML = shown.map(a => {
     const sel = S.selected.has(a.Id);
     const s = a.Status || {};
     const sub = [a.Hostname && a.Hostname !== a.Name ? a.Hostname : null, a.Ip].filter(Boolean).join(' · ');
@@ -844,8 +1123,9 @@ function renderPcBody() {
       '<td class="c"><input type="checkbox" data-sel="' + esc(a.Id) + '"' + (sel ? ' checked' : '') + ' aria-label="' + esc(a.Name) + '"></td>' +
       '<td><div class="stack"><button type="button" class="linkish" data-open="' + esc(a.Id) + '">' + esc(a.Name) + '</button><span class="small muted">' + esc(sub) + '</span>' +
       (s.OsName ? '<span class="small muted">' + esc(s.OsName) + '</span>' : '') + '</div></td>' +
+      '<td>' + policyCell(a, true) + '</td>' +
       '<td>' + connCell(a, now) + '</td><td>' + rtpCell(a, now) + '</td><td>' + sigCell(a) + '</td><td>' + scanCell(a) + '</td>' +
-      '<td>' + policyCell(a) + '</td><td>' + workCell(a, ov.Pending || {}) + '</td></tr>';
+      '<td>' + workCell(a, ov.Pending || {}) + '</td></tr>';
   }).join('');
 }
 
@@ -858,11 +1138,42 @@ async function sendCmd(ids, cmd) {
   });
 }
 
-async function assignPolicy(ids, pid) {
+// v: '~' = 그룹 정책 따르기, '-' = 정책 없음, 그 밖 = 정책 ID
+// mode: 'unenroll' = 에이전트가 되돌리고 스스로 지운 뒤 목록에서 사라짐 (온라인이어야 함), 'forget' = 목록에서만
+async function removePcs(ids, mode) {
   if (!ids.length) return;
-  const pol = ((S.ov && S.ov.Policies) || []).find(p => p.Id === pid);
-  if (!confirm(pid ? t('confirm.assign', ids.length, pol ? pol.Name : '') : t('confirm.unassign', ids.length))) return;
-  await guarded(async () => { await api('assign', { AgentIds: ids, PolicyId: pid }); toast(t('saved')); refreshPcs(); });
+  const agents = (S.ov && S.ov.Agents) || [];
+  const offline = agents.filter(a => ids.indexOf(a.Id) >= 0 && !a.Online).length;
+  let msg;
+  if (mode === 'unenroll') msg = t('bulk.unenroll.confirm', ids.length) + (offline ? '\n\n' + t('bulk.unenroll.offline', offline) : '');
+  else msg = t('bulk.forget.confirm', ids.length);
+  if (!confirm(msg)) return;
+  await guarded(async () => {
+    const r = await api('agent/delete', { Ids: ids, Mode: mode });
+    if (mode === 'forget') { ids.forEach(id => S.selected.delete(id)); toast(t('bulk.forget.done', r.Count)); }
+    else toast(t('bulk.unenroll.sent', r.Count));
+    refreshPcs();
+  });
+}
+
+async function upgradeAgents(ids) {
+  await guarded(async () => {
+    const r = await api('agent/upgrade', { AgentIds: ids });
+    toast(r.Requested ? t('upd.sent', r.Requested) : t('upd.none'), !r.Requested);
+    refreshPcs();
+  });
+}
+
+async function assignPolicy(ids, v) {
+  if (!ids.length) return;
+  const pol = ((S.ov && S.ov.Policies) || []).find(p => p.Id === v);
+  const msg = v === '~' ? t('confirm.inherit', ids.length) : v === '-' ? t('confirm.unassign', ids.length) : t('confirm.assign', ids.length, pol ? pol.Name : '');
+  if (!confirm(msg)) return;
+  await guarded(async () => {
+    await api('assign', { AgentIds: ids, PolicyId: v === '~' ? '' : v });
+    toast(t('saved'));
+    if (S.tab === 'pcs') refreshPcs(); else refreshDetail();
+  });
 }
 
 // ===== PC 자세히 (서랍) =====
@@ -888,7 +1199,8 @@ function openDrawer(id) {
     '<button type="button" data-d="quick">' + esc(t('act.quick')) + '</button><button type="button" data-d="full">' + esc(t('act.full')) + '</button>' +
     '<button type="button" data-d="sigupdate">' + esc(t('act.sig')) + '</button><button type="button" data-d="refresh">' + esc(t('act.refresh')) + '</button>' +
     '<button type="button" data-d="clean">' + esc(t('act.clean')) + '</button><button type="button" data-d="offline">' + esc(t('act.offline')) + '</button>' +
-    '<select data-d-assign aria-label="' + esc(t('act.assign')) + '"></select></div>' +
+    '<select data-d-assign aria-label="' + esc(t('act.assign')) + '"></select>' +
+    '<select data-d-group aria-label="' + esc(t('grp.move')) + '"></select></div>' +
     '<form class="row" id="d-custom"><input type="text" id="d-custom-path" placeholder="' + esc(t('d.custom.ph')) + '" aria-label="' + esc(t('act.custom')) + '"><button type="submit">' + esc(t('act.custom')) + '</button></form></section>' +
     '<section><h3>' + esc(t('d.excl')) + '</h3><div id="d-excl"></div>' +
     '<form id="d-excl-add"><p></p><div class="row"><select id="d-excl-kind" aria-label="kind">' +
@@ -914,7 +1226,11 @@ function openDrawer(id) {
   });
   $('[data-d-assign]', d).addEventListener('change', e => {
     const v = e.target.value; e.target.value = '';
-    if (v !== '') assignPolicy([S.detailId], v === '-' ? null : v);
+    if (v !== '') assignPolicy([S.detailId], v);
+  });
+  $('[data-d-group]', d).addEventListener('change', e => {
+    const v = e.target.value; e.target.value = '';
+    if (v !== '') moveToGroup([S.detailId], v === '~' ? '' : v).then(() => refreshDetail());
   });
   $('#d-custom', d).addEventListener('submit', e => {
     e.preventDefault();
@@ -992,6 +1308,8 @@ function renderDetail() {
   if (as && document.activeElement !== as) {
     as.innerHTML = policyAssignOptions();
   }
+  const dg = $('[data-d-group]');
+  if (dg && document.activeElement !== dg) dg.innerHTML = '<option value="">' + esc(t('grp.move')) + '</option><option value="~">' + esc(t('grp.none')) + '</option>' + groupOptions(null);
   let pol = esc(a.PolicyName || t('pol.none'));
   if (a.PolicyId) {
     pol = '<div class="stack">' + policyCell(a) + (s.PolicyApplied ? '<span class="small muted">' + esc(t('d.policy.applied', fmtTime(s.PolicyApplied))) + '</span>' : '') + '</div>';
@@ -1005,6 +1323,7 @@ function renderDetail() {
     kv('d.engine', '<span class="mono small">' + esc((s.EngineVersion || '—') + ' / ' + (s.PlatformVersion || '—')) + '</span>') +
     kv('d.quick', esc(s.QuickScanEnd ? fmtFull(s.QuickScanEnd) : t('never'))) +
     kv('d.full', esc(s.FullScanEnd ? fmtFull(s.FullScanEnd) : t('never'))) +
+    kv('d.group', esc(a.GroupPath || t('grp.none'))) +
     kv('d.policy', pol) +
     ((s.Iocs || []).length ? kv('d.ioc', s.Iocs.map(x => {
       const p = x.substring(x.indexOf('|') + 1);
@@ -1137,9 +1456,15 @@ function editPolicy(p) {
     protEditorHtml(p) +
     '<h3>' + esc(t('pol.pcs')) + '</h3>' +
     (agents.length ? '<div class="pc-pick">' + agents.map(a => {
-      const other = a.PolicyId && a.PolicyId !== p.Id ? ' <span class="small muted">(' + esc(t('pol.pcs.other', a.PolicyName)) + ')</span>' : '';
-      return '<label class="check"><input type="checkbox" data-pc="' + esc(a.Id) + '"' + (p.Id && a.PolicyId === p.Id ? ' checked' : '') + '>' + esc(a.Name) + other + '</label>';
+      // 체크 = 이 정책을 PC에 직접 지정. 옆 글자 = 지금 실제로 쓰는 정책이 어디서 왔는지
+      let other = '';
+      if (a.DirectPolicyId && a.DirectPolicyId !== p.Id) other = t('pol.pcs.other', a.DirectPolicyId === '-' ? t('pol.none') : a.PolicyName);
+      else if (!a.DirectPolicyId && a.PolicyFrom === 'group') other = t('pol.pcs.group', a.PolicyName, a.PolicyFromGroup);
+      return '<label class="check"><input type="checkbox" data-pc="' + esc(a.Id) + '"' + (p.Id && a.DirectPolicyId === p.Id ? ' checked' : '') + '>' + esc(a.Name) +
+        (other ? ' <span class="small muted">(' + esc(other) + ')</span>' : '') + '</label>';
     }).join('') + '</div>' : '<p class="muted">' + esc(t('pol.pcs.none')) + '</p>') +
+    (p.Id && groupsList().some(g => g.PolicyId === p.Id) ? '<p class="small">' + esc(t('pol.groups', groupsList().filter(g => g.PolicyId === p.Id).map(g => groupPath(g.Id)).join(', '))) + '</p>' : '') +
+    '<p class="small muted">' + esc(t('pol.pcs.help')) + '</p>' +
     '<p></p><div class="row"><button type="submit" class="primary">' + esc(t('pol.save')) + '</button><span class="muted small" id="p-dirty"></span><span class="spacer"></span>' +
     (p.Id ? '<button type="button" class="danger" id="p-del">' + esc(t('pol.delete')) + '</button>' : '') + '</div></form>';
 
@@ -1346,7 +1671,7 @@ async function showEnroll() {
       loadEnroll();
     });
   });
-  $('#main').addEventListener('click', async e => {
+  $('#main > .grid2').addEventListener('click', async e => {
     const rv = e.target.closest('[data-revoke]');
     if (rv && confirm(t('en.revoke.confirm'))) await guarded(async () => { await api('enroll/delete', { Id: rv.dataset.revoke }); loadEnroll(); });
     const cp = e.target.closest('[data-copy]');
@@ -1401,13 +1726,44 @@ async function showSettings() {
       '<label class="field"><span>' + esc(t('set.pw.new')) + '</span><input type="password" id="pw-new" autocomplete="new-password" required minlength="8"></label>' +
       '<label class="field"><span>' + esc(t('setup.pw2')) + '</span><input type="password" id="pw-new2" autocomplete="new-password" required minlength="8"></label>' +
       '<button type="submit">' + esc(t('set.pw.go')) + '</button></form><p class="small muted">' + esc(t('set.pw.reset')) + '</p></div></div>' +
+      '<p></p><div class="grid2">' +
+      // 서버 주소 알리기
+      '<div class="card"><h2>' + esc(t('set.addrs')) + '</h2><form id="addr-form">' +
+      '<p class="small muted">' + esc(t('set.addrs.help')) + '</p>' +
+      '<label class="field"><span>' + esc(t('set.addrs.extra')) + '</span><textarea id="set-addrs" rows="3" class="mono" placeholder="192.168.0.20&#10;pd-server.school.local">' + esc((s.ExtraAddrs || []).join('\n')) + '</textarea></label>' +
+      '<p><label class="check"><input type="checkbox" id="set-autoaddr"' + (s.AutoAddrs ? ' checked' : '') + '>' + esc(t('set.addrs.auto')) + '</label></p>' +
+      '<p class="small">' + esc(t('set.addrs.now')) + '</p><ul class="small mono">' + (s.Advertised || []).map(a => '<li>' + esc(a) + '</li>').join('') + '</ul>' +
+      '<p><span class="badge ' + (s.AgentsTotal && s.AgentsWithAddrs === s.AgentsTotal ? 'ok' : 'warn') + '">' + esc(t('set.addrs.got', s.AgentsWithAddrs, s.AgentsTotal)) + '</span></p>' +
+      '<details class="small"><summary>' + esc(t('set.addrs.howto')) + '</summary><ol>' +
+      ['set.addrs.step1', 'set.addrs.step2', 'set.addrs.step3', 'set.addrs.step4'].map(k => '<li>' + esc(t(k)) + '</li>').join('') + '</ol></details>' +
+      '<p></p><button type="submit" class="primary">' + esc(t('set.save')) + '</button></form></div>' +
+      // 자동 업데이트
+      '<div class="card"><h2>' + esc(t('set.upd')) + '</h2><form id="upd-form">' +
+      (s.Package
+        ? '<dl class="kv">' + kv('set.upd.ver', esc(s.Package.Version)) + kv('set.upd.sha', '<span class="mono small break">' + esc(s.Package.Sha256) + '</span>') + '</dl>' +
+          '<p><span class="badge ' + (s.AgentsUpToDate === s.AgentsTotal ? 'ok' : 'warn') + '">' + esc(t('set.upd.uptodate', s.AgentsUpToDate, s.AgentsTotal)) + '</span></p>'
+        : '<p class="note small">' + esc(t('en.dl.none')) + '</p>') +
+      '<p><label class="check"><input type="checkbox" id="set-autoupd"' + (s.AutoUpdate ? ' checked' : '') + '>' + esc(t('set.upd.auto')) + '</label></p>' +
+      '<p class="small muted">' + esc(t('set.upd.help')) + '</p>' +
+      '<p class="note small">' + esc(t('set.upd.warn')) + '</p>' +
+      '<button type="submit" class="primary">' + esc(t('set.save')) + '</button></form></div></div><p></p>' +
       '<div class="card"><h2>' + esc(t('set.audit')) + '</h2><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('set.audit.ip')) + '</th><th>' + esc(t('set.audit.action')) + '</th><th>' + esc(t('set.audit.detail')) + '</th></tr></thead><tbody>' +
       (audit.length ? audit.map(a => '<tr><td class="nowrap">' + esc(fmtTime(a.Time)) + '</td><td class="mono small">' + esc(a.Ip) + '</td><td class="nowrap">' + esc(a.Action) + '</td><td class="break small">' + esc(a.Detail || '') + '</td></tr>').join('') : '<tr><td colspan="4" class="empty">—</td></tr>') +
       '</tbody></table></div></div>';
-    $('#set-form').addEventListener('submit', async e => {
+    // 설정은 한 번에 저장 (세 양식 어디서 저장해도 같은 값을 모두 보냄)
+    const saveAll = async e => {
       e.preventDefault();
-      await guarded(async () => { await api('settings', { AllowRemoteDashboard: $('#set-remote').checked, Discovery: $('#set-disc').checked }); toast(t('saved')); });
-    });
+      await guarded(async () => {
+        await api('settings', {
+          AllowRemoteDashboard: $('#set-remote').checked, Discovery: $('#set-disc').checked,
+          ExtraAddrs: $('#set-addrs').value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean), AutoAddrs: $('#set-autoaddr').checked,
+          AutoUpdate: $('#set-autoupd').checked,
+        });
+        toast(t('saved'));
+        showSettings();
+      });
+    };
+    ['#set-form', '#addr-form', '#upd-form'].forEach(f => $(f).addEventListener('submit', saveAll));
     $('#pw-form').addEventListener('submit', async e => {
       e.preventDefault();
       if ($('#pw-new').value !== $('#pw-new2').value) { toast(t('setup.mismatch'), true); return; }

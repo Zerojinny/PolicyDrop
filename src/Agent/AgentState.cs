@@ -17,6 +17,12 @@ namespace PolicyDrop.Agent
         public string PendingCode;      // 아직 등록 전이면 등록 코드
         public string AgentId, EncKey, MacKey;
         public string LastGoodServer;   // 마지막으로 서명 확인에 성공한 주소
+        public List<string> KnownServers = new List<string>();  // 서버가 알려 준 주소 (연결이 끊기면 차례로 시도)
+        public string ServersTag;
+
+        // 자동 업데이트: 같은 버전은 1시간에 한 번만 시도
+        public string UpdateTriedVersion;
+        public long UpdateTriedAt;
 
         // 실시간 보호 끄기 (서버 명령)
         public long? TimedOffUntil;
@@ -96,6 +102,7 @@ namespace PolicyDrop.Agent
             if (st.OwnedCfaApps == null) st.OwnedCfaApps = new List<OwnedExclusion>();
             if (st.TimedExcl == null) st.TimedExcl = new List<TimedExclusion>();
             if (st.ServerExcl == null) st.ServerExcl = new List<OwnedExclusion>();
+            if (st.KnownServers == null) st.KnownServers = new List<string>();
             return st;
         }
 

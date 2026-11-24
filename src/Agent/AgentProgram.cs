@@ -102,6 +102,29 @@ namespace PolicyDrop.Agent
             return 0;
         }
 
+        // 자동 업데이트의 두 번째 단계. 내려받아 확인한 exe(%ProgramData%\PolicyDrop\Agent\update)에서 실행됨.
+        // 서비스를 멈추고 설치 폴더의 exe를 바꾼 뒤 다시 시작. 실패하면 이전 파일로 되돌림 (기록: update.log)
+        public static int SelfUpdate()
+        {
+            var log = new FileLog(Path.Combine(AgentState.Dir, "update.log"));
+            try
+            {
+                if (!Shell.IsAdmin()) { log.Write("self-update: administrator rights required"); return 5; }
+                string self = Process.GetCurrentProcess().MainModule.FileName;
+                log.Write("self-update to " + AgentCore.Version + " from " + self);
+                Thread.Sleep(2000);   // 부른 서비스가 결과를 남길 틈
+                string err = ServiceTool.UpdateFiles(AgentCore.ServiceName, InstallDir, new[] { self }, false, m => log.Write("  " + m));
+                log.Write(err == null ? "self-update done: " + AgentCore.Version : "self-update failed: " + err);
+                return err == null ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                log.Write("self-update error: " + ex.Message);
+                try { ServiceTool.Start(AgentCore.ServiceName); } catch { }   // 서비스가 멈춘 채로 남지 않게
+                return 1;
+            }
+        }
+
         public static int Uninstall()
         {
             if (ServiceTool.Exists(AgentCore.ServiceName))
@@ -181,6 +204,8 @@ namespace PolicyDrop.Agent
 
         static int Main(string[] args)
         {
+            // 서비스가 내려받은 새 exe로 자기를 바꿀 때 (서비스에서 띄우므로 대화형이 아님 → 서비스 실행보다 먼저 봄)
+            if (args.Length == 1 && args[0] == "--self-update") return AgentInstaller.SelfUpdate();
             if (!Environment.UserInteractive)
             {
                 ServiceBase.Run(new AgentService());

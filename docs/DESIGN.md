@@ -94,6 +94,27 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 
 ## 저장
 
-- 서버: `config.json`, `agents.json`, `policies.json`, `commands.json`은 바뀌면 2초 안에 임시 파일에 쓴 뒤 바꿔 끼웁니다. `events.jsonl`, `audit.jsonl`은 줄 단위로 덧붙이고 10MB가 넘으면 `.old.jsonl`로 돌립니다. 메모리에는 최근 기록 5,000개만 둡니다.
+- 서버: `config.json`, `agents.json`, `policies.json`, `commands.json`, `groups.json`은 바뀌면 2초 안에 임시 파일에 쓴 뒤 바꿔 끼웁니다. `events.jsonl`, `audit.jsonl`은 줄 단위로 덧붙이고 10MB가 넘으면 `.old.jsonl`로 돌립니다. 메모리에는 최근 기록 5,000개만 둡니다.
 - 에이전트: `agent.json` 하나. 보내지 못한 기록은 최대 500개까지 쌓아 둡니다.
 - 두 폴더 모두 상속을 끊고 SYSTEM과 Administrators만 접근하게 합니다.
+
+## 그룹과 정책 물려받기
+
+- `GroupRecord { Id, Name, ParentId, PolicyId }` (`groups.json`). `PolicyId`: null = 물려받음, `"-"` = 정책 없음, 그 밖 = 정책.
+- `AgentRecord.PolicyId`도 같은 뜻 (직접 지정). `AgentRecord.GroupId`: null = 미분류.
+- 최종 정책은 서버가 계산합니다 (`Groups.Effective`): PC 직접 → 그룹 → 위 그룹 순서로 처음 null이 아닌 값. 에이전트는 바뀌지 않고, 계산된 정책 하나만 받습니다.
+- 그룹·정책·지정이 바뀌면 모든 에이전트의 롱 폴링을 깨워 바로 전달합니다.
+- 검사: 이름 1~60자(`/` 없음), 같은 위 그룹 아래 이름 중복 금지, 자기 아래로 옮기기 금지, 깊이 8단계.
+
+## 서버 주소 알리기
+
+- 서버는 동기화 응답에 `Servers`(최대 12개 "호스트:포트")와 `ServersTag`(목록의 SHA-256 앞 16자)를 싣습니다. 에이전트가 요청에 같은 표식을 보내면 목록은 다시 보내지 않습니다.
+- 목록 = 관리자가 넣은 주소 + (켜져 있으면) 서버 PC 이름과 지금 IPv4. IP 목록은 30초마다 다시 읽습니다.
+- 에이전트는 `KnownServers`로 저장하고, 연결이 3번(그 뒤 3번마다) 실패하면 설치 때 주소 → 알려 받은 주소 → UDP 검색 순서로 시도합니다. 서명된 동기화가 성공한 주소만 `LastGoodServer`가 됩니다.
+
+## 자동 업데이트
+
+- 서버: 서버 exe 옆 `PolicyDrop.Agent.exe`의 파일 버전·SHA-256·크기 (파일이 바뀔 때만 다시 계산). 에이전트 버전보다 새롭고, 자동 업데이트가 켜졌거나 그 PC에 요청(`UpdateRequested`)이 있으면 응답에 `Update`를 싣습니다. 에이전트가 그 버전 이상을 보고하면 요청을 지웁니다.
+- 에이전트: 버전이 더 높고 해시 형식이 맞을 때만 받아들임 → `/download/PolicyDrop.Agent.exe`를 평문으로 받아 크기·SHA-256·파일 버전 확인 → `%ProgramData%\PolicyDrop\Agent\update`(SYSTEM·관리자만)에 두고 `--self-update`로 실행. 그 프로세스가 `ServiceTool.UpdateFiles`로 서비스를 멈추고 바꾸고 시작하며, 실패하면 `.old`로 되돌립니다.
+- `--self-update`는 서비스(비대화형)에서 실행되므로 `Main`에서 서비스 실행보다 먼저 봅니다.
+- 같은 버전은 1시간에 한 번만 시도합니다. `--run` 콘솔 실행 중에는 업데이트하지 않습니다.
