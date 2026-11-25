@@ -10,7 +10,7 @@
 <body>
 <header class="top" id="top" hidden>
   <div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg><span>PolicyDrop</span></div>
-  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <nav class="tabs" id="tabs"></nav>
   <div class="top-right">
     <select id="lang" aria-label="Language">
       <option value="ko">한국어</option>
@@ -20,7 +20,7 @@
   </div>
 </header>
 <main id="main"></main>
-<aside class="drawer" id="drawer" hidden aria-modal="true" role="dialog"></aside>
+<aside class="drawer" id="drawer" hidden role="dialog" aria-labelledby="d-title"></aside>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="app.js"></script>
 </body>

@@ -12,9 +12,9 @@ const L = {
     'setup.remote': '처음 비밀번호는 서버 PC에서만 정할 수 있습니다. 서버 PC에서 http://localhost:{0}/ 을 여세요.',
     'err.login': '로그인이 필요합니다.', 'err.login.wrong': '비밀번호가 틀렸습니다.', 'err.login.locked': '여러 번 틀려 5분 동안 잠겼습니다.',
     'err.pw.short': '비밀번호는 8자 이상이어야 합니다.', 'err.pw.long': '비밀번호가 너무 깁니다.',
-    'err.csrf': '세션이 바뀌었습니다. 새로 고침하세요.', 'err.network': '서버에 연결할 수 없습니다.',
+    'err.csrf': '세션이 바뀌었습니다. 새로 고침하세요.', 'err.network': '서버에 연결할 수 없습니다. 서버 PC에서 PolicyDrop 서비스가 실행 중인지 확인하고 다시 시도하세요.',
     'err.cmd.value': '값이 비었거나 올바르지 않습니다.', 'err.cmd.path': '검사할 경로를 입력하세요.', 'err.pol.name': '정책 이름을 입력하세요.',
-    'err.name': '이름을 확인하세요 (1~64자).', 'err.generic': '실패했습니다: {0}',
+    'err.name': '이름을 확인하세요 (1~64자).', 'err.generic': '처리하지 못했습니다 ({0}). 페이지를 새로 고친 뒤 다시 시도하세요.',
 
     'pcs.title': 'PC', 'pcs.count': '{0}대 · 온라인 {1}대', 'pcs.empty': '아직 등록된 PC가 없습니다. "PC 추가" 탭에서 에이전트를 설치하세요.',
     'pcs.sel': '{0}대 선택', 'pcs.selnone': 'PC를 골라 한꺼번에 실행할 수 있습니다',
@@ -225,6 +225,14 @@ const L = {
     'is.gpo.read': '로컬 그룹 정책을 읽지 못했습니다: {0}', 'is.gpo.write': '로컬 그룹 정책을 쓰지 못했습니다: {0}', 'is.gpo.refresh': '그룹 정책 새로 고침 실패: {0}',
     'is.gpo.differs': '그룹 정책 값이 다릅니다: {0} (지금 {1}) — 도메인 그룹 정책이 덮어썼을 수 있습니다.',
     'ev.gpo.applied': '로컬 그룹 정책 적용 ({0}개 항목)',
+    // PC 표 정렬·선택·나무
+    'sel.menu': '선택…', 'sel.online': '온라인만 선택', 'sel.offline': '오프라인만 선택', 'sel.all': '모두 선택', 'sel.none': '선택 해제', 'sel.invert': '선택 반전',
+    'grp.count.title': '온라인 {0}대 / 전체 {1}대', 'tree.expand': '펼치기', 'tree.collapse': '접기',
+    // 확인 창·메뉴·알림
+    'toast.close': '알림 닫기', 'ask.cancel': '취소', 'ask.discard': '변경 버리기', 'ask.full': '전체 검사 시작', 'ask.clean': '위협 제거', 'ask.off': '실시간 보호 끄기',
+    'ask.offline': '오프라인 검사 시작', 'ask.restore': '격리 항목 복원', 'ask.excl.remove': '제외 제거', 'ask.unenroll': '에이전트 해제 ({0}대)', 'ask.forget': '목록에서 삭제 ({0}대)',
+    'ask.assign': '정책 지정', 'ask.inherit': '그룹 정책 따르기', 'ask.unassign': '정책 해제', 'ask.move': '그룹으로 옮기기', 'ask.grp.delete': '그룹 삭제', 'ask.pol.delete': '정책 삭제', 'ask.revoke': '코드 폐기',
+    'act.more': '더 보기…', 'grp.legend': '숫자: 온라인 / 전체', 'tree.toggle': '{0} 하위 그룹', 'pcs.filter.clear': '모든 PC 보기',
   },
   en: {
     'tab.pcs': 'PCs', 'tab.policies': 'Policies', 'tab.events': 'Events', 'tab.enroll': 'Add PCs', 'tab.settings': 'Settings',
@@ -235,9 +243,9 @@ const L = {
     'setup.remote': 'The first password can only be set on the server PC. Open http://localhost:{0}/ there.',
     'err.login': 'Please sign in.', 'err.login.wrong': 'Wrong password.', 'err.login.locked': 'Too many attempts. Locked for 5 minutes.',
     'err.pw.short': 'The password must be at least 8 characters.', 'err.pw.long': 'The password is too long.',
-    'err.csrf': 'Your session changed. Reload the page.', 'err.network': 'Cannot reach the server.',
+    'err.csrf': 'Your session changed. Reload the page.', 'err.network': 'Cannot reach the server. Check that the PolicyDrop service is running on the server PC, then try again.',
     'err.cmd.value': 'The value is empty or invalid.', 'err.cmd.path': 'Enter a path to scan.', 'err.pol.name': 'Enter a policy name.',
-    'err.name': 'Check the name (1–64 characters).', 'err.generic': 'Failed: {0}',
+    'err.name': 'Check the name (1–64 characters).', 'err.generic': 'Could not complete the request ({0}). Reload the page and try again.',
 
     'pcs.title': 'PCs', 'pcs.count': '{0} PCs · {1} online', 'pcs.empty': 'No PCs yet. Install the agent from the "Add PCs" tab.',
     'pcs.sel': '{0} selected', 'pcs.selnone': 'Select PCs to act on several at once',
@@ -442,6 +450,12 @@ const L = {
     'is.gpo.read': 'Could not read the Local Group Policy: {0}', 'is.gpo.write': 'Could not write the Local Group Policy: {0}', 'is.gpo.refresh': 'Group Policy refresh failed: {0}',
     'is.gpo.differs': 'Group Policy value differs: {0} (now {1}) — a domain Group Policy may override it.',
     'ev.gpo.applied': 'Local Group Policy applied ({0} entries)',
+    'sel.menu': 'Select…', 'sel.online': 'Select online only', 'sel.offline': 'Select offline only', 'sel.all': 'Select all', 'sel.none': 'Clear selection', 'sel.invert': 'Invert selection',
+    'grp.count.title': '{0} online / {1} total', 'tree.expand': 'Expand', 'tree.collapse': 'Collapse',
+    'toast.close': 'Dismiss notification', 'ask.cancel': 'Cancel', 'ask.discard': 'Discard changes', 'ask.full': 'Start full scan', 'ask.clean': 'Remove threats', 'ask.off': 'Turn off real-time protection',
+    'ask.offline': 'Start offline scan', 'ask.restore': 'Restore quarantined items', 'ask.excl.remove': 'Remove exclusion', 'ask.unenroll': 'Unenroll agent ({0} PCs)', 'ask.forget': 'Remove from list ({0} PCs)',
+    'ask.assign': 'Assign policy', 'ask.inherit': 'Follow group policy', 'ask.unassign': 'Remove policy', 'ask.move': 'Move to group', 'ask.grp.delete': 'Delete group', 'ask.pol.delete': 'Delete policy', 'ask.revoke': 'Revoke code',
+    'act.more': 'More…', 'grp.legend': 'Numbers: online / total', 'tree.toggle': '{0} subgroups', 'pcs.filter.clear': 'Show all PCs',
   },
 };
 
@@ -488,6 +502,10 @@ function riskOf(s, kind, value) {
   return hit ? hit[2] : null;
 }
 
+function loadPref(key, def) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? def : v; } catch (e) { return def; }
+}
+
 function pickLang() {
   try { const s = localStorage.getItem('pd.lang'); if (s === 'ko' || s === 'en') return s; } catch (e) { }
   return (navigator.language || '').toLowerCase().startsWith('ko') ? 'ko' : 'en';
@@ -497,6 +515,7 @@ const S = {
   lang: pickLang(),
   csrf: null, tab: 'pcs', session: null,
   ov: null, selected: new Set(), pcPol: '', pcGroup: '',
+  pcSort: loadPref('pd.pcSort', { key: 'name', dir: 1 }), treeClosed: new Set(loadPref('pd.treeClosed', [])),
   detailId: null, detail: null,
   policies: [], editId: null, edit: null, editDirty: false, editAsrCustom: [],
   timer: null,
@@ -570,12 +589,137 @@ function errMsg(e) {
   return t(k) !== k ? t(k) : t(k0) !== k0 ? t(k0) : t('err.generic', code);
 }
 
+// 알림: 오류는 닫을 때까지 남김 (놓치지 않게). 오류는 최대 3개까지 쌓음
 function toast(msg, bad) {
+  const box = $('#toasts');
   const el = document.createElement('div');
   el.className = 'toast' + (bad ? ' bad' : '');
-  el.textContent = msg;
-  $('#toasts').appendChild(el);
-  setTimeout(() => el.remove(), bad ? 7000 : 3500);
+  const span = document.createElement('span');
+  span.textContent = msg;
+  el.appendChild(span);
+  if (bad) {
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'toast-x';
+    x.setAttribute('aria-label', t('toast.close'));
+    x.textContent = '✕';
+    x.addEventListener('click', () => el.remove());
+    el.appendChild(x);
+    const old = $$('.toast.bad', box);
+    if (old.length >= 3) old[0].remove();
+  }
+  box.appendChild(el);
+  if (!bad) setTimeout(() => el.remove(), 3500);
+}
+
+// ===== 다시 그리기와 포커스 =====
+// 요소를 다시 찾을 수 있는 선택자 (data-* 속성 또는 id)
+function focusKey(n) {
+  if (!n || n === document.body || !n.attributes) return null;
+  const q = v => (window.CSS && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
+  const parts = Array.from(n.attributes).filter(x => x.name.indexOf('data-') === 0).map(x => '[' + x.name + '="' + q(x.value) + '"]');
+  if (parts.length) return n.tagName.toLowerCase() + parts.join('');
+  return n.id ? '#' + q(n.id) : null;
+}
+function restoreFocus(el, key) {
+  let n = el && el.isConnected ? el : null;
+  if (!n && key) { try { n = document.querySelector(key); } catch (e) { n = null; } }
+  if (n && typeof n.focus === 'function') n.focus();
+}
+// 자동 새로 고침용: 내용이 같으면 건드리지 않고, 다르면 다시 그린 뒤 포커스를 같은 항목으로 되돌림
+function renderKeep(el, html) {
+  if (!el || el._html === html) return;
+  const a = document.activeElement;
+  const key = a && el.contains(a) ? focusKey(a) : null;
+  el.innerHTML = html;
+  el._html = html;
+  if (key) restoreFocus(null, key);
+}
+
+// ===== 메뉴 (오른쪽 클릭·메뉴 버튼 공용) =====
+//   items: [{ key, label, danger, indent }] 또는 { sep: true }. 고르면 onPick(key)
+let menuState = null;
+function closeMenu(refocus) {
+  if (!menuState) return;
+  const st = menuState;
+  menuState = null;
+  st.el.remove();
+  if (st.opener) st.opener.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('pointerdown', menuOutside, true);
+  window.removeEventListener('resize', closeMenuQuiet);
+  window.removeEventListener('scroll', menuScroll, true);
+  if (refocus) restoreFocus(st.returnTo, st.returnKey);
+}
+function closeMenuQuiet() { closeMenu(false); }
+function menuScroll(e) { if (!menuState || !menuState.el.contains(e.target)) closeMenu(false); }
+function menuOutside(e) { if (!e.target.closest('.ctx-menu')) closeMenu(false); }
+
+function openMenu(x, y, opener, items, onPick, label) {
+  closeMenu(false);
+  const returnTo = opener || document.activeElement;
+  const m = document.createElement('div');
+  m.className = 'ctx-menu';
+  m.setAttribute('role', 'menu');
+  if (label) m.setAttribute('aria-label', label);
+  m.innerHTML = items.map((it, i) => it.sep ? '<div role="separator" class="ctx-sep"></div>' :
+    '<button type="button" role="menuitem" tabindex="-1" data-mi="' + i + '"' + (it.danger ? ' class="danger"' : '') +
+    (it.indent ? ' style="padding-left:' + (10 + it.indent * 14) + 'px"' : '') + '>' + esc(it.label) + '</button>').join('');
+  document.body.appendChild(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+  menuState = { el: m, opener: opener, returnTo: returnTo, returnKey: focusKey(returnTo) };
+  if (opener) opener.setAttribute('aria-expanded', 'true');
+  const btns = $$('button', m);
+  if (btns.length) btns[0].focus();
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-mi]');
+    if (!b) return;
+    const it = items[+b.dataset.mi];
+    closeMenu(true);
+    onPick(it.key);
+  });
+  m.addEventListener('keydown', e => {
+    const i = btns.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); btns[(i + 1) % btns.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); btns[(i - 1 + btns.length) % btns.length].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); btns[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); btns[btns.length - 1].focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+    else if (e.key === 'Tab') { e.preventDefault(); closeMenu(true); }
+  });
+  document.addEventListener('pointerdown', menuOutside, true);
+  window.addEventListener('resize', closeMenuQuiet);
+  window.addEventListener('scroll', menuScroll, true);
+}
+function openMenuAt(btn, items, onPick) {
+  const r = btn.getBoundingClientRect();
+  openMenu(r.left, r.bottom + 4, btn, items, onPick, btn.textContent.replace('…', '').trim());
+}
+
+// ===== 확인 창 =====
+// 제목과 확인 버튼에 동작을 적음 ("실시간 보호 끄기"), 처음 포커스는 취소에. 끝나면 포커스를 원래 자리로
+function ask(message, okLabel, danger) {
+  return new Promise(resolve => {
+    const opener = document.activeElement;
+    const key = focusKey(opener);
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ask';
+    dlg.setAttribute('aria-labelledby', 'ask-title');
+    dlg.innerHTML = '<form method="dialog"><h2 id="ask-title">' + esc(okLabel) + '</h2><div class="ask-body">' +
+      String(message).split('\n').map(l => l.trim() ? '<p>' + esc(l) + '</p>' : '').join('') + '</div>' +
+      '<div class="row end"><button type="submit" value="cancel">' + esc(t('ask.cancel')) + '</button>' +
+      '<button type="submit" value="ok" class="' + (danger ? 'danger-solid' : 'primary') + '">' + esc(okLabel) + '</button></div></form>';
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', () => {
+      const ok = dlg.returnValue === 'ok';
+      dlg.remove();
+      restoreFocus(opener, key);
+      resolve(ok);
+    });
+    dlg.showModal();
+    $('button[value="cancel"]', dlg).focus();
+  });
 }
 
 async function guarded(fn) {
@@ -740,7 +884,7 @@ function policyCell(a, link) {
   else if (s.PolicyCompliant) b = '<span class="badge ok">' + esc(t('pol.ok')) + '</span>';
   else b = '<span class="badge warn" title="' + esc((s.PolicyIssues || []).map(issueText).join('\n')) + '">' + esc(t('pol.issue', (s.PolicyIssues || []).length)) + '</span>';
   const name = link
-    ? '<button type="button" class="linkish" data-pol-open="' + esc(a.PolicyId) + '" title="' + esc(t('pcs.pol.edit')) + '">' + esc(a.PolicyName) + '</button>'
+    ? '<button type="button" class="linkish" data-pol-open="' + esc(a.PolicyId) + '" data-for="' + esc(a.Id) + '" title="' + esc(t('pcs.pol.edit')) + '">' + esc(a.PolicyName) + '</button>'
     : '<span>' + esc(a.PolicyName) + '</span>';
   const strict = a.Status && a.Status.PolicyStrict ? '<span class="small muted">' + esc(t('pcs.pol.strict')) + '</span>' : '';
   if (a.PolicyNeedsAgent) b += '<span class="badge warn" title="' + esc(t('pol.needagent.help')) + '">' + esc(t('pol.needagent', a.PolicyNeedsAgent)) + '</span>';
@@ -773,19 +917,20 @@ function renderChrome() {
   document.documentElement.lang = S.lang;
   $('#lang').value = S.lang;
   $('#logout').textContent = t('logout');
-  $('#tabs').innerHTML = TABS.map(k => '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (S.tab === k) + '">' + esc(t('tab.' + k)) + '</button>').join('');
+  $('#tabs').innerHTML = TABS.map(k => '<button type="button" data-tab="' + k + '"' + (S.tab === k ? ' aria-current="page"' : '') + '>' + esc(t('tab.' + k)) + '</button>').join('');
 }
 
 function stopTimer() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
 
-function setTab(tab) {
-  if (S.tab === 'policies' && tab !== 'policies' && S.editDirty && !confirm(t('pol.discard'))) return;
+async function setTab(tab) {
+  if (S.tab === 'policies' && tab !== 'policies' && S.editDirty && !(await ask(t('pol.discard'), t('ask.discard'), true))) return;
   S.tab = tab;
   S.editDirty = false;
   try { history.replaceState(null, '', '#' + tab); } catch (e) { }
   renderChrome();
   stopTimer();
-  closeDrawer();
+  closeDrawer(true);
+  closeMenu(false);
   ({ pcs: showPcs, policies: showPolicies, events: showEvents, enroll: showEnroll, settings: showSettings })[tab]();
 }
 
@@ -798,10 +943,11 @@ async function boot() {
   });
   $('#logout').addEventListener('click', async () => {
     await guarded(() => api('logout', {}));
-    S.csrf = null; stopTimer(); closeDrawer(); showLogin();
+    S.csrf = null; stopTimer(); closeDrawer(true); showLogin();
   });
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#drawer').hidden) closeDrawer(); });
+  // 서랍은 Esc로 닫음 (확인 창·메뉴 안의 Esc는 그쪽이 처리)
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#drawer').hidden && !e.target.closest('dialog, .ctx-menu')) closeDrawer(); });
 
   let s;
   try { s = await api('session'); } catch (e) { $('#main').innerHTML = '<p class="error">' + esc(errMsg(e)) + '</p>'; return; }
@@ -853,86 +999,85 @@ function showLogin() {
   });
 }
 
-// ===== PC 목록 =====
-function durOptions() {
-  return [30, 60, 120, 240, 0].map(m => '<option value="' + m + '">' + esc(durLabel(m)) + '</option>').join('');
-}
 
+// ===== PC 목록 =====
 function showPcs() {
   $('#main').innerHTML =
     '<div class="row"><h1>' + esc(t('pcs.title')) + '</h1><span class="muted" id="pc-count"></span></div><p></p>' +
     '<div class="split pcs-split"><aside>' +
     '<div class="row"><h2 class="spacer">' + esc(t('grp.title')) + '</h2><button type="button" data-grp-new="root">' + esc(t('grp.new')) + '</button></div>' +
+    '<p class="small muted tree-legend">' + esc(t('grp.legend')) + '</p>' +
     '<nav class="tree" id="pc-tree" aria-label="' + esc(t('grp.title')) + '"></nav>' +
     '<div id="grp-edit"></div></aside><div class="pcs-main">' +
     '<div class="chips" id="pc-pol" role="group" aria-label="' + esc(t('col.policy')) + '"></div>' +
     '<div class="toolbar" id="pc-toolbar">' +
+    '<button type="button" class="keep-on menu-btn" id="sel-menu-btn" data-menu="sel" aria-haspopup="menu" aria-expanded="false">' + esc(t('sel.menu')) + '</button>' +
     '<strong id="sel-count"></strong>' +
     '<button type="button" data-bulk="rtp.on">' + esc(t('act.on')) + '</button>' +
-    '<select data-bulk-off aria-label="' + esc(t('act.off')) + '"><option value="">' + esc(t('act.off')) + '</option>' + durOptions() + '</select>' +
+    menuBtn('off', t('act.off')) +
     '<button type="button" data-bulk="quick">' + esc(t('act.quick')) + '</button>' +
     '<button type="button" data-bulk="full">' + esc(t('act.full')) + '</button>' +
     '<button type="button" data-bulk="sigupdate">' + esc(t('act.sig')) + '</button>' +
-    '<button type="button" data-bulk="clean">' + esc(t('act.clean')) + '</button>' +
-    '<button type="button" data-bulk="upgrade">' + esc(t('act.upgrade')) + '</button>' +
-    '<select data-bulk-assign aria-label="' + esc(t('act.assign')) + '"></select>' +
-    '<select data-bulk-group aria-label="' + esc(t('grp.move')) + '"></select>' +
-    '<button type="button" data-bulk="refresh">' + esc(t('act.refresh')) + '</button>' +
-    '<select data-bulk-remove class="danger" aria-label="' + esc(t('act.remove')) + '"><option value="">' + esc(t('act.remove')) + '</option>' +
-    '<option value="unenroll">' + esc(t('d.unenroll')) + '</option><option value="forget">' + esc(t('d.forget')) + '</option></select>' +
-    '</div><div class="table-wrap"><table><thead><tr>' +
-    '<th class="c"><input type="checkbox" id="sel-all" aria-label="all"></th><th>' + esc(t('col.name')) + '</th><th>' + esc(t('col.policy')) + '</th><th>' + esc(t('col.conn')) + '</th><th>' + esc(t('col.rtp')) + '</th>' +
-    '<th>' + esc(t('col.sig')) + '</th><th>' + esc(t('col.scan')) + '</th><th>' + esc(t('col.work')) + '</th>' +
+    menuBtn('assign', t('act.assign')) + menuBtn('group', t('grp.move')) + menuBtn('more', t('act.more')) +
+    '</div><div class="table-wrap" id="pc-table"><table><thead><tr id="pc-head">' + pcHead() +
     '</tr></thead><tbody id="pc-body"></tbody></table></div></div></div>';
 
   const tb = $('#pc-toolbar');
-  tb.addEventListener('click', e => {
+  tb.addEventListener('click', async e => {
+    const mb = e.target.closest('[data-menu]');
+    if (mb && mb.id !== 'sel-menu-btn') { openPcMenu(mb, mb.dataset.menu, () => Array.from(S.selected)); return; }
     const b = e.target.closest('[data-bulk]');
     if (!b) return;
     const ids = Array.from(S.selected);
     const k = b.dataset.bulk;
     if (k === 'rtp.on') sendCmd(ids, { Type: 'rtp.on' });
     else if (k === 'quick') sendCmd(ids, { Type: 'scan', ScanType: 'quick' });
-    else if (k === 'full') { if (confirm(t('confirm.full', ids.length))) sendCmd(ids, { Type: 'scan', ScanType: 'full' }); }
-    else if (k === 'clean') { if (confirm(t('confirm.clean', ids.length))) sendCmd(ids, { Type: 'threat.clean' }); }
-    else if (k === 'upgrade') { if (confirm(t('confirm.upgrade', ids.length))) upgradeAgents(ids); }
+    else if (k === 'full') { if (await ask(t('confirm.full', ids.length), t('ask.full'))) sendCmd(ids, { Type: 'scan', ScanType: 'full' }); }
     else sendCmd(ids, { Type: k });
-  });
-  $('[data-bulk-off]', tb).addEventListener('change', e => {
-    const v = e.target.value;
-    e.target.value = '';
-    if (v === '') return;
-    const ids = Array.from(S.selected);
-    if (confirmOff(ids.length, +v)) sendCmd(ids, { Type: 'rtp.off', Minutes: +v });
-  });
-  $('[data-bulk-assign]', tb).addEventListener('change', e => {
-    const v = e.target.value;
-    e.target.value = '';
-    if (v === '') return;
-    assignPolicy(Array.from(S.selected), v);
-  });
-  $('[data-bulk-remove]', tb).addEventListener('change', e => {
-    const v = e.target.value;
-    e.target.value = '';
-    if (v) removePcs(Array.from(S.selected), v);
-  });
-  $('[data-bulk-group]', tb).addEventListener('change', e => {
-    const v = e.target.value;
-    e.target.value = '';
-    if (v === '') return;
-    moveToGroup(Array.from(S.selected), v === '~' ? '' : v);
   });
   // 그룹 나무: 고르기·새 그룹
   $('.pcs-split > aside').addEventListener('click', e => {
+    const tg = e.target.closest('[data-tog]');
+    if (tg) { toggleTree(tg.dataset.tog); return; }
     const n = e.target.closest('[data-grp]');
     if (n) { selectGroup(n.dataset.grp); return; }
     const c = e.target.closest('[data-grp-new]');
     if (c) newGroup(c.dataset.grpNew === 'root' ? '' : S.pcGroup);
   });
-  $('#sel-all').addEventListener('change', e => {
-    if (!S.ov) return;
+  $('#pc-head').addEventListener('change', e => {
+    if (e.target.id !== 'sel-all' || !S.ov) return;
     S.selected = e.target.checked ? new Set(visibleAgents().map(a => a.Id)) : new Set();
     renderPcBody();
+  });
+  $('#pc-head').addEventListener('click', e => {
+    const b = e.target.closest('[data-sort]');
+    if (!b) return;
+    const k = b.dataset.sort;
+    S.pcSort = S.pcSort.key === k ? { key: k, dir: -S.pcSort.dir } : { key: k, dir: 1 };
+    try { localStorage.setItem('pd.pcSort', JSON.stringify(S.pcSort)); } catch (x) { }
+    renderKeep($('#pc-head'), pcHead());
+    renderPcBody();
+  });
+  // 선택 메뉴: 오른쪽 클릭(키보드의 메뉴 키 포함) 또는 "선택…" 버튼
+  $('#pc-table').addEventListener('contextmenu', e => {
+    if (!S.ov || !S.ov.Agents.length) return;
+    e.preventDefault();
+    let x = e.clientX, y = e.clientY;
+    if (!x && !y && document.activeElement) { const r = document.activeElement.getBoundingClientRect(); x = r.left; y = r.bottom + 4; }
+    openSelMenu(x, y, null);
+  });
+  $('#sel-menu-btn').addEventListener('click', e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    openSelMenu(r.left, r.bottom + 4, e.currentTarget);
+  });
+  // 거른 결과가 비었을 때 "모든 PC 보기"
+  $('#pc-body').addEventListener('click', e => {
+    if (!e.target.closest('[data-clear-filter]')) return;
+    S.pcGroup = ''; S.pcPol = '';
+    renderGroupEditor();
+    renderPcBody();
+    const all = $('#pc-tree [data-grp=""]');
+    if (all) all.focus();
   });
   $('#pc-pol').addEventListener('click', e => {
     const b = e.target.closest('[data-polf]');
@@ -960,8 +1105,42 @@ function showPcs() {
   S.timer = setInterval(refreshPcs, 3000);
 }
 
+function menuBtn(kind, label) {
+  return '<button type="button" class="menu-btn" data-menu="' + kind + '" aria-haspopup="menu" aria-expanded="false">' + esc(label) + '</button>';
+}
+
+// 일괄 작업 막대와 PC 자세히가 함께 쓰는 메뉴. ids()는 고를 때의 대상 PC
+function openPcMenu(btn, kind, ids) {
+  let items;
+  if (kind === 'off') items = [30, 60, 120, 240, 0].map(m => ({ key: String(m), label: durLabel(m) }));
+  else if (kind === 'assign') items = [{ key: '~', label: t('act.assign.inherit') }, { key: '-', label: t('act.assign.none') }]
+    .concat(((S.ov && S.ov.Policies) || []).map(p => ({ key: p.Id, label: p.Name })));
+  else if (kind === 'group') items = [{ key: '~', label: t('grp.none') }].concat(groupTree().map(x => ({ key: x.g.Id, label: x.g.Name, indent: x.d })));
+  else if (kind === 'more') items = [{ key: 'clean', label: t('act.clean') }, { key: 'upgrade', label: t('act.upgrade') }, { key: 'refresh', label: t('act.refresh') },
+    { sep: true }, { key: 'unenroll', label: t('d.unenroll'), danger: true }, { key: 'forget', label: t('d.forget'), danger: true }];
+  else return;
+  openMenu(0, 0, btn, items, async k => {
+    const list = ids();
+    if (!list.length) return;
+    if (kind === 'off') { if (await confirmOff(list.length, +k)) sendCmd(list, { Type: 'rtp.off', Minutes: +k }); }
+    else if (kind === 'assign') assignPolicy(list, k);
+    else if (kind === 'group') { await moveToGroup(list, k === '~' ? '' : k); if (S.detailId) refreshDetail(); }
+    else if (k === 'clean') { if (await ask(t('confirm.clean', list.length), t('ask.clean'))) sendCmd(list, { Type: 'threat.clean' }); }
+    else if (k === 'upgrade') { if (await ask(t('confirm.upgrade', list.length), t('act.upgrade'))) upgradeAgents(list); }
+    else if (k === 'refresh') sendCmd(list, { Type: 'refresh' });
+    else if (k === 'unenroll' || k === 'forget') removePcs(list, k);
+  }, btn.textContent.replace('…', '').trim());
+  // 버튼 바로 아래에
+  const r = btn.getBoundingClientRect(), m = menuState && menuState.el;
+  if (m) {
+    const mr = m.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - mr.width - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(r.bottom + 4, window.innerHeight - mr.height - 8)) + 'px';
+  }
+}
+
 function confirmOff(n, min) {
-  return confirm(min ? t('confirm.off', n, durLabel(min)) : t('confirm.off.0', n));
+  return ask(min ? t('confirm.off', n, durLabel(min)) : t('confirm.off.0', n), t('ask.off'), true);
 }
 
 async function refreshPcs() {
@@ -972,13 +1151,6 @@ async function refreshPcs() {
   if (S.detailId) refreshDetail();
 }
 
-// 값: '~' = 그룹 정책 따르기, '-' = 정책 없음, 그 밖 = 정책 ID
-function policyAssignOptions() {
-  const pols = (S.ov && S.ov.Policies) || [];
-  return '<option value="">' + esc(t('act.assign')) + '</option><option value="~">' + esc(t('act.assign.inherit')) + '</option>' +
-    '<option value="-">' + esc(t('act.assign.none')) + '</option>' +
-    pols.map(p => '<option value="' + esc(p.Id) + '">' + esc(p.Name) + '</option>').join('');
-}
 
 // ----- 그룹 -----
 function groupsList() { return (S.ov && S.ov.Groups) || []; }
@@ -1034,13 +1206,97 @@ function renderGroupTree() {
   const agents = S.ov.Agents;
   const pols = {};
   (S.ov.Policies || []).forEach(p => { pols[p.Id] = p.Name; });
-  const node = (id, label, n, d, tag) => '<button type="button" data-grp="' + esc(id) + '" aria-current="' + ((S.pcGroup || '') === id) + '" style="padding-left:' + (10 + d * 16) + 'px">' +
-    '<span class="tname">' + esc(label) + (tag || '') + '</span><span class="n">' + n + '</span></button>';
-  const pol = g => g.PolicyId === '-' ? ' <span class="tpol none">' + esc(t('pol.none')) + '</span>'
-    : g.PolicyId ? ' <span class="tpol">' + esc(pols[g.PolicyId] || '?') + '</span>' : '';
-  el.innerHTML = node('', t('pcs.pol.all'), agents.length, 0) +
-    groupTree().map(x => { const sub = groupSubtree(x.g.Id); return node(x.g.Id, x.g.Name, agents.filter(a => a.GroupId && sub.has(a.GroupId)).length, x.d, pol(x.g)); }).join('') +
-    node('~', t('grp.none'), agents.filter(a => !a.GroupId).length, 0);
+  const hasKids = {};
+  groupsList().forEach(g => { if (g.ParentId) hasKids[g.ParentId] = true; });
+  // 고른 그룹이 보이도록 위 그룹은 펼침
+  for (let g = groupById(S.pcGroup), i = 0; g && g.ParentId && i < 64; g = groupById(g.ParentId), i++) S.treeClosed.delete(g.ParentId);
+  // 대수는 "온라인/전체" (위의 안내 문구와 버튼 이름으로도 전달 — 색에만 기대지 않음)
+  const node = (id, label, list, d, polName, kids) => {
+    const closed = S.treeClosed.has(id);
+    const on = list.filter(a => a.Online).length;
+    const tog = kids
+      ? '<button type="button" class="ttog" data-tog="' + esc(id) + '" aria-expanded="' + !closed + '" aria-label="' + esc(t('tree.toggle', label)) + '">' + (closed ? '▸' : '▾') + '</button>'
+      : '<span class="ttog-sp" aria-hidden="true"></span>';
+    const tag = polName == null ? '' : ' <span class="tpol' + (polName === false ? ' none' : '') + '">' + esc(polName === false ? t('pol.none') : polName) + '</span>';
+    const name = label + (polName ? ' (' + polName + ')' : polName === false ? ' (' + t('pol.none') + ')' : '') + ', ' + t('grp.count.title', on, list.length);
+    return '<div class="tnode" style="padding-left:' + (d * 16) + 'px">' + tog +
+      '<button type="button" class="tsel" data-grp="' + esc(id) + '"' + ((S.pcGroup || '') === id ? ' aria-current="true"' : '') + ' title="' + esc(label) + '" aria-label="' + esc(name) + '">' +
+      '<span class="tname">' + esc(label) + tag + '</span><span class="n" aria-hidden="true"><span class="on">' + on + '</span>/' + list.length + '</span></button></div>';
+  };
+  const pol = g => g.PolicyId === '-' ? false : g.PolicyId ? (pols[g.PolicyId] || '?') : null;
+  // 접힌 그룹의 하위 그룹은 건너뜀
+  let skipBelow = -1;
+  const rows = [];
+  groupTree().forEach(x => {
+    if (skipBelow >= 0 && x.d > skipBelow) return;
+    skipBelow = -1;
+    const sub = groupSubtree(x.g.Id);
+    rows.push(node(x.g.Id, x.g.Name, agents.filter(a => a.GroupId && sub.has(a.GroupId)), x.d, pol(x.g), hasKids[x.g.Id]));
+    if (hasKids[x.g.Id] && S.treeClosed.has(x.g.Id)) skipBelow = x.d;
+  });
+  renderKeep(el, node('', t('pcs.pol.all'), agents, 0) + rows.join('') + node('~', t('grp.none'), agents.filter(a => !a.GroupId), 0));
+}
+
+function toggleTree(id) {
+  if (S.treeClosed.has(id)) S.treeClosed.delete(id); else S.treeClosed.add(id);
+  try { localStorage.setItem('pd.treeClosed', JSON.stringify(Array.from(S.treeClosed))); } catch (x) { }
+  renderGroupTree();
+}
+
+// ----- PC 표 정렬 -----
+const PC_COLS = [['name', 'col.name'], ['policy', 'col.policy'], ['conn', 'col.conn'], ['rtp', 'col.rtp'], ['sig', 'col.sig'], ['scan', 'col.scan'], ['work', 'col.work']];
+
+function pcHead() {
+  return '<th class="c"><input type="checkbox" id="sel-all" aria-label="' + esc(t('sel.all')) + '"></th>' + PC_COLS.map(c => {
+    const on = S.pcSort.key === c[0];
+    return '<th' + (on ? ' aria-sort="' + (S.pcSort.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" class="th-sort" data-sort="' + c[0] + '">' +
+      esc(t(c[1])) + '<span class="sort-ind" aria-hidden="true">' + (on ? (S.pcSort.dir > 0 ? '▲' : '▼') : '') + '</span></button></th>';
+  }).join('');
+}
+
+// 오름차순 기준: 이름 가나다(숫자는 크기순), 정책 이름, 연결(온라인 먼저 → 최근 접속), 실시간 보호(꺼짐 먼저),
+//   보호 업데이트(최신 먼저), 마지막 검사(최근 먼저), 진행(문제 많은 PC 먼저). 같으면 이름순
+function sortAgents(list, pending) {
+  const k = S.pcSort.key, d = S.pcSort.dir;
+  const byName = (a, b) => (a.Name || '').localeCompare(b.Name || '', S.lang, { numeric: true, sensitivity: 'base' });
+  const val = a => {
+    const s = a.Status || {};
+    switch (k) {
+      case 'policy': return a.PolicyName || '￿';
+      case 'conn': return a.Online ? -1e15 : -(a.LastSeen || 0);
+      case 'rtp': return s.Rtp === 'off' ? 0 : s.Rtp === 'on' ? 2 : 1;
+      case 'sig': return s.SigAgeDays != null ? s.SigAgeDays : 1e9;
+      case 'scan': return -Math.max(s.QuickScanEnd || 0, s.FullScanEnd || 0);
+      case 'work': return -((s.Iocs || []).length * 10000 + (s.RiskyExcl || []).length * 1000 + activeThreats(s) * 100 +
+        (s.Busy ? 10 : 0) + ((pending[a.Id] || []).length) + (a.UpdateRequested ? 1 : 0));
+      default: return 0;
+    }
+  };
+  return list.slice().sort((a, b) => {
+    if (k === 'name') return d * byName(a, b);
+    const va = val(a), vb = val(b);
+    const c = typeof va === 'string' ? va.localeCompare(vb, S.lang, { numeric: true, sensitivity: 'base' }) : va - vb;
+    return c !== 0 ? d * c : byName(a, b);
+  });
+}
+
+// ----- 선택 메뉴 (오른쪽 클릭·"선택…") — 보이는 PC(그룹·정책 거르기 적용)에만 -----
+function applySelection(kind) {
+  const vis = visibleAgents();
+  if (kind === 'online') S.selected = new Set(vis.filter(a => a.Online).map(a => a.Id));
+  else if (kind === 'offline') S.selected = new Set(vis.filter(a => !a.Online).map(a => a.Id));
+  else if (kind === 'all') S.selected = new Set(vis.map(a => a.Id));
+  else if (kind === 'none') S.selected = new Set();
+  else if (kind === 'invert') S.selected = new Set(vis.filter(a => !S.selected.has(a.Id)).map(a => a.Id));
+  renderPcBody();
+}
+
+function openSelMenu(x, y, opener) {
+  const vis = visibleAgents();
+  const on = vis.filter(a => a.Online).length;
+  const items = [{ key: 'online', label: t('sel.online') + ' (' + on + ')' }, { key: 'offline', label: t('sel.offline') + ' (' + (vis.length - on) + ')' },
+    { key: 'all', label: t('sel.all') + ' (' + vis.length + ')' }, { key: 'none', label: t('sel.none') }, { key: 'invert', label: t('sel.invert') }];
+  openMenu(x, y, opener, items, applySelection, t('sel.menu').replace('…', ''));
 }
 
 function selectGroup(id) {
@@ -1085,7 +1341,7 @@ function renderGroupEditor() {
     });
   });
   $('#g-del').addEventListener('click', async () => {
-    if (!confirm(t('grp.delete.confirm', groupPath(g.Id)))) return;
+    if (!(await ask(t('grp.delete.confirm', groupPath(g.Id)), t('ask.grp.delete'), true))) return;
     await guarded(async () => {
       await api('group/delete', { Id: g.Id });
       S.pcGroup = g.ParentId || '';
@@ -1108,7 +1364,7 @@ async function newGroup(parentId) {
 
 async function moveToGroup(ids, gid) {
   if (!ids.length) return;
-  if (!confirm(t('grp.move.confirm', ids.length, gid ? groupPath(gid) : t('grp.none')))) return;
+  if (!(await ask(t('grp.move.confirm', ids.length, gid ? groupPath(gid) : t('grp.none')), t('ask.move')))) return;
   await guarded(async () => { await api('group/move', { AgentIds: ids, GroupId: gid }); toast(t('saved')); refreshPcs(); });
 }
 
@@ -1120,9 +1376,9 @@ function renderPolicyChips() {
   const chip = (id, label, n, cls) => '<button type="button" class="chip' + (cls ? ' ' + cls : '') + '" data-polf="' + esc(id) + '" aria-pressed="' + ((S.pcPol || '') === id) + '">' +
     esc(label) + ' <span class="n">' + n + '</span></button>';
   const none = agents.filter(a => !a.PolicyId).length;
-  el.innerHTML = chip('', t('pcs.pol.all'), agents.length) +
+  renderKeep(el, chip('', t('pcs.pol.all'), agents.length) +
     pols.map(p => chip(p.Id, p.Name, agents.filter(a => a.PolicyId === p.Id).length)).join('') +
-    chip('-', t('pol.none'), none, none ? 'muted' : '');
+    chip('-', t('pol.none'), none, none ? 'muted' : ''));
 }
 
 function renderPcBody() {
@@ -1133,22 +1389,23 @@ function renderPcBody() {
   $('#pc-count').textContent = t('pcs.count', ov.Agents.length, online);
   renderGroupTree();
   renderPolicyChips();
-  const bg = $('[data-bulk-group]');
-  if (bg && document.activeElement !== bg) bg.innerHTML = '<option value="">' + esc(t('grp.move')) + '</option><option value="~">' + esc(t('grp.none')) + '</option>' + groupOptions(null);
   const shown = visibleAgents();
   const n = S.selected.size;
   $('#sel-count').textContent = n ? t('pcs.sel', n) : t('pcs.selnone');
-  $$('#pc-toolbar button, #pc-toolbar select').forEach(el => { el.disabled = n === 0; });
-  const as = $('[data-bulk-assign]');
-  if (as && document.activeElement !== as) as.innerHTML = policyAssignOptions();
+  $$('#pc-toolbar button:not(.keep-on), #pc-toolbar select').forEach(el => { el.disabled = n === 0; });
   const all = $('#sel-all');
   const nShownSel = shown.filter(a => S.selected.has(a.Id)).length;
   all.checked = nShownSel > 0 && nShownSel === shown.length;
   all.indeterminate = nShownSel > 0 && nShownSel < shown.length;
 
-  if (!ov.Agents.length) { $('#pc-body').innerHTML = '<tr><td colspan="8" class="empty">' + esc(t('pcs.empty')) + '</td></tr>'; return; }
-  if (!shown.length) { $('#pc-body').innerHTML = '<tr><td colspan="8" class="empty">' + esc(t(S.pcPol ? 'pcs.pol.empty' : 'grp.empty')) + '</td></tr>'; return; }
-  $('#pc-body').innerHTML = shown.map(a => {
+  const body = $('#pc-body');
+  if (!ov.Agents.length) { renderKeep(body, '<tr><td colspan="8" class="empty">' + esc(t('pcs.empty')) + '</td></tr>'); return; }
+  if (!shown.length) {
+    renderKeep(body, '<tr><td colspan="8" class="empty"><p>' + esc(t(S.pcPol ? 'pcs.pol.empty' : 'grp.empty')) + '</p>' +
+      '<button type="button" data-clear-filter>' + esc(t('pcs.filter.clear')) + '</button></td></tr>');
+    return;
+  }
+  renderKeep(body, sortAgents(shown, ov.Pending || {}).map(a => {
     const sel = S.selected.has(a.Id);
     const s = a.Status || {};
     const sub = [a.Hostname && a.Hostname !== a.Name ? a.Hostname : null, a.Ip].filter(Boolean).join(' · ');
@@ -1159,7 +1416,7 @@ function renderPcBody() {
       '<td>' + policyCell(a, true) + '</td>' +
       '<td>' + connCell(a, now) + '</td><td>' + rtpCell(a, now) + '</td><td>' + sigCell(a) + '</td><td>' + scanCell(a) + '</td>' +
       '<td>' + workCell(a, ov.Pending || {}) + '</td></tr>';
-  }).join('');
+  }).join(''));
 }
 
 async function sendCmd(ids, cmd) {
@@ -1180,7 +1437,7 @@ async function removePcs(ids, mode) {
   let msg;
   if (mode === 'unenroll') msg = t('bulk.unenroll.confirm', ids.length) + (offline ? '\n\n' + t('bulk.unenroll.offline', offline) : '');
   else msg = t('bulk.forget.confirm', ids.length);
-  if (!confirm(msg)) return;
+  if (!(await ask(msg, t(mode === 'unenroll' ? 'ask.unenroll' : 'ask.forget', ids.length), true))) return;
   await guarded(async () => {
     const r = await api('agent/delete', { Ids: ids, Mode: mode });
     if (mode === 'forget') { ids.forEach(id => S.selected.delete(id)); toast(t('bulk.forget.done', r.Count)); }
@@ -1201,7 +1458,7 @@ async function assignPolicy(ids, v) {
   if (!ids.length) return;
   const pol = ((S.ov && S.ov.Policies) || []).find(p => p.Id === v);
   const msg = v === '~' ? t('confirm.inherit', ids.length) : v === '-' ? t('confirm.unassign', ids.length) : t('confirm.assign', ids.length, pol ? pol.Name : '');
-  if (!confirm(msg)) return;
+  if (!(await ask(msg, t(v === '~' ? 'ask.inherit' : v === '-' ? 'ask.unassign' : 'ask.assign')))) return;
   await guarded(async () => {
     await api('assign', { AgentIds: ids, PolicyId: v === '~' ? '' : v });
     toast(t('saved'));
@@ -1210,14 +1467,28 @@ async function assignPolicy(ids, v) {
 }
 
 // ===== PC 자세히 (서랍) =====
-function closeDrawer() {
+// quiet = 탭을 바꾸거나 로그아웃할 때 (포커스를 돌려주지 않고 탭 타이머도 건드리지 않음)
+function closeDrawer(quiet) {
+  const wasOpen = !!S.detailId;
   S.detailId = null; S.detail = null;
   const d = $('#drawer');
   d.hidden = true;
   d.innerHTML = '';
+  if (!wasOpen || quiet) return;
+  if (S.tab !== 'pcs') resumeTabTimer();
+  const r = S.drawerReturn;
+  S.drawerReturn = null;
+  if (r) restoreFocus(r.el, r.key);
+}
+
+function resumeTabTimer() {
+  stopTimer();
+  if (S.tab === 'pcs') S.timer = setInterval(refreshPcs, 3000);
+  else if (S.tab === 'events') S.timer = setInterval(refreshEvents, 5000);
 }
 
 function openDrawer(id) {
+  if (!S.detailId) { const a = document.activeElement; S.drawerReturn = { el: a, key: focusKey(a) }; }
   S.detailId = id;
   S.detail = null;
   const d = $('#drawer');
@@ -1228,12 +1499,11 @@ function openDrawer(id) {
     '<section><h3>' + esc(t('d.status')) + '</h3><dl class="kv" id="d-status"></dl></section>' +
     '<section><h3>' + esc(t('d.actions')) + '</h3><div class="section-actions">' +
     '<button type="button" data-d="rtp.on">' + esc(t('act.on')) + '</button>' +
-    '<select data-d-off aria-label="' + esc(t('act.off')) + '"><option value="">' + esc(t('act.off')) + '</option>' + durOptions() + '</select>' +
+    menuBtn('off', t('act.off')) +
     '<button type="button" data-d="quick">' + esc(t('act.quick')) + '</button><button type="button" data-d="full">' + esc(t('act.full')) + '</button>' +
     '<button type="button" data-d="sigupdate">' + esc(t('act.sig')) + '</button><button type="button" data-d="refresh">' + esc(t('act.refresh')) + '</button>' +
     '<button type="button" data-d="clean">' + esc(t('act.clean')) + '</button><button type="button" data-d="offline">' + esc(t('act.offline')) + '</button>' +
-    '<select data-d-assign aria-label="' + esc(t('act.assign')) + '"></select>' +
-    '<select data-d-group aria-label="' + esc(t('grp.move')) + '"></select></div>' +
+    menuBtn('assign', t('act.assign')) + menuBtn('group', t('grp.move')) + '</div>' +
     '<form class="row" id="d-custom"><input type="text" id="d-custom-path" placeholder="' + esc(t('d.custom.ph')) + '" aria-label="' + esc(t('act.custom')) + '"><button type="submit">' + esc(t('act.custom')) + '</button></form></section>' +
     '<section><h3>' + esc(t('d.excl')) + '</h3><div id="d-excl"></div>' +
     '<form id="d-excl-add"><p></p><div class="row"><select id="d-excl-kind" aria-label="kind">' +
@@ -1253,18 +1523,6 @@ function openDrawer(id) {
     '<p><button type="button" class="danger" data-d="forget">' + esc(t('d.forget')) + '</button><br><span class="small muted">' + esc(t('d.forget.help')) + '</span></p></section>';
 
   d.addEventListener('click', onDrawerClick);
-  $('[data-d-off]', d).addEventListener('change', e => {
-    const v = e.target.value; e.target.value = '';
-    if (v !== '' && confirmOff(1, +v)) sendCmd([S.detailId], { Type: 'rtp.off', Minutes: +v });
-  });
-  $('[data-d-assign]', d).addEventListener('change', e => {
-    const v = e.target.value; e.target.value = '';
-    if (v !== '') assignPolicy([S.detailId], v);
-  });
-  $('[data-d-group]', d).addEventListener('change', e => {
-    const v = e.target.value; e.target.value = '';
-    if (v !== '') moveToGroup([S.detailId], v === '~' ? '' : v).then(() => refreshDetail());
-  });
   $('#d-custom', d).addEventListener('submit', e => {
     e.preventDefault();
     const p = $('#d-custom-path').value.trim();
@@ -1286,11 +1544,13 @@ function openDrawer(id) {
 }
 
 async function onDrawerClick(e) {
+  const mb = e.target.closest('[data-menu]');
+  if (mb) { const one = S.detailId; openPcMenu(mb, mb.dataset.menu, () => (one ? [one] : [])); return; }
   const b = e.target.closest('[data-d]');
   if (!b) return;
   const id = S.detailId, a = S.detail && S.detail.Agent;
   switch (b.dataset.d) {
-    case 'close': closeDrawer(); if (S.tab !== 'pcs') setTab(S.tab); break;
+    case 'close': closeDrawer(); break;
     case 'rename': {
       if (!a) return;
       const n = prompt(t('d.rename.prompt'), a.Name);
@@ -1300,23 +1560,23 @@ async function onDrawerClick(e) {
     }
     case 'rtp.on': sendCmd([id], { Type: 'rtp.on' }); break;
     case 'quick': sendCmd([id], { Type: 'scan', ScanType: 'quick' }); break;
-    case 'full': if (confirm(t('confirm.full', 1))) sendCmd([id], { Type: 'scan', ScanType: 'full' }); break;
+    case 'full': if (await ask(t('confirm.full', 1), t('ask.full'))) sendCmd([id], { Type: 'scan', ScanType: 'full' }); break;
     case 'sigupdate': case 'refresh': sendCmd([id], { Type: b.dataset.d }); break;
-    case 'clean': if (confirm(t('confirm.clean', 1))) sendCmd([id], { Type: 'threat.clean' }); break;
-    case 'offline': if (a && confirm(t('confirm.offline', a.Name))) sendCmd([id], { Type: 'scan.offline' }); break;
+    case 'clean': if (await ask(t('confirm.clean', 1), t('ask.clean'))) sendCmd([id], { Type: 'threat.clean' }); break;
+    case 'offline': if (a && await ask(t('confirm.offline', a.Name), t('ask.offline'), true)) sendCmd([id], { Type: 'scan.offline' }); break;
     case 'restore': {
       const th = ((a && a.Status && a.Status.Threats) || [])[+b.dataset.i];
-      if (th && confirm(t('d.restore.confirm', th.Name || '', (th.Resources || []).map(resText).join('\n')))) sendCmd([id], { Type: 'threat.restore', Value: th.Name });
+      if (th && await ask(t('d.restore.confirm', th.Name || '', (th.Resources || []).map(resText).join('\n')), t('ask.restore'), true)) sendCmd([id], { Type: 'threat.restore', Value: th.Name });
       break;
     }
     case 'excl-remove':
-      if (confirm(t('d.excl.confirm', exclLabel(b.dataset.kind, b.dataset.value)))) sendCmd([id], { Type: 'excl.remove', Kind: b.dataset.kind, Value: b.dataset.value });
+      if (await ask(t('d.excl.confirm', exclLabel(b.dataset.kind, b.dataset.value)), t('ask.excl.remove'), true)) sendCmd([id], { Type: 'excl.remove', Kind: b.dataset.kind, Value: b.dataset.value });
       break;
     case 'unenroll':
-      if (a && confirm(t('d.unenroll.confirm', a.Name))) await guarded(async () => { await api('agent/delete', { Id: id, Mode: 'unenroll' }); toast(t('sent', 1)); refreshDetail(); });
+      if (a && await ask(t('d.unenroll.confirm', a.Name), t('ask.unenroll', 1), true)) await guarded(async () => { await api('agent/delete', { Id: id, Mode: 'unenroll' }); toast(t('sent', 1)); refreshDetail(); });
       break;
     case 'forget':
-      if (a && confirm(t('d.forget.confirm', a.Name))) await guarded(async () => { await api('agent/delete', { Id: id, Mode: 'forget' }); closeDrawer(); if (S.tab === 'pcs') refreshPcs(); });
+      if (a && await ask(t('d.forget.confirm', a.Name), t('ask.forget', 1), true)) await guarded(async () => { await api('agent/delete', { Id: id, Mode: 'forget' }); closeDrawer(); if (S.tab === 'pcs') refreshPcs(); });
       break;
   }
 }
@@ -1337,19 +1597,13 @@ function kv(k, v) { return '<dt>' + esc(t(k)) + '</dt><dd>' + v + '</dd>'; }
 function renderDetail() {
   const r = S.detail, a = r.Agent, s = a.Status || {}, now = r.Now;
   $('#d-title').textContent = a.Name;
-  const as = $('[data-d-assign]');
-  if (as && document.activeElement !== as) {
-    as.innerHTML = policyAssignOptions();
-  }
-  const dg = $('[data-d-group]');
-  if (dg && document.activeElement !== dg) dg.innerHTML = '<option value="">' + esc(t('grp.move')) + '</option><option value="~">' + esc(t('grp.none')) + '</option>' + groupOptions(null);
   let pol = esc(a.PolicyName || t('pol.none'));
   if (a.PolicyId) {
     pol = '<div class="stack">' + policyCell(a) + (s.PolicyApplied ? '<span class="small muted">' + esc(t('d.policy.applied', fmtTime(s.PolicyApplied))) + '</span>' : '') + '</div>';
     if (a.PolicyId) pol += '<span class="small">' + esc(t('pol.strict.state')) + ' <span class="badge ' + (s.PolicyStrict ? 'ok' : '') + '">' + esc(t(s.PolicyStrict ? 'prot.on' : 'prot.off')) + '</span></span>';
     if (s.PolicyIssues && s.PolicyIssues.length) pol += '<ul class="issues">' + s.PolicyIssues.map(i => '<li>' + esc(issueText(i)) + '</li>').join('') + '</ul>';
   }
-  $('#d-status').innerHTML =
+  renderKeep($('#d-status'),
     kv('col.conn', connCell(a, now) + (a.Online ? '' : '')) +
     kv('d.rtp', rtpCell(a, now)) +
     kv('d.sig', s.SigVersion ? '<span class="mono">' + esc(s.SigVersion) + '</span> · ' + esc(sigAge(s)) + (s.SigUpdated ? ' <span class="muted small">(' + esc(fmtFull(s.SigUpdated)) + ')</span>' : '') : '—') +
@@ -1368,7 +1622,7 @@ function renderDetail() {
     kv('d.os', esc((s.OsName || '—') + (s.OsBuild ? ' (' + s.OsBuild + ')' : ''))) +
     kv('d.user', esc(s.User || '—')) +
     kv('d.ip', esc([a.Ip].concat((s.Ips || []).filter(x => x !== a.Ip)).filter(Boolean).join(', '))) +
-    kv('d.agent', esc((a.AgentVersion || '') + ' · ' + t('d.enrolled') + ' ' + fmtTime(a.Enrolled) + ' · ' + t('d.lastseen') + ' ' + fmtTime(a.LastSeen)));
+    kv('d.agent', esc((a.AgentVersion || '') + ' · ' + t('d.enrolled') + ' ' + fmtTime(a.Enrolled) + ' · ' + t('d.lastseen') + ' ' + fmtTime(a.LastSeen))));
 
   // 제외
   let ex = '';
@@ -1395,11 +1649,11 @@ function renderDetail() {
     };
     ex += group('Paths', 'd.excl.paths', s.ExclPaths) + group('Processes', 'd.excl.procs', s.ExclProcesses) + group('Extensions', 'd.excl.exts', s.ExclExtensions);
   }
-  $('#d-excl').innerHTML = ex;
+  renderKeep($('#d-excl'), ex);
 
   // 위협
   const th = s.Threats || [];
-  $('#d-threats').innerHTML = !a.Status ? '' : !th.length ? '<p class="muted small">' + esc(t('d.threats.none')) + '</p>' :
+  renderKeep($('#d-threats'), !a.Status ? '' : !th.length ? '<p class="muted small">' + esc(t('d.threats.none')) + '</p>' :
     '<div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.threat')) + '</th><th>' + esc(t('col.sev')) + '</th><th>' + esc(t('col.tstatus')) + '</th><th></th></tr></thead><tbody>' +
     th.map((x, i) =>
       '<tr><td class="nowrap">' + esc(fmtTime(x.Detected)) + '</td>' +
@@ -1408,41 +1662,41 @@ function renderDetail() {
       '<td>' + sevBadge(x.Severity) + '</td>' +
       '<td class="nowrap"><span class="badge ' + (x.Active ? 'bad' : x.Status === 2 || x.Status === 3 || x.Status === 4 ? 'ok' : '') + '">' + esc(tstText(x.Status)) + '</span></td>' +
       '<td>' + (x.Status === 3 && x.Name ? '<button type="button" data-d="restore" data-i="' + i + '">' + esc(t('d.restore')) + '</button>' : '') + '</td></tr>').join('') +
-    '</tbody></table></div>';
+    '</tbody></table></div>');
 
   // 보호 설정
   const onOff = v => v == null ? '—' : esc(t(v ? 'prot.on' : 'prot.off'));
   const asr = s.Asr || [];
-  $('#d-prot').innerHTML = !a.Status ? '' :
+  renderKeep($('#d-prot'), !a.Status ? '' :
     kv('prot.pua', esc(modeText(s.Pua))) +
     kv('prot.cfa', esc(modeText(s.Cfa))) +
     kv('prot.apps', (s.CfaApps || []).length ? (s.CfaApps || []).map(x => '<span class="mono small">' + esc(x) + '</span>').join('<br>') : esc(t('prot.none'))) +
     kv('prot.net', esc(modeText(s.NetProtect))) +
     kv('prot.cpu', s.CpuLoad == null ? '—' : esc(s.CpuLoad + '%')) +
     kv('prot.rem', onOff(s.RemovableScan)) +
-    kv('prot.asr', asr.length ? asr.map(r => '<span class="small">' + esc(asrName(r.Id)) + ' — <strong>' + esc(modeText(r.Action)) + '</strong></span>').join('<br>') : esc(t('prot.none')));
+    kv('prot.asr', asr.length ? asr.map(r => '<span class="small">' + esc(asrName(r.Id)) + ' — <strong>' + esc(modeText(r.Action)) + '</strong></span>').join('<br>') : esc(t('prot.none'))));
 
-  $('#d-cmds').innerHTML = r.Commands.length ? r.Commands.map(c =>
+  renderKeep($('#d-cmds'), r.Commands.length ? r.Commands.map(c =>
     '<tr><td class="nowrap">' + esc(fmtTime(c.Created)) + '</td><td>' + esc(commandText(c)) + '</td><td>' + stateBadge(c.State) + '</td>' +
     '<td class="small">' + esc(c.Error ? errorText(c.Error) : infoText(c.Info)) + '</td></tr>').join('')
-    : '<tr><td colspan="4" class="empty">—</td></tr>';
-  $('#d-events').innerHTML = r.Events.length ? r.Events.map(e =>
+    : '<tr><td colspan="4" class="empty">—</td></tr>');
+  renderKeep($('#d-events'), r.Events.length ? r.Events.map(e =>
     '<tr><td class="nowrap">' + esc(fmtTime(e.Time)) + '</td><td class="break"><span class="' + (eventClass(e) === 'bad' ? 'error' : '') + '">' + esc(eventText(e)) + '</span></td><td class="small muted nowrap">' + esc(byText(e.By)) + '</td></tr>').join('')
-    : '<tr><td colspan="3" class="empty">—</td></tr>';
+    : '<tr><td colspan="3" class="empty">—</td></tr>');
 }
 
 // ===== 정책 =====
 async function showPolicies() {
   $('#main').innerHTML = '<div class="row"><h1>' + esc(t('pol.title')) + '</h1><span class="spacer"></span><button type="button" class="primary" id="pol-new">' + esc(t('pol.new')) + '</button></div>' +
     '<p class="muted">' + esc(t('pol.help')) + '</p><div class="split"><nav class="list-nav" id="pol-list"></nav><div id="pol-edit"></div></div>';
-  $('#pol-new').addEventListener('click', () => {
-    if (S.editDirty && !confirm(t('pol.discard'))) return;
+  $('#pol-new').addEventListener('click', async () => {
+    if (S.editDirty && !(await ask(t('pol.discard'), t('ask.discard'), true))) return;
     editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, StrictExclusions: false, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null, Gpo: [] });
   });
-  $('#pol-list').addEventListener('click', e => {
+  $('#pol-list').addEventListener('click', async e => {
     const b = e.target.closest('[data-pol]');
     if (!b) return;
-    if (S.editDirty && !confirm(t('pol.discard'))) return;
+    if (S.editDirty && !(await ask(t('pol.discard'), t('ask.discard'), true))) return;
     const p = S.policies.find(x => x.Id === b.dataset.pol);
     if (p) editPolicy(JSON.parse(JSON.stringify(p)));
   });
@@ -1548,7 +1802,7 @@ function editPolicy(p) {
   if (show) show.addEventListener('click', () => { S.pcPol = p.Id; S.pcGroup = ''; setTab('pcs'); });
   const del = $('#p-del');
   if (del) del.addEventListener('click', async () => {
-    if (!confirm(t('pol.delete.confirm', p.Name))) return;
+    if (!(await ask(t('pol.delete.confirm', p.Name), t('ask.pol.delete'), true))) return;
     await guarded(async () => { await api('policy/delete', { Id: p.Id }); S.editId = null; S.editDirty = false; toast(t('saved')); showPolicies(); });
   });
 }
@@ -1894,7 +2148,7 @@ async function showEnroll() {
   });
   $('#main > .grid2').addEventListener('click', async e => {
     const rv = e.target.closest('[data-revoke]');
-    if (rv && confirm(t('en.revoke.confirm'))) await guarded(async () => { await api('enroll/delete', { Id: rv.dataset.revoke }); loadEnroll(); });
+    if (rv && await ask(t('en.revoke.confirm'), t('ask.revoke'), true)) await guarded(async () => { await api('enroll/delete', { Id: rv.dataset.revoke }); loadEnroll(); });
     const cp = e.target.closest('[data-copy]');
     if (cp) {
       const txt = $('#' + cp.dataset.copy).textContent;
