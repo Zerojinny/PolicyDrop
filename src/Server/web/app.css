@@ -195,7 +195,6 @@ td.c, th.c { width: 34px; text-align: center; }
 .list-nav { display: grid; gap: 4px; }
 .list-nav button { text-align: left; display: flex; justify-content: space-between; gap: 8px; }
 .list-nav button[aria-current="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
-.pc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; }
 .excl-rows { display: grid; gap: 6px; }
 .excl-row { display: grid; grid-template-columns: 130px 1fr auto auto; gap: 8px; align-items: center; }
 .excl-row.two { grid-template-columns: 1fr auto; }

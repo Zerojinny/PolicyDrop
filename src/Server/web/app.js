@@ -92,7 +92,6 @@ const L = {
     'pol.sched': '예약 검사 관리', 'pol.sched.day': '요일', 'pol.sched.time': '시각', 'pol.sched.type': '종류',
     'pol.sched.help': 'Windows 자동 유지 관리와 함께 실행되어 정한 시각보다 늦어질 수 있습니다.',
     'pol.sig': '보호 업데이트가 오래되면 업데이트', 'pol.sig.off': '관리 안 함', 'pol.sig.days': '{0}일 넘으면',
-    'pol.pcs': '이 정책을 직접 지정할 PC', 'pol.pcs.none': '등록된 PC가 없습니다.', 'pol.pcs.other': '현재: {0}',
     'pol.save': '저장', 'pol.delete': '삭제', 'pol.delete.confirm': '정책 "{0}"을(를) 삭제할까요? 이 정책을 쓰던 PC에서는 정책으로 넣은 제외가 지워집니다.',
     'pol.version': '버전 {0} · {1} 수정', 'pol.unsaved': '저장하지 않은 변경', 'pol.discard': '저장하지 않은 정책 변경을 버릴까요?',
     'day.0': '매일', 'day.1': '일요일', 'day.2': '월요일', 'day.3': '화요일', 'day.4': '수요일', 'day.5': '목요일', 'day.6': '금요일', 'day.7': '토요일', 'day.8': '안 함',
@@ -183,8 +182,8 @@ const L = {
     'grp.child.prompt': '"{0}" 아래에 만들 그룹 이름', 'grp.new.prompt': '새 그룹 이름',
     'grp.delete.confirm': '그룹 "{0}"을(를) 지울까요?\n그 안의 하위 그룹과 PC는 위 그룹으로 옮겨집니다.',
     'grp.move.confirm': '{0}대를 "{1}"(으)로 옮길까요?\n그룹 정책을 따르는 PC는 정책이 바뀔 수 있습니다.',
-    'd.group': '그룹', 'pol.src.pc': '직접 지정', 'pol.src.group': '그룹: {0}', 'pol.pcs.group': '그룹 {1}에서 {0}',
-    'pol.groups': '이 정책을 쓰는 그룹: {0}', 'pol.pcs.help': '체크한 PC에는 이 정책을 직접 지정합니다. 체크를 끄면 그 PC는 그룹 정책을 따릅니다. 그룹 정책은 PC 탭의 그룹에서 정합니다.',
+    'd.group': '그룹', 'pol.src.pc': '직접 지정', 'pol.src.group': '그룹: {0}',
+    'pol.groups': '이 정책을 쓰는 그룹: {0}',
     'err.grp.name': '그룹 이름을 입력하세요 (60자까지, / 없이).', 'err.grp.dup': '같은 위치에 같은 이름의 그룹이 있습니다.', 'err.grp.cycle': '그룹을 자기 아래로 옮길 수 없습니다.',
     'err.grp.depth': '그룹은 8단계까지 만들 수 있습니다.', 'err.grp.parent': '위 그룹을 찾을 수 없습니다.', 'err.group': '그룹을 찾을 수 없습니다.', 'err.policy': '정책을 찾을 수 없습니다.',
     // 서버 주소 알리기·자동 업데이트
@@ -209,6 +208,10 @@ const L = {
     'bulk.unenroll.sent': '{0}대에 해제 명령을 보냈습니다. 처리되면 목록에서 사라집니다.',
     'bulk.forget.confirm': '{0}대를 목록에서만 삭제할까요?\n에이전트는 PC에 남고 서버가 거부합니다. 각 PC에서 PolicyDrop.Agent.exe --uninstall 로 지우세요.',
     'bulk.forget.done': '{0}대를 목록에서 삭제했습니다.',
+    'pol.usage': '사용 현황', 'pol.usage.pcs': '이 정책을 쓰는 PC: {0}대 (직접 지정 {1}대 · 그룹에서 {2}대)',
+    'pol.usage.nogroup': '이 정책을 쓰는 그룹이 없습니다.', 'pol.usage.show': '이 정책을 쓰는 PC 보기',
+    'pol.usage.help': '정책은 PC 탭에서 지정합니다. 그룹을 골라 그룹 정책으로 정하거나, PC를 골라 "정책 지정…"을 쓰세요.',
+    'pol.usage.new': '저장한 뒤 PC 탭에서 그룹이나 PC에 지정하세요.',
   },
   en: {
     'tab.pcs': 'PCs', 'tab.policies': 'Policies', 'tab.events': 'Events', 'tab.enroll': 'Add PCs', 'tab.settings': 'Settings',
@@ -299,7 +302,6 @@ const L = {
     'pol.sched': 'Manage scheduled scan', 'pol.sched.day': 'Day', 'pol.sched.time': 'Time', 'pol.sched.type': 'Type',
     'pol.sched.help': 'Runs with Windows automatic maintenance and may start later than the set time.',
     'pol.sig': 'Update when protection updates are old', 'pol.sig.off': 'Not managed', 'pol.sig.days': 'Older than {0} days',
-    'pol.pcs': 'PCs assigned this policy directly', 'pol.pcs.none': 'No PCs enrolled.', 'pol.pcs.other': 'now: {0}',
     'pol.save': 'Save', 'pol.delete': 'Delete', 'pol.delete.confirm': 'Delete policy "{0}"? Exclusions it added are removed from the PCs that used it.',
     'pol.version': 'Version {0} · changed {1}', 'pol.unsaved': 'Unsaved changes', 'pol.discard': 'Discard unsaved policy changes?',
     'day.0': 'Every day', 'day.1': 'Sunday', 'day.2': 'Monday', 'day.3': 'Tuesday', 'day.4': 'Wednesday', 'day.5': 'Thursday', 'day.6': 'Friday', 'day.7': 'Saturday', 'day.8': 'Never',
@@ -386,8 +388,8 @@ const L = {
     'grp.child.prompt': 'Name of the group to create under "{0}"', 'grp.new.prompt': 'New group name',
     'grp.delete.confirm': 'Delete group "{0}"?\nIts subgroups and PCs move up to the parent group.',
     'grp.move.confirm': 'Move {0} PC(s) to "{1}"?\nPCs that follow the group policy may get a different policy.',
-    'd.group': 'Group', 'pol.src.pc': 'assigned directly', 'pol.src.group': 'group: {0}', 'pol.pcs.group': '{0} from group {1}',
-    'pol.groups': 'Groups using this policy: {0}', 'pol.pcs.help': 'Checked PCs get this policy directly. Unchecked PCs follow their group policy. Set group policies in the groups on the PCs tab.',
+    'd.group': 'Group', 'pol.src.pc': 'assigned directly', 'pol.src.group': 'group: {0}',
+    'pol.groups': 'Groups using this policy: {0}',
     'err.grp.name': 'Enter a group name (up to 60 characters, no /).', 'err.grp.dup': 'A group with this name already exists here.', 'err.grp.cycle': 'A group cannot be moved under itself.',
     'err.grp.depth': 'Groups can be nested up to 8 levels.', 'err.grp.parent': 'Parent group not found.', 'err.group': 'Group not found.', 'err.policy': 'Policy not found.',
     'set.addrs': 'Announce server addresses', 'set.addrs.help': 'Agents remember these addresses and try them in turn when they cannot reach the server. Replies are signed with each PC key, so agents never move to another server.',
@@ -411,6 +413,10 @@ const L = {
     'bulk.unenroll.sent': 'Unenroll sent to {0} PC(s). They disappear from the list once done.',
     'bulk.forget.confirm': 'Remove {0} PC(s) from the list only?\nThe agents stay on the PCs and the server rejects them. Run PolicyDrop.Agent.exe --uninstall on each PC.',
     'bulk.forget.done': '{0} PC(s) removed from the list.',
+    'pol.usage': 'Usage', 'pol.usage.pcs': 'PCs using this policy: {0} ({1} assigned directly · {2} from groups)',
+    'pol.usage.nogroup': 'No group uses this policy.', 'pol.usage.show': 'Show PCs using this policy',
+    'pol.usage.help': 'Assign policies on the PCs tab: pick a group and set its policy, or pick PCs and use "Assign policy…".',
+    'pol.usage.new': 'Save it, then assign it to groups or PCs on the PCs tab.',
   },
 };
 
@@ -1423,6 +1429,21 @@ async function showPolicies() {
   });
 }
 
+// 정책 편집기 아래: 이 정책을 쓰는 곳 (지정은 PC 탭에서 그룹·PC를 골라서)
+function policyUsageHtml(p) {
+  let h = '<h3>' + esc(t('pol.usage')) + '</h3>';
+  if (!p.Id) return h + '<p class="small muted">' + esc(t('pol.usage.new')) + '</p>';
+  const agents = (S.ov && S.ov.Agents) || [];
+  const using = agents.filter(a => a.PolicyId === p.Id);
+  const direct = using.filter(a => a.PolicyFrom === 'pc').length;
+  const groups = groupsList().filter(g => g.PolicyId === p.Id).map(g => groupPath(g.Id));
+  h += '<p>' + esc(t('pol.usage.pcs', using.length, direct, using.length - direct)) + '</p>';
+  h += '<p class="small">' + esc(groups.length ? t('pol.groups', groups.join(', ')) : t('pol.usage.nogroup')) + '</p>';
+  h += '<p class="small muted">' + esc(t('pol.usage.help')) + '</p>';
+  if (using.length) h += '<p><button type="button" id="p-show-pcs">' + esc(t('pol.usage.show')) + '</button></p>';
+  return h;
+}
+
 function renderPolicyList() {
   const count = id => (S.ov ? S.ov.Agents.filter(a => a.PolicyId === id).length : 0);
   $('#pol-list').innerHTML = S.policies.map(p =>
@@ -1434,7 +1455,6 @@ function editPolicy(p) {
   S.editId = p.Id;
   S.editDirty = false;
   renderPolicyList();
-  const agents = (S.ov && S.ov.Agents) || [];
   const sch = p.Schedule || { Day: 0, TimeMinutes: 120, ScanType: 1 };
   const days = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(d => '<option value="' + d + '"' + (sch.Day === d ? ' selected' : '') + '>' + esc(t('day.' + d)) + '</option>').join('');
   const sig = [0, 1, 3, 7, 14].map(d => '<option value="' + d + '"' + (p.SigMaxAgeDays === d ? ' selected' : '') + '>' + esc(d ? t('pol.sig.days', d) : t('pol.sig.off')) + '</option>').join('');
@@ -1454,17 +1474,7 @@ function editPolicy(p) {
     '<p class="small muted">' + esc(t('pol.sched.help')) + '</p>' +
     '<h3>' + esc(t('d.sig')) + '</h3><label class="field"><span>' + esc(t('pol.sig')) + '</span><select id="p-sig">' + sig + '</select></label>' +
     protEditorHtml(p) +
-    '<h3>' + esc(t('pol.pcs')) + '</h3>' +
-    (agents.length ? '<div class="pc-pick">' + agents.map(a => {
-      // 체크 = 이 정책을 PC에 직접 지정. 옆 글자 = 지금 실제로 쓰는 정책이 어디서 왔는지
-      let other = '';
-      if (a.DirectPolicyId && a.DirectPolicyId !== p.Id) other = t('pol.pcs.other', a.DirectPolicyId === '-' ? t('pol.none') : a.PolicyName);
-      else if (!a.DirectPolicyId && a.PolicyFrom === 'group') other = t('pol.pcs.group', a.PolicyName, a.PolicyFromGroup);
-      return '<label class="check"><input type="checkbox" data-pc="' + esc(a.Id) + '"' + (p.Id && a.DirectPolicyId === p.Id ? ' checked' : '') + '>' + esc(a.Name) +
-        (other ? ' <span class="small muted">(' + esc(other) + ')</span>' : '') + '</label>';
-    }).join('') + '</div>' : '<p class="muted">' + esc(t('pol.pcs.none')) + '</p>') +
-    (p.Id && groupsList().some(g => g.PolicyId === p.Id) ? '<p class="small">' + esc(t('pol.groups', groupsList().filter(g => g.PolicyId === p.Id).map(g => groupPath(g.Id)).join(', '))) + '</p>' : '') +
-    '<p class="small muted">' + esc(t('pol.pcs.help')) + '</p>' +
+    policyUsageHtml(p) +
     '<p></p><div class="row"><button type="submit" class="primary">' + esc(t('pol.save')) + '</button><span class="muted small" id="p-dirty"></span><span class="spacer"></span>' +
     (p.Id ? '<button type="button" class="danger" id="p-del">' + esc(t('pol.delete')) + '</button>' : '') + '</div></form>';
 
@@ -1498,6 +1508,8 @@ function editPolicy(p) {
   });
   $('#p-excl').addEventListener('change', e => { if (e.target.matches('select')) { readPolicyExcl(); renderPolicyExcl(); } });
   f.addEventListener('submit', async e => { e.preventDefault(); await savePolicy(); });
+  const show = $('#p-show-pcs');
+  if (show) show.addEventListener('click', () => { S.pcPol = p.Id; S.pcGroup = ''; setTab('pcs'); });
   const del = $('#p-del');
   if (del) del.addEventListener('click', async () => {
     if (!confirm(t('pol.delete.confirm', p.Name))) return;
@@ -1607,9 +1619,8 @@ async function savePolicy() {
   } else p.Schedule = null;
   p.SigMaxAgeDays = +$('#p-sig').value;
   readPolicyProt(p);
-  const ids = $$('[data-pc]').filter(c => c.checked).map(c => c.dataset.pc);
   await guarded(async () => {
-    const saved = await api('policy/save', { Policy: p, AgentIds: ids });
+    const saved = await api('policy/save', { Policy: p });
     S.editId = saved.Id;
     S.editDirty = false;
     toast(t('saved'));
