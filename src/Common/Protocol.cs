@@ -225,6 +225,18 @@ namespace PolicyDrop
         public List<AsrRule> Asr;                       // ASR 규칙 (정책에 있는 규칙만 관리)
         public int? CpuLoad;                            // 검사 CPU 한도 5~100 %
         public bool? RemovableScan;                     // 전체 검사 때 이동식 드라이브 검사
+
+        // 로컬 그룹 정책 (관리 템플릿, 컴퓨터 구성). 서버가 ADMX로 레지스트리 항목을 만들어 보냄
+        public List<GpoSetting> Gpo;
+    }
+
+    class GpoSetting
+    {
+        public string Id;                               // ADMX 정책 ID ("파일:이름")
+        public string Name, Category, Summary;          // 저장할 때의 표시 이름·분류·요약 (보기용)
+        public string State;                            // "enabled" / "disabled"
+        public Dictionary<string, string> Values;       // 옵션 값 (요소 ID → 값)
+        public List<RegEntry> Entries;                  // 서버가 ADMX로 만든 레지스트리 항목 (에이전트가 Registry.pol에 씀)
     }
 
     class PolicyExclusion

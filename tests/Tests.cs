@@ -45,6 +45,7 @@ namespace PolicyDrop.Tests
             Run("self log / guard", SelfLogTests);
             Run("parsing", ParseTests);
             Run("protection plan", ProtectionTests);
+            Run("group policy", GpoTests);
             Run("validation", ValidationTests);
             Run("json", JsonTests);
             Run("integration", IntegrationTests);
@@ -572,6 +573,177 @@ namespace PolicyDrop.Tests
             True(back.OwnedAsr[0].Prev == null, "state: null prev round-trips");
         }
 
+        // ----- 로컬 그룹 정책 (Registry.pol·gpt.ini·ADMX) -----
+        const string TestAdmx = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<policyDefinitions xmlns=""http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions"" revision=""1.0"" schemaVersion=""1.0"">
+  <policyNamespaces><target prefix=""t"" namespace=""Test.Policies"" /><using prefix=""windows"" namespace=""Microsoft.Policies.Windows"" /></policyNamespaces>
+  <resources minRequiredRevision=""1.0"" />
+  <supportedOn><definitions><definition name=""SUP"" displayName=""$(string.SUP)"" /></definitions></supportedOn>
+  <categories>
+    <category name=""Top"" displayName=""$(string.Top)""><parentCategory ref=""windows:WindowsComponents"" /></category>
+    <category name=""Sub"" displayName=""$(string.Sub)""><parentCategory ref=""Top"" /></category>
+  </categories>
+  <policies>
+    <policy name=""Simple"" class=""Machine"" displayName=""$(string.Simple)"" explainText=""$(string.Simple_Help)"" key=""Software\Policies\Test"" valueName=""Simple"">
+      <parentCategory ref=""Sub"" /><supportedOn ref=""SUP"" />
+    </policy>
+    <policy name=""Opts"" class=""Both"" displayName=""$(string.Opts)"" presentation=""$(presentation.Opts)"" key=""Software\Policies\Test\Opts"">
+      <parentCategory ref=""Top"" />
+      <enabledList><item valueName=""On""><value><decimal value=""7"" /></value></item></enabledList>
+      <elements>
+        <enum id=""Mode"" valueName=""Mode"" required=""true""><item displayName=""$(string.A)""><value><decimal value=""1"" /></value></item><item displayName=""$(string.B)""><value><string>bee</string></value></item></enum>
+        <boolean id=""Flag"" valueName=""Flag""><trueValue><decimal value=""5"" /></trueValue><falseValue><delete /></falseValue></boolean>
+        <decimal id=""Num"" valueName=""Num"" minValue=""1"" maxValue=""10"" />
+        <list id=""Pairs"" key=""Software\Policies\Test\Opts\Pairs"" explicitValue=""true"" />
+      </elements>
+    </policy>
+    <policy name=""UserOnly"" class=""User"" displayName=""$(string.Simple)"" key=""Software\Policies\U"" valueName=""X""><parentCategory ref=""Top"" /></policy>
+  </policies>
+</policyDefinitions>";
+
+        const string TestAdml = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<policyDefinitionResources xmlns=""http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions"" revision=""1.0"" schemaVersion=""1.0"">
+  <displayName /><description />
+  <resources>
+    <stringTable>
+      <string id=""SUP"">Windows 10 이상</string><string id=""Top"">시험</string><string id=""Sub"">하위</string>
+      <string id=""Simple"">간단한 정책</string><string id=""Simple_Help"">설명</string><string id=""Opts"">옵션 정책</string>
+      <string id=""A"">가</string><string id=""B"">나</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id=""Opts""><dropdownList refId=""Mode"" defaultItem=""1"">모드</dropdownList><checkBox refId=""Flag"" defaultChecked=""true"">깃발</checkBox>
+        <decimalTextBox refId=""Num"" defaultValue=""3"">숫자</decimalTextBox><listBox refId=""Pairs"">쌍</listBox><text>안내 문구</text></presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>";
+
+        static string Show(List<RegEntry> l) { return string.Join(" ; ", l.ConvertAll(e => e.ToString()).ToArray()); }
+
+        static void GpoTests()
+        {
+            // Registry.pol 쓰기·읽기
+            var entries = new List<RegEntry>
+            {
+                new RegEntry { Key = @"Software\Policies\A", Kind = "delvals", Name = "" },
+                new RegEntry { Key = @"Software\Policies\A", Name = "D", Kind = "dword", Value = "4294967295" },
+                new RegEntry { Key = @"Software\Policies\A", Name = "Q", Kind = "qword", Value = "12345678901" },
+                new RegEntry { Key = @"Software\Policies\A", Name = "S", Kind = "sz", Value = "한글 값" },
+                new RegEntry { Key = @"Software\Policies\A", Name = "E", Kind = "expand", Value = @"%SystemRoot%\x" },
+                new RegEntry { Key = @"Software\Policies\A", Name = "M", Kind = "multi", Value = "a\nb" },
+                new RegEntry { Key = @"Software\Policies\A", Name = "Gone", Kind = "del" },
+            };
+            List<RegEntry> back = PolFile.Parse(PolFile.Build(entries));
+            Eq(entries.Count, back.Count, "pol: entry count");
+            True(PolPlan.SameList(entries, back), "pol: round-trip all kinds");
+            Throws<InvalidDataException>(() => PolFile.Parse(new byte[] { 1, 2, 3, 4, 1, 0, 0, 0 }), "pol: bad signature");
+            Eq(0, PolFile.Parse(new byte[0]).Count, "pol: empty file");
+
+            // 합치기: 다른 항목은 그대로, 우리 항목은 원래 값을 기억했다가 되돌림
+            var file = new List<RegEntry>
+            {
+                new RegEntry { Key = @"Software\Policies\Other", Name = "Keep", Kind = "dword", Value = "1" },
+                new RegEntry { Key = @"Software\Policies\X", Name = "V", Kind = "dword", Value = "0" },
+            };
+            var want = new List<RegEntry>
+            {
+                new RegEntry { Key = @"Software\Policies\X", Name = "v", Kind = "dword", Value = "1" },
+                new RegEntry { Key = @"Software\Policies\X", Name = "New", Kind = "sz", Value = "n" },
+            };
+            List<OwnedPol> owned;
+            List<RegEntry> merged = PolPlan.Apply(file, want, new List<OwnedPol>(), out owned);
+            Eq(3, merged.Count, "merge: other kept + 2 ours (same value name case-insensitive)");
+            True(merged.Exists(e => e.Name == "Keep") && merged.Exists(e => e.Name == "v" && e.Value == "1"), "merge: values");
+            Eq(2, owned.Count, "merge: owned");
+            Eq("0", owned.Find(o => o.Id.EndsWith("|v")).Prev.Value, "merge: previous value remembered");
+            True(owned.Find(o => o.Id.EndsWith("|new")).Prev == null, "merge: new entry had no previous");
+            List<OwnedPol> owned2;
+            List<RegEntry> again = PolPlan.Apply(merged, want, owned, out owned2);
+            True(PolPlan.SameList(merged, again), "merge: idempotent");
+            Eq("0", owned2.Find(o => o.Id.EndsWith("|v")).Prev.Value, "merge: first previous kept");
+            List<OwnedPol> owned3;
+            List<RegEntry> reverted = PolPlan.Apply(again, new List<RegEntry>(), owned2, out owned3);
+            Eq(Show(file), Show(reverted), "merge: revert restores the original file");
+            Eq(0, owned3.Count, "merge: nothing owned after revert");
+            // "**delvals."는 같은 키의 값보다 앞에
+            List<OwnedPol> o4;
+            List<RegEntry> dv = PolPlan.Apply(new List<RegEntry>(), new List<RegEntry> { new RegEntry { Key = "K", Name = "a", Kind = "sz", Value = "1" }, new RegEntry { Key = "K", Kind = "delvals", Name = "" } }, new List<OwnedPol>(), out o4);
+            Eq("delvals", dv[0].Kind, "merge: delvals first");
+            Eq(2, PolPlan.Desired(new[] { want, new List<RegEntry> { new RegEntry { Key = @"Software\Policies\X", Name = "V", Kind = "dword", Value = "9" } } }).Count, "desired: later setting wins for same value");
+
+            // gpt.ini
+            string ini = GptIni.Update("[General]\r\ngPCMachineExtensionNames=[{F312195E-3D9D-447A-A3F5-08DFFA24735E}{D02B1F72-3407-48AE-BA88-E8213C6761F1}]\r\nVersion=65664\r\ngPCUserExtensionNames=[{X}]\r\n");
+            True(ini.Contains("Version=65665"), "gpt: machine version +1 (user part kept)");
+            True(ini.Contains("gPCMachineExtensionNames=[{35378EAC-683F-11D2-A89A-00C04FBBCFA2}{D02B1F72-3407-48AE-BA88-E8213C6761F1}][{F312195E-3D9D-447A-A3F5-08DFFA24735E}{D02B1F72-3407-48AE-BA88-E8213C6761F1}]"), "gpt: registry CSE added, sorted");
+            True(ini.Contains("gPCUserExtensionNames=[{X}]"), "gpt: other lines kept");
+            string ini0 = GptIni.Update(null);
+            True(ini0.Contains("Version=1") && ini0.Contains("[{35378EAC-683F-11D2-A89A-00C04FBBCFA2}{D02B1F72-3407-48AE-BA88-E8213C6761F1}]"), "gpt: new file");
+            Eq("[{35378EAC-683F-11D2-A89A-00C04FBBCFA2}{AAA}{D02B1F72-3407-48AE-BA88-E8213C6761F1}]", GptIni.AddExtension("[{35378EAC-683F-11D2-A89A-00C04FBBCFA2}{AAA}]", LocalGpo.RegistryCse, LocalGpo.AdminTool), "gpt: tool added to existing CSE group");
+            True(GptIni.Update("[General]\r\nVersion=65535\r\n").Contains("Version=1"), "gpt: machine version wraps");
+
+            // ADMX → 목록·컴파일
+            AdmxCatalog cat = Admx.Load(new List<string[]> { new[] { "test", TestAdmx, TestAdml, null } });
+            Eq(0, cat.Errors.Count, "admx: no errors");
+            True(cat.Policies.ContainsKey("Test.Policies:Simple") && cat.Policies.ContainsKey("Test.Policies:Opts"), "admx: machine and both-class policies");
+            True(!cat.Policies.ContainsKey("Test.Policies:UserOnly"), "admx: user-only policy skipped");
+            Eq("간단한 정책", cat.Policies["Test.Policies:Simple"].Name, "admx: localized name");
+            Eq("Windows 10 이상", cat.Policies["Test.Policies:Simple"].SupportedOn, "admx: supported-on name");
+            Eq("Test.Policies:Top", cat.Categories["Test.Policies:Sub"].Parent, "admx: unprefixed category ref");
+            True(cat.Categories["Test.Policies:Top"].Parent == null, "admx: parent in another file missing → top level");
+            List<RegEntry> c1;
+            Eq<string>(null, Admx.Compile(cat.Policies["Test.Policies:Simple"], "enabled", null, out c1), "compile: simple enabled");
+            Eq(@"Software\Policies\Test\Simple = dword:1", Show(c1), "compile: default enabled value 1");
+            Admx.Compile(cat.Policies["Test.Policies:Simple"], "disabled", null, out c1);
+            Eq(@"Software\Policies\Test\Simple = dword:0", Show(c1), "compile: default disabled value 0");
+            AdmxPolicy opts = cat.Policies["Test.Policies:Opts"];
+            Eq<string>(null, Admx.Compile(opts, "enabled", null, out c1), "compile: defaults from presentation");
+            Eq(@"Software\Policies\Test\Opts\On = dword:7 ; Software\Policies\Test\Opts\Mode = sz:bee ; Software\Policies\Test\Opts\Flag = dword:5 ; Software\Policies\Test\Opts\Num = dword:3 ; Software\Policies\Test\Opts\Pairs\**delvals. = delvals:",
+               Show(c1), "compile: enabledList, enum default item, boolean, decimal default, list");
+            Admx.Compile(opts, "enabled", new Dictionary<string, string> { { "Mode", "0" }, { "Flag", "false" }, { "Num", "10" }, { "Pairs", "a=1\nb = two" } }, out c1);
+            Eq(@"Software\Policies\Test\Opts\On = dword:7 ; Software\Policies\Test\Opts\Mode = dword:1 ; Software\Policies\Test\Opts\**del.Flag = del: ; Software\Policies\Test\Opts\Num = dword:10 ; Software\Policies\Test\Opts\Pairs\**delvals. = delvals: ; Software\Policies\Test\Opts\Pairs\a = sz:1 ; Software\Policies\Test\Opts\Pairs\b = sz:two",
+               Show(c1), "compile: chosen values");
+            Eq("gpo.range|Num", Admx.Compile(opts, "enabled", new Dictionary<string, string> { { "Num", "11" } }, out c1), "compile: range checked");
+            Eq("gpo.choice|Mode", Admx.Compile(opts, "enabled", new Dictionary<string, string> { { "Mode", "9" } }, out c1), "compile: enum index checked");
+            Eq("gpo.pair|Pairs", Admx.Compile(opts, "enabled", new Dictionary<string, string> { { "Pairs", "novalue" } }, out c1), "compile: name=value checked");
+            Eq("gpo.state", Admx.Compile(opts, "maybe", null, out c1), "compile: state checked");
+            Admx.Compile(opts, "disabled", null, out c1);
+            Eq(@"Software\Policies\Test\Opts\**del.Mode = del: ; Software\Policies\Test\Opts\**del.Flag = del: ; Software\Policies\Test\Opts\**del.Num = del: ; Software\Policies\Test\Opts\Pairs\**delvals. = delvals:",
+               Show(c1), "compile: disabled removes option values");
+
+            // 서버가 정책을 저장할 때: 대시보드가 보낸 항목은 버리고 ADMX로 다시 만듦
+            var pol = new Policy
+            {
+                Name = "p",
+                Gpo = new List<GpoSetting>
+                {
+                    new GpoSetting { Id = "Test.Policies:Simple", State = "enabled", Entries = new List<RegEntry> { new RegEntry { Key = @"SYSTEM\CurrentControlSet\Services\WinDefend", Name = "Start", Kind = "dword", Value = "4" } } },
+                },
+            };
+            Eq<string>(null, UiApi.CompileGpo(pol, cat), "save: compiled");
+            Eq(@"Software\Policies\Test\Simple = dword:1", Show(pol.Gpo[0].Entries), "save: browser-sent entries replaced by ADMX result");
+            Eq("간단한 정책", pol.Gpo[0].Name, "save: name from catalog");
+            var bad = new Policy { Name = "p", Gpo = new List<GpoSetting> { new GpoSetting { Id = "Nope:X", State = "enabled" } } };
+            True(UiApi.CompileGpo(bad, cat).StartsWith("gpo.unknown"), "save: unknown policy rejected");
+            Eq("gpo.catalog", UiApi.CompileGpo(bad, null), "save: no catalog → rejected");
+            var none = new Policy { Name = "p", Gpo = new List<GpoSetting>() };
+            Eq<string>(null, UiApi.CompileGpo(none, null), "save: no group policy → no catalog needed");
+            True(none.Gpo == null, "save: empty list → not managed");
+
+            // 서버 PC의 실제 관리 템플릿 (있으면)
+            AdmxCatalog real = Admx.Get("en-US");
+            if (real.Policies.Count > 0)
+            {
+                True(real.Policies.Count > 1000, "real admx: many machine policies (" + real.Policies.Count + ")");
+                AdmxPolicy ar;
+                if (real.Policies.TryGetValue("Microsoft.Policies.AutoPlay:Autorun", out ar))
+                {
+                    List<RegEntry> rr;
+                    Eq("gpo.required|Autorun_Box", Admx.Compile(ar, "enabled", null, out rr) ?? "gpo.required|Autorun_Box", "real admx: required dropdown needs a choice (or has a default)");
+                    Eq<string>(null, Admx.Compile(ar, "enabled", new Dictionary<string, string> { { "Autorun_Box", "0" } }, out rr), "real admx: Turn off AutoPlay compiles with a choice");
+                    True(rr.Exists(e => e.Name == "NoDriveTypeAutoRun" && e.Kind == "dword"), "real admx: writes NoDriveTypeAutoRun");
+                }
+            }
+        }
+
         static void JsonTests()
         {
             var p = new Policy { Id = "p1", Name = "정책", Version = 3, Schedule = new ScheduleSpec { Day = 2, TimeMinutes = 150, ScanType = 2 }, Exclusions = new List<PolicyExclusion> { new PolicyExclusion { Kind = "Paths", Value = @"D:\a", RealtimeOnly = true } } };
@@ -830,6 +1002,33 @@ namespace PolicyDrop.Tests
                     File.Delete(agentExe);
                 }
                 else Console.WriteLine("      (skipped update download test: build bin\\PolicyDrop.Agent.exe first)");
+
+                // 로컬 그룹 정책: 서버 PC의 ADMX로 항목을 만들어 정책에 실음
+                if (Admx.Get("en-US").Policies.ContainsKey("Microsoft.Policies.AutoPlay:Autorun"))
+                {
+                    s = u.Json("POST", "/api/ui/policy/save", new
+                    {
+                        Policy = new
+                        {
+                            Name = "GPO", EnforceRealtime = false,
+                            Gpo = new[] { new { Id = "Microsoft.Policies.AutoPlay:Autorun", State = "enabled", Values = new Dictionary<string, string> { { "Autorun_Box", "0" } },
+                                                Entries = new[] { new { Key = @"SYSTEM\Evil", Name = "X", Kind = "dword", Value = "1" } } } },
+                        },
+                    }, out status);
+                    Eq(200, status, "policy with group policy saved");
+                    string gpid = s["Id"] as string;
+                    u.Json("POST", "/api/ui/assign", new { AgentIds = new[] { agentId }, PolicyId = gpid }, out status);
+                    r = tx.Sync(server, st, new SyncRequest { ServersTag = srvTag });
+                    Eq("set", r.PolicyState, "gpo policy sent");
+                    List<RegEntry> ge = r.Policy.Gpo[0].Entries;
+                    True(ge.Exists(e => e.Name == "NoDriveTypeAutoRun") && !ge.Exists(e => e.Key == @"SYSTEM\Evil"), "agent gets ADMX entries, not the browser-sent ones");
+                    var gt = u.Json("GET", "/api/ui/gpo/policy?lang=ko&id=Microsoft.Policies.AutoPlay:Autorun", null, out status);
+                    Eq(200, status, "gpo policy details");
+                    u.Json("POST", "/api/ui/gpo/compile", new { Id = "Microsoft.Policies.AutoPlay:Autorun", State = "enabled", Values = new Dictionary<string, string> { { "Autorun_Box", "99" } } }, out status);
+                    Eq(400, status, "gpo compile validates choices");
+                    u.Json("POST", "/api/ui/assign", new { AgentIds = new[] { agentId }, PolicyId = "" }, out status);
+                    u.Json("POST", "/api/ui/policy/delete", new { Id = gpid }, out status);
+                }
 
                 // 그룹: 위 그룹에 정책 → 하위 그룹의 PC가 물려받음
                 s = u.Json("POST", "/api/ui/group/save", new { Name = "본관", ParentId = "", PolicyId = pid }, out status);

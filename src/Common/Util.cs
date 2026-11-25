@@ -59,8 +59,12 @@ namespace PolicyDrop
         //   바로 전 내용은 .bak으로 남김 (ReadJson이 본 파일을 못 읽으면 씀)
         public static void WriteAtomic(string path, string text)
         {
+            WriteAtomicBytes(path, new UTF8Encoding(false).GetBytes(text));
+        }
+
+        public static void WriteAtomicBytes(string path, byte[] data)
+        {
             string tmp = path + ".tmp", bak = path + ".bak";
-            byte[] data = new UTF8Encoding(false).GetBytes(text);
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
             {
                 fs.Write(data, 0, data.Length);

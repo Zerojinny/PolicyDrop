@@ -168,6 +168,9 @@ namespace PolicyDrop.Server
                     case "POST agent/delete": AgentDelete(ctx, Json.Read<AgentDeleteReq>(json), Ip(ctx)); return;
                     case "POST agent/upgrade": AgentUpgrade(ctx, Json.Read<AgentsReq>(json), Ip(ctx)); return;
                     case "GET policies": lock (store.Gate) Web.SendJson(ctx, store.Policies.Values.OrderBy(p => p.Name).ToList()); return;
+                    case "GET gpo/tree": GpoTree(ctx); return;
+                    case "GET gpo/policy": GpoPolicy(ctx); return;
+                    case "POST gpo/compile": GpoCompile(ctx, Json.Read<GpoSetting>(json)); return;
                     case "POST policy/save": PolicySave(ctx, Json.Read<PolicySaveReq>(json), Ip(ctx)); return;
                     case "POST policy/delete": PolicyDelete(ctx, Json.Read<IdReq>(json), Ip(ctx)); return;
                     case "POST group/save": GroupSave(ctx, Json.Read<GroupSaveReq>(json), Ip(ctx)); return;
@@ -315,6 +318,8 @@ namespace PolicyDrop.Server
                 a.GroupId,
                 GroupPath = Groups.PathOf(groups, a.GroupId),
                 UpdateAvailable = pkgVersion != null && Updates.IsNewer(pkgVersion, a.AgentVersion),
+                // 정책에 로컬 그룹 정책이 있는데 에이전트가 그것을 모르는 버전 (조용히 건너뛰므로 알림)
+                PolicyNeedsAgent = p != null && p.Gpo != null && p.Gpo.Count > 0 && Updates.IsNewer("1.5.0", a.AgentVersion) ? "1.5.0" : null,
                 a.UpdateRequested,
                 PolicyName = p == null ? null : p.Name,
                 PolicyVersion = p == null ? 0 : p.Version,
@@ -581,10 +586,91 @@ namespace PolicyDrop.Server
             return null;
         }
 
+        // ===== 그룹 정책 (관리 템플릿) =====
+        // 정책의 그룹 정책 설정마다 서버의 ADMX로 레지스트리 항목을 다시 만듦 (대시보드가 보낸 항목은 믿지 않음)
+        public static string CompileGpo(Policy p, AdmxCatalog cat)
+        {
+            if (p.Gpo == null || p.Gpo.Count == 0) { p.Gpo = null; return null; }
+            if (cat == null) return "gpo.catalog";
+            if (p.Gpo.Count > 300) return "pol.toomany";
+            var list = new List<GpoSetting>();
+            int total = 0;
+            foreach (GpoSetting g in p.Gpo)
+            {
+                if (g == null || g.Id == null) continue;
+                AdmxPolicy ap;
+                if (!cat.Policies.TryGetValue(g.Id, out ap)) return "gpo.unknown|" + Store.Clip(g.Id, 200);
+                var vals = new Dictionary<string, string>();
+                if (g.Values != null)
+                {
+                    if (g.Values.Count > 100) return "gpo.text|" + g.Id;
+                    foreach (var kv in g.Values) vals[Store.Clip(kv.Key ?? "", 200)] = Store.Clip(kv.Value, 100000);
+                }
+                List<RegEntry> entries;
+                string err = Admx.Compile(ap, g.State, vals, out entries);
+                if (err != null) return err + "|" + g.Id;
+                total += entries.Count;
+                if (total > 5000) return "pol.toomany";
+                list.RemoveAll(x => x.Id == g.Id);   // 같은 정책은 뒤의 것이 이김
+                list.Add(new GpoSetting
+                {
+                    Id = g.Id, State = g.State, Values = vals, Entries = entries,
+                    Name = Store.Clip(string.IsNullOrEmpty(g.Name) ? ap.Name : g.Name, 300),
+                    Category = Store.Clip(g.Category, 500),
+                    Summary = Store.Clip(g.Summary, 1000),
+                });
+            }
+            p.Gpo = list.Count > 0 ? list : null;
+            return null;
+        }
+
+        static string UiLang(HttpListenerContext ctx) { return Admx.LangOf(ctx.Request.QueryString["lang"]); }
+
+        // 분류 나무와 정책 이름 (컴퓨터 구성만)
+        void GpoTree(HttpListenerContext ctx)
+        {
+            AdmxCatalog c = Admx.Get(UiLang(ctx));
+            Web.SendJson(ctx, new
+            {
+                Categories = c.Categories.Values.Select(x => new { x.Id, x.Name, x.Parent }).ToList(),
+                Policies = c.Policies.Values.Select(x => new { x.Id, x.Name, Cat = x.Category }).ToList(),
+                Errors = c.Errors.Count,
+            });
+        }
+
+        void GpoPolicy(HttpListenerContext ctx)
+        {
+            AdmxCatalog c = Admx.Get(UiLang(ctx));
+            AdmxPolicy p;
+            if (!c.Policies.TryGetValue(ctx.Request.QueryString["id"] ?? "", out p)) { Web.Error(ctx, 404, "gpo.unknown"); return; }
+            // 분류 경로
+            var path = new List<string>();
+            AdmxCategory cat;
+            for (string id = p.Category; id != null && path.Count < 20 && c.Categories.TryGetValue(id, out cat); id = cat.Parent) path.Insert(0, cat.Name);
+            Web.SendJson(ctx, new
+            {
+                p.Id, p.Name, p.Explain, p.SupportedOn, p.Key, p.ValueName, Path = path,
+                Elements = p.Elements.Select(e => new { e.Id, e.Type, e.Required, e.Min, e.Max, e.MaxLength, e.ExplicitValue, Items = e.Items.Select(i => i.Name).ToList() }).ToList(),
+                Presentation = p.Presentation,
+            });
+        }
+
+        void GpoCompile(HttpListenerContext ctx, GpoSetting g)
+        {
+            AdmxCatalog c = Admx.Get("en-US");
+            AdmxPolicy p;
+            if (g == null || !c.Policies.TryGetValue(g.Id ?? "", out p)) { Web.Error(ctx, 404, "gpo.unknown"); return; }
+            List<RegEntry> entries;
+            string err = Admx.Compile(p, g.State, g.Values, out entries);
+            if (err != null) { Web.Error(ctx, 400, err); return; }
+            Web.SendJson(ctx, new { Entries = entries });
+        }
+
         void PolicySave(HttpListenerContext ctx, PolicySaveReq r, string ip)
         {
             Policy p = r == null ? null : r.Policy;
             string err = ValidatePolicy(p);
+            if (err == null) err = CompileGpo(p, p.Gpo == null || p.Gpo.Count == 0 ? null : Admx.Get("en-US"));
             if (err != null) { Web.Error(ctx, 400, err); return; }
             bool created;
             lock (store.Gate)

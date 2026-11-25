@@ -118,3 +118,11 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 - 에이전트: 버전이 더 높고 해시 형식이 맞을 때만 받아들임 → `/download/PolicyDrop.Agent.exe`를 평문으로 받아 크기·SHA-256·파일 버전 확인 → `%ProgramData%\PolicyDrop\Agent\update`(SYSTEM·관리자만)에 두고 `--self-update`로 실행. 그 프로세스가 `ServiceTool.UpdateFiles`로 서비스를 멈추고 바꾸고 시작하며, 실패하면 `.old`로 되돌립니다.
 - `--self-update`는 서비스(비대화형)에서 실행되므로 `Main`에서 서비스 실행보다 먼저 봅니다.
 - 같은 버전은 1시간에 한 번만 시도합니다. `--run` 콘솔 실행 중에는 업데이트하지 않습니다.
+
+## 로컬 그룹 정책
+
+- 서버: `Admx`가 `%windir%\PolicyDefinitions\*.admx`와 `<언어>\*.adml`(없으면 en-US)을 읽어 분류·정책·요소·화면 정의를 만듭니다 (언어별로 한 번, 약 0.3초). `class="User"` 정책은 뺍니다.
+- `Admx.Compile(정책, 상태, 옵션)` → `RegEntry` 목록. 사용: `enabledValue`(없으면 DWORD 1) + `enabledList` + 요소. 사용 안 함: `disabledValue`(없으면 DWORD 0) + `disabledList`, 요소 값은 `**del.`, 목록 요소는 `**delvals.`. 요소: boolean / decimal(범위) / longDecimal / text / multiText / enum / list(explicitValue·valuePrefix·additive).
+- 정책을 저장할 때 서버가 `GpoSetting(Id, State, Values)`마다 다시 컴파일하고, 대시보드가 보낸 `Entries`는 버립니다.
+- 에이전트: `PolPlan.Apply(파일, 원하는 항목, 소유 기록)` — 소유하지 않은 항목은 그대로, 정책에서 빠진 항목은 처음 바꾸기 전 항목(`OwnedPol.Prev`)으로, 원하는 항목은 끝에 (같은 키의 `**delvals.`는 그 키의 값보다 앞에). 바뀌었으면 `Registry.pol`을 원자적으로 쓰고 `gpt.ini`의 컴퓨터 버전(낮은 16비트)을 올리고 레지스트리 정책 CSE `{35378EAC-683F-11D2-A89A-00C04FBBCFA2}{D02B1F72-3407-48AE-BA88-E8213C6761F1}`를 확장 목록에 넣은 뒤 gpupdate.
+- 이 PC의 실제 Registry.pol(21개 항목)로 읽기·쓰기가 바이트 단위로 같은 것을 확인했습니다.

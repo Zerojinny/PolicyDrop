@@ -212,6 +212,19 @@ const L = {
     'pol.usage.nogroup': '이 정책을 쓰는 그룹이 없습니다.', 'pol.usage.show': '이 정책을 쓰는 PC 보기',
     'pol.usage.help': '정책은 PC 탭에서 지정합니다. 그룹을 골라 그룹 정책으로 정하거나, PC를 골라 "정책 지정…"을 쓰세요.',
     'pol.usage.new': '저장한 뒤 PC 탭에서 그룹이나 PC에 지정하세요.',
+    // 로컬 그룹 정책
+    'pol.needagent': '에이전트 {0} 필요', 'pol.needagent.help': '이 정책의 로컬 그룹 정책은 이 버전 이상의 에이전트만 적용합니다. 에이전트를 업데이트하세요.',
+    'gpo.title': '로컬 그룹 정책 (관리 템플릿)', 'gpo.help': '각 PC의 로컬 그룹 정책(gpedit의 컴퓨터 구성)에 씁니다. 정책에서 빼거나 정책을 해제하면 원래 상태로 되돌립니다. 도메인 그룹 정책이 같은 항목을 정하면 도메인 쪽이 이깁니다.',
+    'gpo.add': '그룹 정책 추가…', 'gpo.edit': '편집', 'gpo.edit.title': '그룹 정책 편집', 'gpo.none': '없음', 'gpo.enabled': '사용', 'gpo.disabled': '사용 안 함',
+    'gpo.search': '정책 이름 검색', 'gpo.root': '관리 템플릿', 'gpo.loading': '불러오는 중…', 'gpo.pick': '왼쪽에서 정책을 고르세요.', 'gpo.results': '{0}개 찾음 (최대 200개)',
+    'gpo.options': '옵션', 'gpo.explain': '설명', 'gpo.put': '정책에 넣기', 'gpo.apply': '바꾸기', 'gpo.cancel': '취소', 'gpo.added': '정책에 넣었습니다. 저장해야 적용됩니다.',
+    'gpo.pairs': '한 줄에 하나: 이름=값', 'gpo.lines': '한 줄에 하나', 'gpo.count': '{0}개',
+    'err.gpo.required': '필수 옵션을 입력하세요.', 'err.gpo.number': '숫자를 입력하세요.', 'err.gpo.range': '허용 범위를 벗어났습니다.', 'err.gpo.text': '값이 너무 길거나 올바르지 않습니다.',
+    'err.gpo.choice': '선택 값이 올바르지 않습니다.', 'err.gpo.pair': '"이름=값" 형식으로 입력하세요.', 'err.gpo.state': '사용 또는 사용 안 함을 고르세요.',
+    'err.gpo.unknown': '서버 PC의 관리 템플릿(ADMX)에 없는 정책입니다.', 'err.gpo.catalog': '서버 PC에서 관리 템플릿(ADMX)을 읽을 수 없습니다.',
+    'is.gpo.read': '로컬 그룹 정책을 읽지 못했습니다: {0}', 'is.gpo.write': '로컬 그룹 정책을 쓰지 못했습니다: {0}', 'is.gpo.refresh': '그룹 정책 새로 고침 실패: {0}',
+    'is.gpo.differs': '그룹 정책 값이 다릅니다: {0} (지금 {1}) — 도메인 그룹 정책이 덮어썼을 수 있습니다.',
+    'ev.gpo.applied': '로컬 그룹 정책 적용 ({0}개 항목)',
   },
   en: {
     'tab.pcs': 'PCs', 'tab.policies': 'Policies', 'tab.events': 'Events', 'tab.enroll': 'Add PCs', 'tab.settings': 'Settings',
@@ -417,6 +430,18 @@ const L = {
     'pol.usage.nogroup': 'No group uses this policy.', 'pol.usage.show': 'Show PCs using this policy',
     'pol.usage.help': 'Assign policies on the PCs tab: pick a group and set its policy, or pick PCs and use "Assign policy…".',
     'pol.usage.new': 'Save it, then assign it to groups or PCs on the PCs tab.',
+    'pol.needagent': 'needs agent {0}', 'pol.needagent.help': 'Only agents of this version or later apply the Local Group Policy in this policy. Update the agent.',
+    'gpo.title': 'Local Group Policy (Administrative Templates)', 'gpo.help': 'Written to each PC\'s Local Group Policy (Computer Configuration in gpedit). Removing it from the policy or unassigning the policy restores the previous state. A domain Group Policy that sets the same item wins.',
+    'gpo.add': 'Add Group Policy…', 'gpo.edit': 'Edit', 'gpo.edit.title': 'Edit Group Policy', 'gpo.none': 'None', 'gpo.enabled': 'Enabled', 'gpo.disabled': 'Disabled',
+    'gpo.search': 'Search policy names', 'gpo.root': 'Administrative Templates', 'gpo.loading': 'Loading…', 'gpo.pick': 'Pick a policy on the left.', 'gpo.results': '{0} found (up to 200)',
+    'gpo.options': 'Options', 'gpo.explain': 'Help', 'gpo.put': 'Add to policy', 'gpo.apply': 'Apply', 'gpo.cancel': 'Cancel', 'gpo.added': 'Added to the policy. Save to apply.',
+    'gpo.pairs': 'One per line: name=value', 'gpo.lines': 'One per line', 'gpo.count': '{0} item(s)',
+    'err.gpo.required': 'Fill in the required option.', 'err.gpo.number': 'Enter a number.', 'err.gpo.range': 'Out of the allowed range.', 'err.gpo.text': 'The value is too long or invalid.',
+    'err.gpo.choice': 'Invalid choice.', 'err.gpo.pair': 'Use the "name=value" format.', 'err.gpo.state': 'Choose Enabled or Disabled.',
+    'err.gpo.unknown': 'This policy is not in the server PC\'s Administrative Templates (ADMX).', 'err.gpo.catalog': 'Cannot read the Administrative Templates (ADMX) on the server PC.',
+    'is.gpo.read': 'Could not read the Local Group Policy: {0}', 'is.gpo.write': 'Could not write the Local Group Policy: {0}', 'is.gpo.refresh': 'Group Policy refresh failed: {0}',
+    'is.gpo.differs': 'Group Policy value differs: {0} (now {1}) — a domain Group Policy may override it.',
+    'ev.gpo.applied': 'Local Group Policy applied ({0} entries)',
   },
 };
 
@@ -541,8 +566,8 @@ async function api(path, body) {
 
 function errMsg(e) {
   const code = e && e.code ? e.code : String(e);
-  const k = 'err.' + code;
-  return t(k) !== k ? t(k) : t('err.generic', code);
+  const k = 'err.' + code, k0 = 'err.' + code.split('|')[0];
+  return t(k) !== k ? t(k) : t(k0) !== k0 ? t(k0) : t('err.generic', code);
 }
 
 function toast(msg, bad) {
@@ -615,6 +640,7 @@ function eventText(e) {
       const p = String(e.Value || '').split('|');
       return t('ev.threat.clean', p[0], p[1]);
     }
+    case 'gpo.applied': return t('ev.gpo.applied', e.Value || '0');
     case 'agent.update': return t('ev.agent.update', e.Value || '', e.Detail || '');
     case 'agent.update.fail': return t('ev.agent.update.fail', e.Value || '', e.Detail || '');
     case 'threat.restore': return t('ev.threat.restore', (e.Value || '') + (e.Detail ? ' — ' + e.Detail : ''));
@@ -717,6 +743,7 @@ function policyCell(a, link) {
     ? '<button type="button" class="linkish" data-pol-open="' + esc(a.PolicyId) + '" title="' + esc(t('pcs.pol.edit')) + '">' + esc(a.PolicyName) + '</button>'
     : '<span>' + esc(a.PolicyName) + '</span>';
   const strict = a.Status && a.Status.PolicyStrict ? '<span class="small muted">' + esc(t('pcs.pol.strict')) + '</span>' : '';
+  if (a.PolicyNeedsAgent) b += '<span class="badge warn" title="' + esc(t('pol.needagent.help')) + '">' + esc(t('pol.needagent', a.PolicyNeedsAgent)) + '</span>';
   const src = '<span class="small muted">' + esc(a.PolicyFrom === 'group' ? t('pol.src.group', a.PolicyFromGroup) : t('pol.src.pc')) + '</span>';
   return '<div class="stack">' + name + b + src + strict + '</div>';
 }
@@ -1410,7 +1437,7 @@ async function showPolicies() {
     '<p class="muted">' + esc(t('pol.help')) + '</p><div class="split"><nav class="list-nav" id="pol-list"></nav><div id="pol-edit"></div></div>';
   $('#pol-new').addEventListener('click', () => {
     if (S.editDirty && !confirm(t('pol.discard'))) return;
-    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, StrictExclusions: false, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null });
+    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, StrictExclusions: false, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null, Gpo: [] });
   });
   $('#pol-list').addEventListener('click', e => {
     const b = e.target.closest('[data-pol]');
@@ -1474,6 +1501,7 @@ function editPolicy(p) {
     '<p class="small muted">' + esc(t('pol.sched.help')) + '</p>' +
     '<h3>' + esc(t('d.sig')) + '</h3><label class="field"><span>' + esc(t('pol.sig')) + '</span><select id="p-sig">' + sig + '</select></label>' +
     protEditorHtml(p) +
+    gpoEditorHtml(p) +
     policyUsageHtml(p) +
     '<p></p><div class="row"><button type="submit" class="primary">' + esc(t('pol.save')) + '</button><span class="muted small" id="p-dirty"></span><span class="spacer"></span>' +
     (p.Id ? '<button type="button" class="danger" id="p-del">' + esc(t('pol.delete')) + '</button>' : '') + '</div></form>';
@@ -1488,6 +1516,14 @@ function editPolicy(p) {
   renderPolicyExcl();
   renderPolicyApps();
   renderPolicyAsrCustom();
+  renderPolicyGpo();
+  $('#p-gpo-add').addEventListener('click', () => openGpoDialog(null));
+  $('#p-gpo').addEventListener('click', e => {
+    const ed = e.target.closest('[data-gpo-edit]');
+    if (ed) { openGpoDialog(S.edit.Gpo[+ed.dataset.gpoEdit]); return; }
+    const rm = e.target.closest('[data-gpo-rm]');
+    if (rm) { S.edit.Gpo.splice(+rm.dataset.gpoRm, 1); renderPolicyGpo(); dirty(); }
+  });
   f.addEventListener('click', e => {
     const b = e.target.closest('[data-preset]');
     if (!b) return;
@@ -1588,6 +1624,179 @@ function readPolicyProt(p) {
   p.Asr = asr;
 }
 
+// ----- 정책: 로컬 그룹 정책 (관리 템플릿, 컴퓨터 구성) -----
+function gpoEditorHtml(p) {
+  if (!Array.isArray(p.Gpo)) p.Gpo = [];
+  return '<h3>' + esc(t('gpo.title')) + '</h3><p class="small muted">' + esc(t('gpo.help')) + '</p>' +
+    '<div id="p-gpo" class="gpo-rows"></div><p><button type="button" id="p-gpo-add">' + esc(t('gpo.add')) + '</button></p>';
+}
+
+function renderPolicyGpo() {
+  const list = S.edit.Gpo || [];
+  $('#p-gpo').innerHTML = list.length ? list.map((g, i) =>
+    '<div class="gpo-row"><div class="stack"><strong>' + esc(g.Name || g.Id) + '</strong>' +
+    (g.Category ? '<span class="small muted">' + esc(g.Category) + '</span>' : '') +
+    '<span class="small"><span class="badge ' + (g.State === 'enabled' ? 'ok' : '') + '">' + esc(t('gpo.' + g.State)) + '</span> ' + esc(g.Summary || '') + '</span></div>' +
+    '<div class="row"><button type="button" data-gpo-edit="' + i + '">' + esc(t('gpo.edit')) + '</button>' +
+    '<button type="button" class="icon danger" data-gpo-rm="' + i + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></div></div>').join('')
+    : '<p class="muted small">' + esc(t('gpo.none')) + '</p>';
+}
+
+// 분류 나무 (언어마다 한 번 받아 둠)
+async function gpoCatalog() {
+  if (S.gpoCat && S.gpoCat.lang === S.lang) return S.gpoCat;
+  const r = await api('gpo/tree?lang=' + S.lang);
+  const cats = {}, pols = {};
+  r.Categories.forEach(c => { cats[c.Id] = { Id: c.Id, Name: c.Name, Parent: c.Parent, kids: [], pols: [] }; });
+  const root = { Id: '', Name: t('gpo.root'), kids: [], pols: [] };
+  Object.keys(cats).forEach(id => { const c = cats[id]; (cats[c.Parent] || root).kids.push(c); });
+  r.Policies.forEach(x => { pols[x.Id] = x; (cats[x.Cat] || root).pols.push(x); });
+  const byName = (a, b) => (a.Name || '').localeCompare(b.Name || '', S.lang);
+  Object.keys(cats).concat(['']).forEach(id => { const c = id ? cats[id] : root; c.kids.sort(byName); c.pols.sort(byName); });
+  S.gpoCat = { lang: S.lang, cats: cats, pols: pols, root: root };
+  return S.gpoCat;
+}
+function gpoCatPath(cat, id) {
+  const names = [];
+  for (let c = cat.cats[id], i = 0; c && i < 30; c = cat.cats[c.Parent], i++) names.unshift(c.Name);
+  return names;
+}
+
+// 그룹 정책 고르기·옵션 창. setting = 고칠 설정 (null이면 새로)
+async function openGpoDialog(setting) {
+  // 열 때마다 새로 만듦 (이벤트 처리기가 쌓이지 않게)
+  const old = $('#gpo-dlg');
+  if (old) old.remove();
+  const dlg = document.createElement('dialog');
+  dlg.id = 'gpo-dlg'; dlg.className = 'gpo-dlg';
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.appendChild(dlg);
+  dlg.innerHTML = '<div class="gpo-head"><h2>' + esc(t(setting ? 'gpo.edit.title' : 'gpo.add')) + '</h2>' +
+    '<input type="search" id="gpo-q" placeholder="' + esc(t('gpo.search')) + '" aria-label="' + esc(t('gpo.search')) + '"><span class="spacer"></span>' +
+    '<button type="button" class="ghost" data-gpo-close aria-label="' + esc(t('d.close')) + '">✕</button></div>' +
+    '<div class="gpo-body"><div class="gpo-nav" id="gpo-nav"><p class="muted">' + esc(t('gpo.loading')) + '</p></div><div class="gpo-form" id="gpo-form"></div></div>';
+  dlg.addEventListener('click', e => { if (e.target.closest('[data-gpo-close]')) dlg.close(); });
+  dlg.showModal();
+  let cat;
+  try { cat = await gpoCatalog(); } catch (e) { $('#gpo-nav').innerHTML = '<p class="error">' + esc(errMsg(e)) + '</p>'; return; }
+  let here = '';
+  const nav = $('#gpo-nav');
+  const showFolder = id => {
+    here = id;
+    const c = id ? cat.cats[id] : cat.root;
+    const path = id ? gpoCatPath(cat, id) : [];
+    nav.innerHTML = '<div class="gpo-crumb"><button type="button" class="linkish" data-gpo-cat="">' + esc(t('gpo.root')) + '</button>' +
+      path.map((n, i) => { let pid = id; for (let k = path.length - 1; k > i; k--) pid = cat.cats[pid].Parent; return ' / <button type="button" class="linkish" data-gpo-cat="' + esc(pid) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
+      '<ul class="gpo-items">' + c.kids.map(k => '<li><button type="button" data-gpo-cat="' + esc(k.Id) + '">📁 ' + esc(k.Name) + '</button></li>').join('') +
+      c.pols.map(x => '<li><button type="button" data-gpo-pol="' + esc(x.Id) + '">' + esc(x.Name) + '</button></li>').join('') + '</ul>';
+  };
+  const showSearch = q => {
+    q = q.toLowerCase();
+    const hits = Object.keys(cat.pols).map(k => cat.pols[k]).filter(x => (x.Name || '').toLowerCase().indexOf(q) >= 0).slice(0, 200);
+    nav.innerHTML = '<p class="small muted">' + esc(t('gpo.results', hits.length)) + '</p><ul class="gpo-items">' +
+      hits.map(x => '<li><button type="button" data-gpo-pol="' + esc(x.Id) + '">' + esc(x.Name) + '<br><span class="small muted">' + esc(gpoCatPath(cat, x.Cat).join(' / ')) + '</span></button></li>').join('') + '</ul>';
+  };
+  nav.addEventListener('click', e => {
+    const c = e.target.closest('[data-gpo-cat]');
+    if (c) { showFolder(c.dataset.gpoCat); return; }
+    const pb = e.target.closest('[data-gpo-pol]');
+    if (pb) { $$('#gpo-nav [aria-current]').forEach(x => x.removeAttribute('aria-current')); pb.setAttribute('aria-current', 'true'); showGpoForm(pb.dataset.gpoPol, null); }
+  });
+  let qt;
+  $('#gpo-q').addEventListener('input', e => { clearTimeout(qt); const v = e.target.value.trim(); qt = setTimeout(() => v ? showSearch(v) : showFolder(here), 200); });
+  if (setting) {
+    const x = cat.pols[setting.Id];
+    showFolder(x && cat.cats[x.Cat] ? x.Cat : '');
+    showGpoForm(setting.Id, setting);
+  } else { showFolder(''); $('#gpo-form').innerHTML = '<p class="muted">' + esc(t('gpo.pick')) + '</p>'; $('#gpo-q').focus(); }
+}
+
+async function showGpoForm(id, setting) {
+  const box = $('#gpo-form');
+  box.innerHTML = '<p class="muted">' + esc(t('gpo.loading')) + '</p>';
+  let d;
+  try { d = await api('gpo/policy?lang=' + S.lang + '&id=' + encodeURIComponent(id)); } catch (e) { box.innerHTML = '<p class="error">' + esc(errMsg(e)) + '</p>'; return; }
+  const vals = (setting && setting.Values) || {};
+  const state = setting ? setting.State : 'enabled';
+  const els = {};
+  d.Elements.forEach(e => { els[e.Id] = e; });
+  const used = new Set();
+  const ctl = (pr) => {
+    const e = els[pr.RefId];
+    if (!e) return '';
+    used.add(e.Id);
+    const v = vals[e.Id];
+    const a = ' data-el="' + esc(e.Id) + '" aria-label="' + esc(pr.Label || e.Id) + '"';
+    const label = pr.Label ? '<span>' + esc(pr.Label) + '</span>' : '';
+    switch (pr.Kind) {
+      case 'checkBox': return '<label class="check"><input type="checkbox"' + a + ((v != null ? v === 'true' : pr.DefaultChecked) ? ' checked' : '') + '>' + esc(pr.Label || '') + '</label>';
+      case 'dropdownList': {
+        const sel = v != null ? +v : pr.DefaultItem;
+        return '<label class="field">' + label + '<select' + a + '>' + (e.Required ? '' : '<option value=""></option>') +
+          e.Items.map((n, i) => '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>';
+      }
+      case 'decimalTextBox': case 'longDecimalTextBox':
+        return '<label class="field">' + label + '<input type="number"' + a + ' min="' + e.Min + '" max="' + e.Max + '" value="' + esc(v != null ? v : (pr.Default || '')) + '"></label>';
+      case 'listBox': case 'multiTextBox':
+        return '<label class="field">' + label + '<textarea rows="4" class="mono"' + a + ' placeholder="' + esc(e.ExplicitValue ? t('gpo.pairs') : t('gpo.lines')) + '">' + esc(v || '') + '</textarea></label>';
+      case 'comboBox': {
+        const lid = 'dl-' + e.Id.replace(/[^\w-]/g, '_');
+        return '<label class="field">' + label + '<input type="text" list="' + lid + '"' + a + ' maxlength="' + e.MaxLength + '" value="' + esc(v != null ? v : (pr.Default || '')) + '"></label>' +
+          '<datalist id="' + lid + '">' + (pr.Suggestions || []).map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>';
+      }
+      default:
+        return '<label class="field">' + label + '<input type="text"' + a + ' maxlength="' + e.MaxLength + '" value="' + esc(v != null ? v : (pr.Default || '')) + '"></label>';
+    }
+  };
+  let opts = d.Presentation.map(pr => pr.Kind === 'text' ? (pr.Label ? '<p class="small">' + esc(pr.Label) + '</p>' : '') : ctl(pr)).join('');
+  // 화면 정의가 없는 요소
+  d.Elements.filter(e => !used.has(e.Id)).forEach(e => {
+    const kind = e.Type === 'boolean' ? 'checkBox' : e.Type === 'enum' ? 'dropdownList' : e.Type === 'decimal' ? 'decimalTextBox' : e.Type === 'longDecimal' ? 'longDecimalTextBox' : e.Type === 'list' ? 'listBox' : e.Type === 'multiText' ? 'multiTextBox' : 'textBox';
+    opts += ctl({ Kind: kind, RefId: e.Id, Label: e.Id, DefaultItem: -1 });
+  });
+  box.innerHTML = '<h3>' + esc(d.Name) + '</h3><p class="small muted">' + esc(d.Path.join(' / ')) + (d.SupportedOn ? ' · ' + esc(d.SupportedOn) : '') + '</p>' +
+    '<div class="row"><label class="check"><input type="radio" name="gpo-state" value="enabled"' + (state === 'enabled' ? ' checked' : '') + '>' + esc(t('gpo.enabled')) + '</label>' +
+    '<label class="check"><input type="radio" name="gpo-state" value="disabled"' + (state === 'disabled' ? ' checked' : '') + '>' + esc(t('gpo.disabled')) + '</label></div>' +
+    (opts ? '<fieldset class="gpo-opts" id="gpo-opts"><legend>' + esc(t('gpo.options')) + '</legend>' + opts + '</fieldset>' : '') +
+    '<details class="small" open><summary>' + esc(t('gpo.explain')) + '</summary><div class="gpo-explain">' + esc(d.Explain || '') + '</div></details>' +
+    '<p class="small muted mono break">' + esc('HKLM\\' + (d.Key || '') + (d.ValueName ? '\\' + d.ValueName : '')) + '</p>' +
+    '<p class="error" id="gpo-err"></p><div class="row"><button type="button" class="primary" id="gpo-ok">' + esc(t(setting ? 'gpo.apply' : 'gpo.put')) + '</button>' +
+    '<button type="button" data-gpo-close>' + esc(t('gpo.cancel')) + '</button></div>';
+  const optBox = $('#gpo-opts');
+  const syncState = () => { if (optBox) optBox.disabled = $('input[name="gpo-state"]:checked').value !== 'enabled'; };
+  $$('input[name="gpo-state"]').forEach(r => r.addEventListener('change', syncState));
+  syncState();
+  $('#gpo-ok').addEventListener('click', async () => {
+    const st = $('input[name="gpo-state"]:checked').value;
+    const values = {};
+    if (st === 'enabled') $$('#gpo-opts [data-el]').forEach(x => { values[x.dataset.el] = x.type === 'checkbox' ? String(x.checked) : x.value; });
+    $('#gpo-err').textContent = '';
+    try { await api('gpo/compile', { Id: d.Id, State: st, Values: values }); }
+    catch (e) {
+      const p = String(e.code || '').split('|');
+      const pr = d.Presentation.find(x => x.RefId === p[1]);
+      $('#gpo-err').textContent = errMsg(e) + (pr && pr.Label ? ' — ' + pr.Label : '');
+      return;
+    }
+    // 요약: 옵션 이름: 값
+    const sum = st === 'enabled' ? d.Presentation.filter(pr => pr.RefId && els[pr.RefId] && values[pr.RefId] != null).map(pr => {
+      const e = els[pr.RefId], v = values[pr.RefId];
+      const shown = e.Type === 'boolean' ? (v === 'true' ? '✓' : '✗') : e.Type === 'enum' ? (e.Items[+v] || '') : (e.Type === 'list' || e.Type === 'multiText') ? t('gpo.count', v.split('\n').filter(x => x.trim()).length) : v;
+      return (pr.Label || pr.RefId).replace(/[:：]\s*$/, '') + ': ' + shown;
+    }).join(' · ') : '';
+    const item = { Id: d.Id, Name: d.Name, Category: d.Path.join(' / '), State: st, Values: values, Summary: sum.length > 300 ? sum.substring(0, 300) + '…' : sum };
+    const list = S.edit.Gpo || (S.edit.Gpo = []);
+    const i = list.findIndex(x => x.Id === d.Id);
+    if (i >= 0) list[i] = item; else list.push(item);
+    renderPolicyGpo();
+    S.editDirty = true;
+    const dirtyEl = $('#p-dirty');
+    if (dirtyEl) dirtyEl.textContent = t('pol.unsaved');
+    $('#gpo-dlg').close();
+    toast(t('gpo.added'));
+  });
+}
+
 function renderPolicyExcl() {
   const list = S.edit.Exclusions;
   $('#p-excl').innerHTML = list.length ? list.map((x, i) =>
@@ -1619,6 +1828,7 @@ async function savePolicy() {
   } else p.Schedule = null;
   p.SigMaxAgeDays = +$('#p-sig').value;
   readPolicyProt(p);
+  p.Gpo = S.edit.Gpo || [];
   await guarded(async () => {
     const saved = await api('policy/save', { Policy: p });
     S.editId = saved.Id;

@@ -42,6 +42,9 @@ namespace PolicyDrop.Agent
         public List<OwnedAsr> OwnedAsr = new List<OwnedAsr>();                  // 정책이 바꾼 ASR 규칙
         public List<OwnedExclusion> OwnedCfaApps = new List<OwnedExclusion>();  // 정책이 넣은 랜섬웨어 보호 허용 앱 (Kind = "CfaApps")
 
+        // 정책이 로컬 그룹 정책(Registry.pol)에 넣은 항목과 그 전 값
+        public List<OwnedPol> OwnedPol = new List<OwnedPol>();
+
         // 대시보드에서 기간 없이 넣은 제외 (정책 밖 제외 자동 제거에서 빼 줌)
         public List<OwnedExclusion> ServerExcl = new List<OwnedExclusion>();
 
@@ -60,7 +63,7 @@ namespace PolicyDrop.Agent
             get
             {
                 return Owned.Count > 0 || TimedOffUntil.HasValue || OffIndefinite || TimedExcl.Count > 0 ||
-                       PrefOriginals.Count > 0 || OwnedAsr.Count > 0 || OwnedCfaApps.Count > 0;
+                       PrefOriginals.Count > 0 || OwnedAsr.Count > 0 || OwnedCfaApps.Count > 0 || OwnedPol.Count > 0;
             }
         }
 
@@ -103,6 +106,7 @@ namespace PolicyDrop.Agent
             if (st.TimedExcl == null) st.TimedExcl = new List<TimedExclusion>();
             if (st.ServerExcl == null) st.ServerExcl = new List<OwnedExclusion>();
             if (st.KnownServers == null) st.KnownServers = new List<string>();
+            if (st.OwnedPol == null) st.OwnedPol = new List<OwnedPol>();
             return st;
         }
 

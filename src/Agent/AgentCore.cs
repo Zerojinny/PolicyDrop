@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.4.0";
+        public const string Version = "1.5.0";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -618,6 +618,9 @@ namespace PolicyDrop.Agent
             // 보호 설정·ASR·랜섬웨어 보호 허용 앱 (정책이 없어도 돌림: 정책에서 빠진 것을 되돌리려고)
             ApplyProtection(p, issues);
 
+            // 로컬 그룹 정책 (정책이 없어도 돌림: 넣었던 항목을 되돌리려고)
+            ApplyGpo(p, issues);
+
             if (p != null)
             {
                 // 실시간 보호
@@ -713,6 +716,43 @@ namespace PolicyDrop.Agent
                 catch (Exception ex) { issues.Add("guard.fail|" + x.Kind + "|" + x.Value + "|" + ex.Message); }
             }
             StatusCollector.ForceThreats = true;   // 감염 흔적도 바로 다시 확인
+        }
+
+        // 정책의 그룹 정책 항목을 Registry.pol에 합치고, 바뀌었으면 gpupdate. 그 뒤 실제 레지스트리 값을 확인
+        void ApplyGpo(Policy p, List<string> issues)
+        {
+            var groups = new List<List<RegEntry>>();
+            if (p != null && p.Gpo != null) foreach (GpoSetting g in p.Gpo) if (g != null) groups.Add(g.Entries);
+            List<RegEntry> desired = PolPlan.Desired(groups);
+            List<OwnedPol> owned;
+            lock (gate) owned = new List<OwnedPol>(st.OwnedPol);
+            if (desired.Count == 0 && owned.Count == 0) return;
+
+            List<RegEntry> file;
+            try { file = LocalGpo.Read(); }
+            catch (Exception ex) { issues.Add("gpo.read|" + ex.Message); return; }
+            List<OwnedPol> newOwned;
+            List<RegEntry> next = PolPlan.Apply(file, desired, owned, out newOwned);
+            if (!PolPlan.SameList(file, next))
+            {
+                try
+                {
+                    LocalGpo.Write(next);
+                    lock (gate) { st.OwnedPol = newOwned; stateDirty = true; SaveLocked(); }   // 되돌릴 기록은 바로 저장
+                }
+                catch (Exception ex) { issues.Add("gpo.write|" + ex.Message); return; }
+                string err = LocalGpo.Refresh();
+                if (err != null) issues.Add("gpo.refresh|" + err);
+                Emit("gpo.applied", null, desired.Count.ToString(), null, "policy");
+            }
+            else lock (gate) { st.OwnedPol = newOwned; stateDirty = true; }
+
+            // 도메인 그룹 정책 등이 같은 값을 덮어썼는지 (같은 값으로 바꾸지 못했을 때 알림)
+            foreach (RegEntry e in desired)
+            {
+                string cur = LocalGpo.Differs(e);
+                if (cur != null) issues.Add("gpo.differs|" + e.Key + "\\" + (e.Kind == "del" ? e.Name : e.Name) + "|" + cur);
+            }
         }
 
         static object PrefValue(string name, long v)
@@ -1194,6 +1234,20 @@ namespace PolicyDrop.Agent
                 catch (Exception ex) { log.Write("revert: ASR " + a.Id + " failed: " + ex.Message); }
             }
             st.OwnedAsr.Clear();
+
+            if (st.OwnedPol.Count > 0)
+            {
+                try
+                {
+                    List<OwnedPol> none;
+                    List<RegEntry> file = LocalGpo.Read();
+                    LocalGpo.Write(PolPlan.Apply(file, new List<RegEntry>(), st.OwnedPol, out none));
+                    string err = LocalGpo.Refresh();
+                    log.Write("revert: local group policy restored (" + st.OwnedPol.Count + " entries)" + (err != null ? " — " + err : ""));
+                }
+                catch (Exception ex) { log.Write("revert: local group policy failed: " + ex.Message); }
+                st.OwnedPol.Clear();
+            }
 
             foreach (OwnedExclusion o in st.OwnedCfaApps)
             {
