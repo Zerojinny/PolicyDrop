@@ -233,6 +233,19 @@ const L = {
     'ask.offline': '오프라인 검사 시작', 'ask.restore': '격리 항목 복원', 'ask.excl.remove': '제외 제거', 'ask.unenroll': '에이전트 해제 ({0}대)', 'ask.forget': '목록에서 삭제 ({0}대)',
     'ask.assign': '정책 지정', 'ask.inherit': '그룹 정책 따르기', 'ask.unassign': '정책 해제', 'ask.move': '그룹으로 옮기기', 'ask.grp.delete': '그룹 삭제', 'ask.pol.delete': '정책 삭제', 'ask.revoke': '코드 폐기',
     'act.more': '더 보기…', 'grp.legend': '숫자: 온라인 / 전체', 'tree.toggle': '{0} 하위 그룹', 'pcs.filter.clear': '모든 PC 보기',
+    // 자동 새로 고침·칸 이름·관리 기록
+    'auto.refresh': '자동 새로 고침', 'auto.refresh.on': '켜짐 — 눌러서 멈춤', 'auto.refresh.off': '꺼짐 — 눌러서 다시 시작',
+    'lbl.ev.type': '기록 종류', 'lbl.excl.kind': '제외 {0} 종류', 'lbl.excl.value': '제외 {0} 값', 'lbl.excl.remove': '제외 {0} 삭제',
+    'lbl.excl.kind1': '제외 종류', 'lbl.excl.value1': '제외할 값', 'lbl.app': '허용 앱 {0}', 'lbl.app.remove': '허용 앱 {0} 삭제',
+    'lbl.asr.id': '사용자 지정 규칙 {0} GUID', 'lbl.asr.act': '사용자 지정 규칙 {0} 동작', 'lbl.asr.remove': '사용자 지정 규칙 {0} 삭제',
+    'lbl.gpo.remove': '"{0}" 빼기', 'lbl.asr.rule': '규칙', 'lbl.asr.action': '동작', 'gpo.state': '상태',
+    'pol.list.count': '{0}대', 'en.revoke.n': '코드 {0} 폐기', 'set.save.all': '모든 설정 저장',
+    'audit.setup': '처음 비밀번호 설정', 'audit.login': '로그인', 'audit.login.failed': '로그인 실패', 'audit.password': '비밀번호 바꿈', 'audit.password.reset': '비밀번호 초기화',
+    'audit.command': '명령', 'audit.assign': '정책 지정', 'audit.rename': '이름 바꿈', 'audit.unenroll': '에이전트 해제', 'audit.forget': '목록에서 삭제', 'audit.removed': '해제 완료',
+    'audit.policy.create': '정책 만듦', 'audit.policy.update': '정책 고침', 'audit.policy.delete': '정책 삭제',
+    'audit.group.create': '그룹 만듦', 'audit.group.update': '그룹 고침', 'audit.group.delete': '그룹 삭제', 'audit.group.move': '그룹으로 옮김',
+    'audit.enroll': 'PC 등록', 'audit.enroll.code': '등록 코드 만듦', 'audit.enroll.rejected': '등록 거부', 'audit.enroll.revoke': '등록 코드 폐기',
+    'audit.settings': '설정 바꿈', 'audit.agent.upgrade': '에이전트 업데이트 요청',
   },
   en: {
     'tab.pcs': 'PCs', 'tab.policies': 'Policies', 'tab.events': 'Events', 'tab.enroll': 'Add PCs', 'tab.settings': 'Settings',
@@ -456,6 +469,18 @@ const L = {
     'ask.offline': 'Start offline scan', 'ask.restore': 'Restore quarantined items', 'ask.excl.remove': 'Remove exclusion', 'ask.unenroll': 'Unenroll agent ({0} PCs)', 'ask.forget': 'Remove from list ({0} PCs)',
     'ask.assign': 'Assign policy', 'ask.inherit': 'Follow group policy', 'ask.unassign': 'Remove policy', 'ask.move': 'Move to group', 'ask.grp.delete': 'Delete group', 'ask.pol.delete': 'Delete policy', 'ask.revoke': 'Revoke code',
     'act.more': 'More…', 'grp.legend': 'Numbers: online / total', 'tree.toggle': '{0} subgroups', 'pcs.filter.clear': 'Show all PCs',
+    'auto.refresh': 'Auto refresh', 'auto.refresh.on': 'On — click to pause', 'auto.refresh.off': 'Off — click to resume',
+    'lbl.ev.type': 'Event type', 'lbl.excl.kind': 'Exclusion {0} type', 'lbl.excl.value': 'Exclusion {0} value', 'lbl.excl.remove': 'Remove exclusion {0}',
+    'lbl.excl.kind1': 'Exclusion type', 'lbl.excl.value1': 'Value to exclude', 'lbl.app': 'Allowed app {0}', 'lbl.app.remove': 'Remove allowed app {0}',
+    'lbl.asr.id': 'Custom rule {0} GUID', 'lbl.asr.act': 'Custom rule {0} action', 'lbl.asr.remove': 'Remove custom rule {0}',
+    'lbl.gpo.remove': 'Remove "{0}"', 'lbl.asr.rule': 'Rule', 'lbl.asr.action': 'Action', 'gpo.state': 'State',
+    'pol.list.count': '{0} PCs', 'en.revoke.n': 'Revoke code {0}', 'set.save.all': 'Save all settings',
+    'audit.setup': 'Initial password set', 'audit.login': 'Signed in', 'audit.login.failed': 'Sign-in failed', 'audit.password': 'Password changed', 'audit.password.reset': 'Password reset',
+    'audit.command': 'Command', 'audit.assign': 'Policy assigned', 'audit.rename': 'Renamed', 'audit.unenroll': 'Agent unenrolled', 'audit.forget': 'Removed from list', 'audit.removed': 'Unenroll completed',
+    'audit.policy.create': 'Policy created', 'audit.policy.update': 'Policy changed', 'audit.policy.delete': 'Policy deleted',
+    'audit.group.create': 'Group created', 'audit.group.update': 'Group changed', 'audit.group.delete': 'Group deleted', 'audit.group.move': 'Moved to group',
+    'audit.enroll': 'PC enrolled', 'audit.enroll.code': 'Enrollment code created', 'audit.enroll.rejected': 'Enrollment rejected', 'audit.enroll.revoke': 'Enrollment code revoked',
+    'audit.settings': 'Settings changed', 'audit.agent.upgrade': 'Agent update requested',
   },
 };
 
@@ -515,6 +540,7 @@ const S = {
   lang: pickLang(),
   csrf: null, tab: 'pcs', session: null,
   ov: null, selected: new Set(), pcPol: '', pcGroup: '',
+  autoRefresh: loadPref('pd.autoRefresh', true), timerFn: null,
   pcSort: loadPref('pd.pcSort', { key: 'name', dir: 1 }), treeClosed: new Set(loadPref('pd.treeClosed', [])),
   detailId: null, detail: null,
   policies: [], editId: null, edit: null, editDirty: false, editAsrCustom: [],
@@ -755,6 +781,7 @@ function issueText(s) {
   }
 }
 function byText(b) { return b ? t('by.' + b) : ''; }
+function auditText(a) { const k = 'audit.' + a; return t(k) !== k ? t(k) : a; }
 
 function scopeOf(v) {
   const i = v.indexOf('\\:{');
@@ -917,10 +944,32 @@ function renderChrome() {
   document.documentElement.lang = S.lang;
   $('#lang').value = S.lang;
   $('#logout').textContent = t('logout');
+  renderAutoRefresh();
   $('#tabs').innerHTML = TABS.map(k => '<button type="button" data-tab="' + k + '"' + (S.tab === k ? ' aria-current="page"' : '') + '>' + esc(t('tab.' + k)) + '</button>').join('');
 }
 
 function stopTimer() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+
+// 자동 새로 고침. 머리글의 버튼으로 끄면 지금 화면의 타이머만 멈추고, 켜면 다시 시작
+function startTimer(fn, ms) {
+  stopTimer();
+  S.timerFn = [fn, ms];
+  if (S.autoRefresh) S.timer = setInterval(fn, ms);
+}
+function renderAutoRefresh() {
+  const b = $('#auto-refresh');
+  if (!b) return;
+  b.textContent = t('auto.refresh');
+  b.setAttribute('aria-pressed', String(S.autoRefresh));
+  b.title = t(S.autoRefresh ? 'auto.refresh.on' : 'auto.refresh.off');
+}
+function toggleAutoRefresh() {
+  S.autoRefresh = !S.autoRefresh;
+  try { localStorage.setItem('pd.autoRefresh', JSON.stringify(S.autoRefresh)); } catch (x) { }
+  stopTimer();
+  if (S.autoRefresh && S.timerFn) { S.timerFn[0](); S.timer = setInterval(S.timerFn[0], S.timerFn[1]); }
+  renderAutoRefresh();
+}
 
 async function setTab(tab) {
   if (S.tab === 'policies' && tab !== 'policies' && S.editDirty && !(await ask(t('pol.discard'), t('ask.discard'), true))) return;
@@ -929,6 +978,7 @@ async function setTab(tab) {
   try { history.replaceState(null, '', '#' + tab); } catch (e) { }
   renderChrome();
   stopTimer();
+  S.timerFn = null;
   closeDrawer(true);
   closeMenu(false);
   ({ pcs: showPcs, policies: showPolicies, events: showEvents, enroll: showEnroll, settings: showSettings })[tab]();
@@ -946,6 +996,9 @@ async function boot() {
     S.csrf = null; stopTimer(); closeDrawer(true); showLogin();
   });
   $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+  $('#auto-refresh').addEventListener('click', toggleAutoRefresh);
+  // 저장하지 않은 정책 변경이 새로 고침·창 닫기로 사라지지 않게
+  window.addEventListener('beforeunload', e => { if (S.editDirty) { e.preventDefault(); e.returnValue = ''; } });
   // 서랍은 Esc로 닫음 (확인 창·메뉴 안의 Esc는 그쪽이 처리)
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#drawer').hidden && !e.target.closest('dialog, .ctx-menu')) closeDrawer(); });
 
@@ -968,11 +1021,11 @@ function showLogin() {
     '<h1>' + esc(t('setup.title')) + '</h1><p class="muted">' + esc(t('setup.desc')) + '</p>' +
     '<form id="f-login"><label class="field"><span>' + esc(t('login.pw')) + '</span><input type="password" id="pw1" autocomplete="new-password" required minlength="8"></label>' +
     '<label class="field"><span>' + esc(t('setup.pw2')) + '</span><input type="password" id="pw2" autocomplete="new-password" required minlength="8"></label>' +
-    '<p class="error" id="login-err"></p><button class="primary" type="submit">' + esc(t('setup.go')) + '</button></form>';
+    '<p class="error" id="login-err" role="alert"></p><button class="primary" type="submit">' + esc(t('setup.go')) + '</button></form>';
   else inner =
     '<h1>' + esc(t('login.title')) + '</h1><p class="muted">' + esc(s.Host || '') + '</p>' +
     '<form id="f-login"><label class="field"><span>' + esc(t('login.pw')) + '</span><input type="password" id="pw1" autocomplete="current-password" required autofocus></label>' +
-    '<p class="error" id="login-err"></p><div class="row"><button class="primary" type="submit">' + esc(t('login.go')) + '</button><span class="spacer"></span>' +
+    '<p class="error" id="login-err" role="alert"></p><div class="row"><button class="primary" type="submit">' + esc(t('login.go')) + '</button><span class="spacer"></span>' +
     '<select id="lang2" aria-label="Language"><option value="ko">한국어</option><option value="en">English</option></select></div></form>';
   $('#main').innerHTML = '<div class="login card"><div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg><span>PolicyDrop</span></div>' + inner + '</div>';
   const l2 = $('#lang2');
@@ -984,18 +1037,26 @@ function showLogin() {
     e.preventDefault();
     const err = $('#login-err');
     err.textContent = '';
+    $$('#f-login input').forEach(i => { i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); });
+    const fail = (msg, input) => {
+      err.textContent = msg;
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', 'login-err');
+      input.focus();
+      input.select();
+    };
     const pw = $('#pw1').value;
     try {
       let r;
       if (s.Setup) {
-        if (pw !== $('#pw2').value) { err.textContent = t('setup.mismatch'); return; }
+        if (pw !== $('#pw2').value) { fail(t('setup.mismatch'), $('#pw2')); return; }
         r = await api('setup', { Password: pw });
       } else r = await api('login', { Password: pw });
       S.csrf = r.Csrf;
       S.session.Setup = false;
       $('#top').hidden = false;
       setTab(S.tab);
-    } catch (x) { err.textContent = errMsg(x); }
+    } catch (x) { fail(errMsg(x), $('#pw1')); }
   });
 }
 
@@ -1102,7 +1163,7 @@ function showPcs() {
   });
 
   refreshPcs().then(() => renderGroupEditor());
-  S.timer = setInterval(refreshPcs, 3000);
+  startTimer(refreshPcs, 3000);
 }
 
 function menuBtn(kind, label) {
@@ -1483,8 +1544,9 @@ function closeDrawer(quiet) {
 
 function resumeTabTimer() {
   stopTimer();
-  if (S.tab === 'pcs') S.timer = setInterval(refreshPcs, 3000);
-  else if (S.tab === 'events') S.timer = setInterval(refreshEvents, 5000);
+  if (S.tab === 'pcs') startTimer(refreshPcs, 3000);
+  else if (S.tab === 'events') startTimer(refreshEvents, 5000);
+  else S.timerFn = null;
 }
 
 function openDrawer(id) {
@@ -1506,9 +1568,9 @@ function openDrawer(id) {
     menuBtn('assign', t('act.assign')) + menuBtn('group', t('grp.move')) + '</div>' +
     '<form class="row" id="d-custom"><input type="text" id="d-custom-path" placeholder="' + esc(t('d.custom.ph')) + '" aria-label="' + esc(t('act.custom')) + '"><button type="submit">' + esc(t('act.custom')) + '</button></form></section>' +
     '<section><h3>' + esc(t('d.excl')) + '</h3><div id="d-excl"></div>' +
-    '<form id="d-excl-add"><p></p><div class="row"><select id="d-excl-kind" aria-label="kind">' +
+    '<form id="d-excl-add"><p></p><div class="row"><select id="d-excl-kind" aria-label="' + esc(t('lbl.excl.kind1')) + '">' +
     ['Paths', 'Processes', 'Extensions'].map(k => '<option value="' + k + '">' + esc(t('kind.' + k)) + '</option>').join('') + '</select>' +
-    '<input type="text" id="d-excl-value" placeholder="' + esc(t('d.excl.value.ph')) + '" aria-label="value" class="spacer">' +
+    '<input type="text" id="d-excl-value" placeholder="' + esc(t('d.excl.value.ph')) + '" aria-label="' + esc(t('lbl.excl.value1')) + '" class="spacer">' +
     '<select id="d-excl-dur" aria-label="' + esc(t('d.excl.dur')) + '">' +
     [0, 30, 60, 120, 240, 480, 1440].map(m => '<option value="' + m + '">' + esc(m ? durLabel(m) : t('dur.keep')) + '</option>').join('') + '</select>' +
     '<button type="submit" class="primary">' + esc(t('d.excl.add')) + '</button></div>' +
@@ -1539,7 +1601,7 @@ function openDrawer(id) {
     $('#d-excl-value').value = '';
   });
   refreshDetail();
-  if (S.tab !== 'pcs') { stopTimer(); S.timer = setInterval(refreshDetail, 3000); }
+  if (S.tab !== 'pcs') startTimer(refreshDetail, 3000);
   $('[data-d="close"]', d).focus();
 }
 
@@ -1728,7 +1790,7 @@ function policyUsageHtml(p) {
 function renderPolicyList() {
   const count = id => (S.ov ? S.ov.Agents.filter(a => a.PolicyId === id).length : 0);
   $('#pol-list').innerHTML = S.policies.map(p =>
-    '<button type="button" data-pol="' + esc(p.Id) + '" aria-current="' + (p.Id === S.editId) + '"><span>' + esc(p.Name) + '</span><span class="muted small">' + count(p.Id) + '</span></button>').join('');
+    '<button type="button" data-pol="' + esc(p.Id) + '" aria-current="' + (p.Id === S.editId) + '"><span>' + esc(p.Name) + '</span><span class="muted small">' + esc(t('pol.list.count', count(p.Id))) + '</span></button>').join('');
 }
 
 function editPolicy(p) {
@@ -1757,7 +1819,7 @@ function editPolicy(p) {
     protEditorHtml(p) +
     gpoEditorHtml(p) +
     policyUsageHtml(p) +
-    '<p></p><div class="row"><button type="submit" class="primary">' + esc(t('pol.save')) + '</button><span class="muted small" id="p-dirty"></span><span class="spacer"></span>' +
+    '<p class="error" id="p-err" role="alert"></p><div class="row"><button type="submit" class="primary">' + esc(t('pol.save')) + '</button><span class="muted small" id="p-dirty"></span><span class="spacer"></span>' +
     (p.Id ? '<button type="button" class="danger" id="p-del">' + esc(t('pol.delete')) + '</button>' : '') + '</div></form>';
 
   const f = $('#pol-form');
@@ -1776,7 +1838,7 @@ function editPolicy(p) {
     const ed = e.target.closest('[data-gpo-edit]');
     if (ed) { openGpoDialog(S.edit.Gpo[+ed.dataset.gpoEdit]); return; }
     const rm = e.target.closest('[data-gpo-rm]');
-    if (rm) { S.edit.Gpo.splice(+rm.dataset.gpoRm, 1); renderPolicyGpo(); dirty(); }
+    if (rm) { S.edit.Gpo.splice(+rm.dataset.gpoRm, 1); renderPolicyGpo(); dirty(); $('#p-gpo-add').focus(); }
   });
   f.addEventListener('click', e => {
     const b = e.target.closest('[data-preset]');
@@ -1787,14 +1849,15 @@ function editPolicy(p) {
     toast(t('pol.preset.done'));
   });
   $('#p-apps-add').addEventListener('click', () => { readPolicyApps(); S.edit.CfaApps.push(''); renderPolicyApps(); dirty(); const ins = $$('#p-apps input'); if (ins.length) ins[ins.length - 1].focus(); });
-  $('#p-apps').addEventListener('click', e => { const b = e.target.closest('[data-rm-app]'); if (!b) return; readPolicyApps(); S.edit.CfaApps.splice(+b.dataset.rmApp, 1); renderPolicyApps(); dirty(); });
+  $('#p-apps').addEventListener('click', e => { const b = e.target.closest('[data-rm-app]'); if (!b) return; readPolicyApps(); S.edit.CfaApps.splice(+b.dataset.rmApp, 1); renderPolicyApps(); dirty(); $('#p-apps-add').focus(); });
   $('#p-asr-add').addEventListener('click', () => { readPolicyAsrCustom(); S.editAsrCustom.push({ Id: '', Action: 2 }); renderPolicyAsrCustom(); dirty(); const ins = $$('#p-asr-custom input'); if (ins.length) ins[ins.length - 1].focus(); });
-  $('#p-asr-custom').addEventListener('click', e => { const b = e.target.closest('[data-rm-asr]'); if (!b) return; readPolicyAsrCustom(); S.editAsrCustom.splice(+b.dataset.rmAsr, 1); renderPolicyAsrCustom(); dirty(); });
+  $('#p-asr-custom').addEventListener('click', e => { const b = e.target.closest('[data-rm-asr]'); if (!b) return; readPolicyAsrCustom(); S.editAsrCustom.splice(+b.dataset.rmAsr, 1); renderPolicyAsrCustom(); dirty(); $('#p-asr-add').focus(); });
   $('#p-excl-add').addEventListener('click', () => { readPolicyExcl(); S.edit.Exclusions.push({ Kind: 'Paths', Value: '', RealtimeOnly: true }); renderPolicyExcl(); dirty(); const ins = $$('#p-excl input[type=text]'); if (ins.length) ins[ins.length - 1].focus(); });
   $('#p-excl').addEventListener('click', e => {
     const b = e.target.closest('[data-rm]');
     if (!b) return;
     readPolicyExcl(); S.edit.Exclusions.splice(+b.dataset.rm, 1); renderPolicyExcl(); dirty();
+    $('#p-excl-add').focus();
   });
   $('#p-excl').addEventListener('change', e => { if (e.target.matches('select')) { readPolicyExcl(); renderPolicyExcl(); } });
   f.addEventListener('submit', async e => { e.preventDefault(); await savePolicy(); });
@@ -1803,7 +1866,14 @@ function editPolicy(p) {
   const del = $('#p-del');
   if (del) del.addEventListener('click', async () => {
     if (!(await ask(t('pol.delete.confirm', p.Name), t('ask.pol.delete'), true))) return;
-    await guarded(async () => { await api('policy/delete', { Id: p.Id }); S.editId = null; S.editDirty = false; toast(t('saved')); showPolicies(); });
+    await guarded(async () => {
+      await api('policy/delete', { Id: p.Id });
+      S.editId = null; S.editDirty = false;
+      toast(t('saved'));
+      await showPolicies();
+      const nb = $('#pol-new');
+      if (nb) nb.focus();
+    });
   });
 }
 
@@ -1838,7 +1908,7 @@ function protEditorHtml(p) {
     '<h3>' + esc(t('pol.asr')) + '</h3><p class="small muted">' + esc(t('pol.asr.help')) + '</p>' +
     '<div class="note"><strong>' + esc(t('pol.preset')) + '</strong><p class="small">' + esc(t('pol.preset.help')) + '</p>' +
     '<div class="row"><button type="button" data-preset="2">' + esc(t('pol.preset.audit')) + '</button><button type="button" data-preset="1">' + esc(t('pol.preset.block')) + '</button></div></div><p></p>' +
-    '<div class="table-wrap"><table><tbody id="p-asr">' + ASR_RULES.map(r =>
+    '<div class="table-wrap"><table><thead><tr><th>' + esc(t('lbl.asr.rule')) + '</th><th>' + esc(t('lbl.asr.action')) + '</th></tr></thead><tbody id="p-asr">' + ASR_RULES.map(r =>
       '<tr><td class="small">' + esc(S.lang === 'ko' ? r[1] : r[2]) + '<br><span class="muted mono">' + esc(r[0]) + '</span></td>' +
       '<td>' + modeSelect('asr-' + r[0], cur[r[0]] == null ? null : cur[r[0]], ASR_MODES).replace('<select ', '<select data-asr="' + r[0] + '" aria-label="' + esc(r[2]) + '" ') + '</td></tr>').join('') +
     '</tbody></table></div>' +
@@ -1849,17 +1919,17 @@ function protEditorHtml(p) {
 function renderPolicyApps() {
   const list = S.edit.CfaApps;
   $('#p-apps').innerHTML = list.length ? list.map((v, i) =>
-    '<div class="excl-row two"><input type="text" data-app value="' + esc(v) + '" placeholder="' + esc(t('pol.apps.ph')) + '" aria-label="' + esc(t('prot.apps')) + '">' +
-    '<button type="button" class="icon danger" data-rm-app="' + i + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></div>').join('')
+    '<div class="excl-row two"><input type="text" data-app value="' + esc(v) + '" placeholder="' + esc(t('pol.apps.ph')) + '" aria-label="' + esc(t('lbl.app', i + 1)) + '">' +
+    '<button type="button" class="icon danger" data-rm-app="' + i + '" aria-label="' + esc(t('lbl.app.remove', i + 1)) + '">✕</button></div>').join('')
     : '<p class="muted small">' + esc(t('pol.apps.none')) + '</p>';
 }
 function readPolicyApps() { S.edit.CfaApps = $$('#p-apps [data-app]').map(i => i.value.trim()); }
 
 function renderPolicyAsrCustom() {
   $('#p-asr-custom').innerHTML = S.editAsrCustom.map((r, i) =>
-    '<div class="excl-row guid"><input type="text" data-asr-id value="' + esc(r.Id) + '" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" aria-label="GUID" class="mono">' +
-    '<select data-asr-act aria-label="action">' + ASR_MODES.map(m => '<option value="' + m + '"' + (r.Action === m ? ' selected' : '') + '>' + esc(modeText(m)) + '</option>').join('') + '</select>' +
-    '<button type="button" class="icon danger" data-rm-asr="' + i + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></div>').join('');
+    '<div class="excl-row guid"><input type="text" data-asr-id value="' + esc(r.Id) + '" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" aria-label="' + esc(t('lbl.asr.id', i + 1)) + '" class="mono">' +
+    '<select data-asr-act aria-label="' + esc(t('lbl.asr.act', i + 1)) + '">' + ASR_MODES.map(m => '<option value="' + m + '"' + (r.Action === m ? ' selected' : '') + '>' + esc(modeText(m)) + '</option>').join('') + '</select>' +
+    '<button type="button" class="icon danger" data-rm-asr="' + i + '" aria-label="' + esc(t('lbl.asr.remove', i + 1)) + '">✕</button></div>').join('');
 }
 function readPolicyAsrCustom() {
   S.editAsrCustom = $$('#p-asr-custom .excl-row').map(r => ({ Id: $('[data-asr-id]', r).value.trim().toLowerCase(), Action: +$('[data-asr-act]', r).value }));
@@ -1892,7 +1962,7 @@ function renderPolicyGpo() {
     (g.Category ? '<span class="small muted">' + esc(g.Category) + '</span>' : '') +
     '<span class="small"><span class="badge ' + (g.State === 'enabled' ? 'ok' : '') + '">' + esc(t('gpo.' + g.State)) + '</span> ' + esc(g.Summary || '') + '</span></div>' +
     '<div class="row"><button type="button" data-gpo-edit="' + i + '">' + esc(t('gpo.edit')) + '</button>' +
-    '<button type="button" class="icon danger" data-gpo-rm="' + i + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></div></div>').join('')
+    '<button type="button" class="icon danger" data-gpo-rm="' + i + '" aria-label="' + esc(t('lbl.gpo.remove', g.Name || g.Id)) + '">✕</button></div></div>').join('')
     : '<p class="muted small">' + esc(t('gpo.none')) + '</p>';
 }
 
@@ -1923,10 +1993,12 @@ async function openGpoDialog(setting) {
   if (old) old.remove();
   const dlg = document.createElement('dialog');
   dlg.id = 'gpo-dlg'; dlg.className = 'gpo-dlg';
+  dlg.setAttribute('aria-labelledby', 'gpo-title');
   dlg.addEventListener('close', () => dlg.remove());
   document.body.appendChild(dlg);
-  dlg.innerHTML = '<div class="gpo-head"><h2>' + esc(t(setting ? 'gpo.edit.title' : 'gpo.add')) + '</h2>' +
-    '<input type="search" id="gpo-q" placeholder="' + esc(t('gpo.search')) + '" aria-label="' + esc(t('gpo.search')) + '"><span class="spacer"></span>' +
+  dlg.innerHTML = '<div class="gpo-head"><h2 id="gpo-title">' + esc(t(setting ? 'gpo.edit.title' : 'gpo.add')) + '</h2>' +
+    '<input type="search" id="gpo-q" placeholder="' + esc(t('gpo.search')) + '" aria-label="' + esc(t('gpo.search')) + '">' +
+    '<p class="small muted gpo-status" id="gpo-status" role="status"></p><span class="spacer"></span>' +
     '<button type="button" class="ghost" data-gpo-close aria-label="' + esc(t('d.close')) + '">✕</button></div>' +
     '<div class="gpo-body"><div class="gpo-nav" id="gpo-nav"><p class="muted">' + esc(t('gpo.loading')) + '</p></div><div class="gpo-form" id="gpo-form"></div></div>';
   dlg.addEventListener('click', e => { if (e.target.closest('[data-gpo-close]')) dlg.close(); });
@@ -1947,17 +2019,23 @@ async function openGpoDialog(setting) {
   const showSearch = q => {
     q = q.toLowerCase();
     const hits = Object.keys(cat.pols).map(k => cat.pols[k]).filter(x => (x.Name || '').toLowerCase().indexOf(q) >= 0).slice(0, 200);
-    nav.innerHTML = '<p class="small muted">' + esc(t('gpo.results', hits.length)) + '</p><ul class="gpo-items">' +
+    $('#gpo-status').textContent = t('gpo.results', hits.length);
+    nav.innerHTML = '<ul class="gpo-items">' +
       hits.map(x => '<li><button type="button" data-gpo-pol="' + esc(x.Id) + '">' + esc(x.Name) + '<br><span class="small muted">' + esc(gpoCatPath(cat, x.Cat).join(' / ')) + '</span></button></li>').join('') + '</ul>';
   };
   nav.addEventListener('click', e => {
     const c = e.target.closest('[data-gpo-cat]');
-    if (c) { showFolder(c.dataset.gpoCat); return; }
+    if (c) {
+      showFolder(c.dataset.gpoCat);
+      const first = $('.gpo-items button', nav) || $$('.gpo-crumb button', nav).pop();
+      if (first) first.focus();
+      return;
+    }
     const pb = e.target.closest('[data-gpo-pol]');
     if (pb) { $$('#gpo-nav [aria-current]').forEach(x => x.removeAttribute('aria-current')); pb.setAttribute('aria-current', 'true'); showGpoForm(pb.dataset.gpoPol, null); }
   });
   let qt;
-  $('#gpo-q').addEventListener('input', e => { clearTimeout(qt); const v = e.target.value.trim(); qt = setTimeout(() => v ? showSearch(v) : showFolder(here), 200); });
+  $('#gpo-q').addEventListener('input', e => { clearTimeout(qt); const v = e.target.value.trim(); qt = setTimeout(() => { if (v) showSearch(v); else { $('#gpo-status').textContent = ''; showFolder(here); } }, 200); });
   if (setting) {
     const x = cat.pols[setting.Id];
     showFolder(x && cat.cats[x.Cat] ? x.Cat : '');
@@ -2009,8 +2087,9 @@ async function showGpoForm(id, setting) {
     opts += ctl({ Kind: kind, RefId: e.Id, Label: e.Id, DefaultItem: -1 });
   });
   box.innerHTML = '<h3>' + esc(d.Name) + '</h3><p class="small muted">' + esc(d.Path.join(' / ')) + (d.SupportedOn ? ' · ' + esc(d.SupportedOn) : '') + '</p>' +
-    '<div class="row"><label class="check"><input type="radio" name="gpo-state" value="enabled"' + (state === 'enabled' ? ' checked' : '') + '>' + esc(t('gpo.enabled')) + '</label>' +
-    '<label class="check"><input type="radio" name="gpo-state" value="disabled"' + (state === 'disabled' ? ' checked' : '') + '>' + esc(t('gpo.disabled')) + '</label></div>' +
+    '<fieldset class="gpo-state"><legend>' + esc(t('gpo.state')) + '</legend><div class="row">' +
+    '<label class="check"><input type="radio" name="gpo-state" value="enabled"' + (state === 'enabled' ? ' checked' : '') + '>' + esc(t('gpo.enabled')) + '</label>' +
+    '<label class="check"><input type="radio" name="gpo-state" value="disabled"' + (state === 'disabled' ? ' checked' : '') + '>' + esc(t('gpo.disabled')) + '</label></div></fieldset>' +
     (opts ? '<fieldset class="gpo-opts" id="gpo-opts"><legend>' + esc(t('gpo.options')) + '</legend>' + opts + '</fieldset>' : '') +
     '<details class="small" open><summary>' + esc(t('gpo.explain')) + '</summary><div class="gpo-explain">' + esc(d.Explain || '') + '</div></details>' +
     '<p class="small muted mono break">' + esc('HKLM\\' + (d.Key || '') + (d.ValueName ? '\\' + d.ValueName : '')) + '</p>' +
@@ -2054,10 +2133,10 @@ async function showGpoForm(id, setting) {
 function renderPolicyExcl() {
   const list = S.edit.Exclusions;
   $('#p-excl').innerHTML = list.length ? list.map((x, i) =>
-    '<div class="excl-row" data-i="' + i + '"><select data-k aria-label="kind">' + ['Paths', 'Processes', 'Extensions'].map(k => '<option value="' + k + '"' + (x.Kind === k ? ' selected' : '') + '>' + esc(t('kind.' + k)) + '</option>').join('') + '</select>' +
-    '<input type="text" data-v value="' + esc(x.Value) + '" placeholder="' + esc(t('d.excl.value.ph')) + '" aria-label="value">' +
+    '<div class="excl-row" data-i="' + i + '"><select data-k aria-label="' + esc(t('lbl.excl.kind', i + 1)) + '">' + ['Paths', 'Processes', 'Extensions'].map(k => '<option value="' + k + '"' + (x.Kind === k ? ' selected' : '') + '>' + esc(t('kind.' + k)) + '</option>').join('') + '</select>' +
+    '<input type="text" data-v value="' + esc(x.Value) + '" placeholder="' + esc(t('d.excl.value.ph')) + '" aria-label="' + esc(t('lbl.excl.value', i + 1)) + '">' +
     '<label class="check small"' + (x.Kind === 'Paths' ? '' : ' hidden') + '><input type="checkbox" data-rt' + (x.RealtimeOnly ? ' checked' : '') + '>' + esc(t('scope.rt')) + '</label>' +
-    '<button type="button" class="icon danger" data-rm="' + i + '" aria-label="' + esc(t('d.excl.remove')) + '">✕</button></div>').join('')
+    '<button type="button" class="icon danger" data-rm="' + i + '" aria-label="' + esc(t('lbl.excl.remove', i + 1)) + '">✕</button></div>').join('')
     : '<p class="muted small">' + esc(t('pol.excl.none')) + '</p>';
 }
 
@@ -2083,21 +2162,56 @@ async function savePolicy() {
   p.SigMaxAgeDays = +$('#p-sig').value;
   readPolicyProt(p);
   p.Gpo = S.edit.Gpo || [];
-  await guarded(async () => {
-    const saved = await api('policy/save', { Policy: p });
-    S.editId = saved.Id;
-    S.editDirty = false;
-    toast(t('saved'));
-    showPolicies();
-  });
+  clearPolicyError();
+  if (badAsrInput()) { showPolicyError({ code: 'pol.asr' }); return; }
+  let saved;
+  try { saved = await api('policy/save', { Policy: p }); }
+  catch (e) { if (e.code !== 'login') showPolicyError(e); return; }
+  S.editId = saved.Id;
+  S.editDirty = false;
+  toast(t('saved'));
+  await showPolicies();
+  const sb = $('#pol-form [type=submit]');
+  if (sb) sb.focus();
+}
+
+// 서버가 정책을 거부한 이유 → 그 칸에 표시하고 포커스
+const POLICY_ERR_FIELD = {
+  'pol.name': '#p-name', 'pol.pua': '#p-pua', 'pol.cfa': '#p-cfa', 'pol.net': '#p-net', 'pol.cpu': '#p-cpu', 'pol.sig': '#p-sig',
+  'pol.day': '#p-day', 'pol.time': '#p-time', 'pol.app': '#p-apps input, #p-apps-add',
+  'cmd.kind': '#p-excl select, #p-excl-add', 'cmd.value': '#p-excl input[type=text], #p-excl-add', 'cmd.scantype': '#p-stype',
+};
+// 사용자 지정 ASR 규칙 중 GUID 형식이 틀린 첫 칸 (서버 오류에는 몇 번째인지가 없어서 여기서 찾음)
+const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function badAsrInput() { return $$('#p-asr-custom [data-asr-id]').find(i => i.value.trim() && !GUID_RE.test(i.value.trim())) || null; }
+
+function clearPolicyError() {
+  const box = $('#p-err');
+  if (box) box.textContent = '';
+  $$('#pol-form [aria-invalid]').forEach(x => { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); });
+}
+function showPolicyError(e) {
+  const code = String(e.code || '');
+  const head = code.split('|')[0];
+  const box = $('#p-err');
+  if (!box) { toast(errMsg(e), true); return; }
+  box.textContent = errMsg(e);
+  let field = null;
+  if (POLICY_ERR_FIELD[head]) field = $(POLICY_ERR_FIELD[head]);
+  else if (head === 'pol.asr') field = badAsrInput() || $('#p-asr-custom [data-asr-id]') || $('#p-asr select');
+  else if (head.indexOf('gpo.') === 0) field = $('#p-gpo [data-gpo-edit], #p-gpo-add');
+  if (field) {
+    if (field.matches('input, select, textarea')) { field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-describedby', 'p-err'); }
+    field.focus();
+  } else box.scrollIntoView({ block: 'center' });
 }
 
 // ===== 기록 =====
 function showEvents() {
   const agents = (S.ov && S.ov.Agents) || [];
   $('#main').innerHTML = '<h1>' + esc(t('ev.title')) + '</h1><p></p><div class="toolbar">' +
-    '<select id="ev-pc" aria-label="PC"><option value="">' + esc(t('ev.filter.pc')) + '</option></select>' +
-    '<select id="ev-type" aria-label="type"><option value="">' + esc(t('ev.filter.type')) + '</option>' +
+    '<select id="ev-pc" aria-label="' + esc(t('col.pc')) + '"><option value="">' + esc(t('ev.filter.pc')) + '</option></select>' +
+    '<select id="ev-type" aria-label="' + esc(t('lbl.ev.type')) + '"><option value="">' + esc(t('ev.filter.type')) + '</option>' +
     ['threat', 'rtp', 'excl', 'scan', 'sig', 'policy', 'agent'].map(k => '<option value="' + k + '">' + esc(t('evt.' + k)) + '</option>').join('') + '</select>' +
     '<input type="search" id="ev-q" placeholder="' + esc(t('ev.search')) + '" aria-label="' + esc(t('ev.search')) + '">' +
     '</div><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.pc')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="ev-body"></tbody></table></div>';
@@ -2112,7 +2226,7 @@ function showEvents() {
     $('#ev-pc').innerHTML = '<option value="">' + esc(t('ev.filter.pc')) + '</option>' + S.ov.Agents.map(a => '<option value="' + esc(a.Id) + '">' + esc(a.Name) + '</option>').join('');
     refreshEvents();
   });
-  S.timer = setInterval(refreshEvents, 5000);
+  startTimer(refreshEvents, 5000);
 }
 
 async function refreshEvents() {
@@ -2122,10 +2236,10 @@ async function refreshEvents() {
   try { list = await api('events?' + qs.toString()); } catch (e) { return; }
   const names = {};
   ((S.ov && S.ov.Agents) || []).forEach(a => { names[a.Id] = a.Name; });
-  $('#ev-body').innerHTML = list.length ? list.map(e =>
+  renderKeep($('#ev-body'), list.length ? list.map(e =>
     '<tr><td class="nowrap">' + esc(fmtTime(e.Time)) + '</td><td class="nowrap">' + (names[e.AgentId] ? '<button type="button" class="linkish" data-open="' + esc(e.AgentId) + '">' + esc(names[e.AgentId]) + '</button>' : '<span class="muted">—</span>') + '</td>' +
     '<td class="break"><span class="' + (eventClass(e) === 'bad' ? 'error' : '') + '">' + esc(eventText(e)) + '</span></td><td class="small muted nowrap">' + esc(byText(e.By)) + '</td></tr>').join('')
-    : '<tr><td colspan="4" class="empty">' + esc(t('ev.empty')) + '</td></tr>';
+    : '<tr><td colspan="4" class="empty">' + esc(t('ev.empty')) + '</td></tr>');
 }
 
 // ===== PC 추가 =====
@@ -2148,7 +2262,11 @@ async function showEnroll() {
   });
   $('#main > .grid2').addEventListener('click', async e => {
     const rv = e.target.closest('[data-revoke]');
-    if (rv && await ask(t('en.revoke.confirm'), t('ask.revoke'), true)) await guarded(async () => { await api('enroll/delete', { Id: rv.dataset.revoke }); loadEnroll(); });
+    if (rv && await ask(t('en.revoke.confirm'), t('ask.revoke'), true)) await guarded(async () => {
+      await api('enroll/delete', { Id: rv.dataset.revoke });
+      await loadEnroll();
+      $('#en-form [type=submit]').focus();   // 지운 버튼 대신 "코드 만들기"로
+    });
     const cp = e.target.closest('[data-copy]');
     if (cp) {
       const txt = $('#' + cp.dataset.copy).textContent;
@@ -2166,7 +2284,7 @@ async function loadEnroll() {
     '<tr><td><span class="bigcode">' + esc(c.Code) + '</span>' + (c.Note ? '<br><span class="small muted">' + esc(c.Note) + '</span>' : '') + '</td>' +
     '<td class="nowrap">' + esc(fmtTime(c.Expires)) + '<br><span class="badge ' + (c.Active ? 'ok' : '') + '">' + esc(t(c.Active ? 'en.active' : 'en.inactive')) + '</span></td>' +
     '<td>' + c.Uses + (c.MaxUses ? ' / ' + c.MaxUses : '') + '</td>' +
-    '<td><button type="button" class="danger" data-revoke="' + esc(c.Code) + '">' + esc(t('en.revoke')) + '</button></td></tr>').join('')
+    '<td><button type="button" class="danger" data-revoke="' + esc(c.Code) + '" aria-label="' + esc(t('en.revoke.n', c.Code)) + '">' + esc(t('en.revoke')) + '</button></td></tr>').join('')
     : '<tr><td colspan="4" class="empty">' + esc(t('en.none')) + '</td></tr>';
 
   const active = r.Codes.find(c => c.Active);
@@ -2195,12 +2313,12 @@ async function showSettings() {
       '<p><label class="check"><input type="checkbox" id="set-remote"' + (s.AllowRemoteDashboard ? ' checked' : '') + '>' + esc(t('set.remote')) + '</label></p>' +
       '<p class="note small">' + esc(t('set.remote.warn')) + '</p>' +
       '<p><label class="check"><input type="checkbox" id="set-disc"' + (s.Discovery ? ' checked' : '') + '>' + esc(t('set.disc')) + '</label></p>' +
-      '<button type="submit" class="primary">' + esc(t('set.save')) + '</button></form></div>' +
+      '<button type="submit" class="primary">' + esc(t('set.save.all')) + '</button></form></div>' +
       '<div class="card"><h2>' + esc(t('set.pw')) + '</h2><form id="pw-form">' +
       '<label class="field"><span>' + esc(t('set.pw.old')) + '</span><input type="password" id="pw-old" autocomplete="current-password" required></label>' +
       '<label class="field"><span>' + esc(t('set.pw.new')) + '</span><input type="password" id="pw-new" autocomplete="new-password" required minlength="8"></label>' +
       '<label class="field"><span>' + esc(t('setup.pw2')) + '</span><input type="password" id="pw-new2" autocomplete="new-password" required minlength="8"></label>' +
-      '<button type="submit">' + esc(t('set.pw.go')) + '</button></form><p class="small muted">' + esc(t('set.pw.reset')) + '</p></div></div>' +
+      '<p class="error" id="pw-err" role="alert"></p><button type="submit">' + esc(t('set.pw.go')) + '</button></form><p class="small muted">' + esc(t('set.pw.reset')) + '</p></div></div>' +
       '<p></p><div class="grid2">' +
       // 서버 주소 알리기
       '<div class="card"><h2>' + esc(t('set.addrs')) + '</h2><form id="addr-form">' +
@@ -2211,7 +2329,7 @@ async function showSettings() {
       '<p><span class="badge ' + (s.AgentsTotal && s.AgentsWithAddrs === s.AgentsTotal ? 'ok' : 'warn') + '">' + esc(t('set.addrs.got', s.AgentsWithAddrs, s.AgentsTotal)) + '</span></p>' +
       '<details class="small"><summary>' + esc(t('set.addrs.howto')) + '</summary><ol>' +
       ['set.addrs.step1', 'set.addrs.step2', 'set.addrs.step3', 'set.addrs.step4'].map(k => '<li>' + esc(t(k)) + '</li>').join('') + '</ol></details>' +
-      '<p></p><button type="submit" class="primary">' + esc(t('set.save')) + '</button></form></div>' +
+      '<p></p><button type="submit" class="primary">' + esc(t('set.save.all')) + '</button></form></div>' +
       // 자동 업데이트
       '<div class="card"><h2>' + esc(t('set.upd')) + '</h2><form id="upd-form">' +
       (s.Package
@@ -2221,13 +2339,14 @@ async function showSettings() {
       '<p><label class="check"><input type="checkbox" id="set-autoupd"' + (s.AutoUpdate ? ' checked' : '') + '>' + esc(t('set.upd.auto')) + '</label></p>' +
       '<p class="small muted">' + esc(t('set.upd.help')) + '</p>' +
       '<p class="note small">' + esc(t('set.upd.warn')) + '</p>' +
-      '<button type="submit" class="primary">' + esc(t('set.save')) + '</button></form></div></div><p></p>' +
+      '<button type="submit" class="primary">' + esc(t('set.save.all')) + '</button></form></div></div><p></p>' +
       '<div class="card"><h2>' + esc(t('set.audit')) + '</h2><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('set.audit.ip')) + '</th><th>' + esc(t('set.audit.action')) + '</th><th>' + esc(t('set.audit.detail')) + '</th></tr></thead><tbody>' +
-      (audit.length ? audit.map(a => '<tr><td class="nowrap">' + esc(fmtTime(a.Time)) + '</td><td class="mono small">' + esc(a.Ip) + '</td><td class="nowrap">' + esc(a.Action) + '</td><td class="break small">' + esc(a.Detail || '') + '</td></tr>').join('') : '<tr><td colspan="4" class="empty">—</td></tr>') +
+      (audit.length ? audit.map(a => '<tr><td class="nowrap">' + esc(fmtTime(a.Time)) + '</td><td class="mono small">' + esc(a.Ip) + '</td><td class="nowrap">' + esc(auditText(a.Action)) + '</td><td class="break small">' + esc(a.Detail || '') + '</td></tr>').join('') : '<tr><td colspan="4" class="empty">—</td></tr>') +
       '</tbody></table></div></div>';
     // 설정은 한 번에 저장 (세 양식 어디서 저장해도 같은 값을 모두 보냄)
     const saveAll = async e => {
       e.preventDefault();
+      const formId = e.currentTarget.id;
       await guarded(async () => {
         await api('settings', {
           AllowRemoteDashboard: $('#set-remote').checked, Discovery: $('#set-disc').checked,
@@ -2235,19 +2354,28 @@ async function showSettings() {
           AutoUpdate: $('#set-autoupd').checked,
         });
         toast(t('saved'));
-        showSettings();
+        await showSettings();
+        const sb = $('#' + formId + ' [type=submit]');   // 다시 그린 뒤 누른 저장 버튼으로
+        if (sb) sb.focus();
       });
     };
     ['#set-form', '#addr-form', '#upd-form'].forEach(f => $(f).addEventListener('submit', saveAll));
     $('#pw-form').addEventListener('submit', async e => {
       e.preventDefault();
-      if ($('#pw-new').value !== $('#pw-new2').value) { toast(t('setup.mismatch'), true); return; }
-      await guarded(async () => {
+      const box = $('#pw-err');
+      box.textContent = '';
+      $$('#pw-form input').forEach(i => { i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); });
+      const fail = (msg, input) => { box.textContent = msg; input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'pw-err'); input.focus(); };
+      if ($('#pw-new').value !== $('#pw-new2').value) { fail(t('setup.mismatch'), $('#pw-new2')); return; }
+      try {
         const r = await api('password', { Old: $('#pw-old').value, New: $('#pw-new').value });
         S.csrf = r.Csrf;
         toast(t('set.pw.done'));
         $('#pw-form').reset();
-      });
+      } catch (x) {
+        if (x.code === 'login') return;
+        fail(errMsg(x), String(x.code).indexOf('login.') === 0 ? $('#pw-old') : $('#pw-new'));
+      }
     });
   });
 }

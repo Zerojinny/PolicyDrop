@@ -81,6 +81,9 @@ p { margin: 6px 0; }
 }
 .tabs button[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 .top-right { display: flex; gap: 8px; align-items: center; }
+/* 자동 새로 고침: 켜짐/꺼짐을 글자 색과 줄로 (색만으로 구분하지 않게 aria-pressed와 제목에도) */
+button.toggle[aria-pressed="true"] { color: var(--text); }
+button.toggle[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
 
 main { padding: 20px 16px 60px; max-width: 1400px; margin: 0 auto; }
 
@@ -178,6 +181,9 @@ th[aria-sort] .th-sort { color: var(--text); }
 .gpo-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .gpo-head h2 { margin: 0; white-space: nowrap; }
 .gpo-head input[type=search] { flex: 1; max-width: 420px; }
+.gpo-status { margin: 0; white-space: nowrap; }
+.gpo-state { border: 0; padding: 0; margin: 8px 0; }
+.gpo-state legend { font-size: 0.75rem; color: var(--muted); padding: 0; margin-bottom: 4px; }
 .gpo-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 40%) 1fr; }
 .gpo-nav, .gpo-form { overflow: auto; padding: 12px 16px; }
 .gpo-nav { border-right: 1px solid var(--line); }
@@ -277,7 +283,7 @@ button.danger-solid { background: var(--bad); border-color: var(--bad); color: v
   flex: 1; margin: 0; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px;
   white-space: pre-wrap; word-break: break-all; font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 0.8125rem;
 }
-.bigcode { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 1rem; font-weight: 600; letter-spacing: .5px; }
+.bigcode { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 1rem; font-weight: 600; letter-spacing: 0.03em; }
 .note { padding: 10px 12px; border-radius: 6px; background: var(--warn-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
