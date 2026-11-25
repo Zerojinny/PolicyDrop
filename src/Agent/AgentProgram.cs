@@ -37,7 +37,8 @@ namespace PolicyDrop.Agent
         public static string InstalledExe { get { return Path.Combine(InstallDir, "PolicyDrop.Agent.exe"); } }
 
         // 관리자 권한 폴더(Program Files)에 복사해 서비스로 등록. 일반 사용자가 실행 파일을 바꿔치기하지 못하게
-        public static int Install(string server, string code)
+        // image = true: 이미지를 만들 PC에서 실행. 이 PC 이름에서는 등록하지 않고, 복제한 PC(이름이 다름)에서 등록
+        public static int Install(string server, string code, bool image)
         {
             string norm = Crypto.NormCode(code);
             if (norm.Length != 12)
@@ -65,7 +66,13 @@ namespace PolicyDrop.Agent
             var log = new FileLog(Path.Combine(AgentState.Dir, "agent.log"));
             if (old.Enrolled || old.HasChanges) AgentCore.Revert(old, log);
 
-            var st = new AgentState { Server = server, PendingCode = Crypto.FormatCode(norm), LastEventRecord = -1 };
+            var st = new AgentState
+            {
+                Server = server, PendingCode = Crypto.FormatCode(norm), LastEventRecord = -1,
+                ImageHost = image ? Environment.MachineName : null,
+                ImageUuid = image ? HardwareInfo.Uuid : null,
+                ImageMacs = image ? HardwareInfo.Macs : null,
+            };
             st.Save();
 
             ServiceTool.Create(AgentCore.ServiceName, "PolicyDrop Agent",
@@ -73,6 +80,15 @@ namespace PolicyDrop.Agent
                 InstalledExe);
             ServiceTool.Start(AgentCore.ServiceName);
             Console.WriteLine(Tr.T("설치했습니다: ", "Installed: ") + InstalledExe);
+            if (image)
+            {
+                Console.WriteLine(Tr.T("이미지 모드: 이 PC(" + Environment.MachineName + ")에서는 등록하지 않습니다.",
+                                       "Image mode: this PC (" + Environment.MachineName + ") will not enroll."));
+                Console.WriteLine(Tr.T("이 PC의 하드웨어: ", "This PC's hardware: ") + (HardwareInfo.Id ?? Tr.T("(읽을 수 없음 — 컴퓨터 이름으로 구분)", "(unreadable — falls back to the computer name)")));
+                Console.WriteLine(Tr.T("이 이미지로 만든 PC는 처음 시작할 때 서버에 등록합니다 (컴퓨터 이름이 같아도 하드웨어가 다르면 등록).",
+                                       "PCs made from this image enroll on first start (by hardware, even if the computer name is the same)."));
+                return 0;
+            }
             Console.WriteLine(Tr.T("서버에 등록하는 중...", "Enrolling with the server..."));
 
             for (int i = 0; i < 30; i++)
@@ -82,6 +98,9 @@ namespace PolicyDrop.Agent
                 if (now.Enrolled)
                 {
                     Console.WriteLine(Tr.T("등록했습니다. 서버: ", "Enrolled. Server: ") + now.LastGoodServer);
+                    if (now.ApprovalPending)
+                        Console.WriteLine(Tr.T("관리자 승인을 기다립니다. 대시보드 'PC 추가' 탭에서 승인하면 관리가 시작됩니다.",
+                                               "Awaiting approval. Approve it on the dashboard's 'Add PCs' tab to start managing it."));
                     return 0;
                 }
             }
@@ -162,7 +181,10 @@ namespace PolicyDrop.Agent
             Console.WriteLine(Tr.T("서비스: ", "Service: ") + (ServiceTool.Exists(AgentCore.ServiceName) ? Tr.T("설치됨", "installed") : Tr.T("없음", "not installed")));
             Console.WriteLine(Tr.T("서버 설정: ", "Server setting: ") + (st.Server ?? "-"));
             Console.WriteLine(Tr.T("연결된 서버: ", "Connected server: ") + (st.LastGoodServer ?? "-"));
-            Console.WriteLine(Tr.T("등록: ", "Enrolled: ") + (st.Enrolled ? st.AgentId : Tr.T("아직 (코드 대기)", "not yet (pending code)")));
+            Console.WriteLine(Tr.T("등록: ", "Enrolled: ") + (st.Enrolled ? st.AgentId + (st.ApprovalPending ? Tr.T(" (관리자 승인 대기)", " (awaiting approval)") : "")
+                : ImageMode.Waiting(st.ImageHost, st.ImageUuid, st.ImageMacs, Environment.MachineName, HardwareInfo.Uuid, HardwareInfo.Macs) ? Tr.T("이미지 모드 — 이미지를 만든 PC라 등록하지 않음", "image mode — not enrolling on the PC the image was made on")
+                : Tr.T("아직 (코드 대기)", "not yet (pending code)")));
+            Console.WriteLine(Tr.T("하드웨어: ", "Hardware: ") + (HardwareInfo.Id ?? "-") + (HardwareInfo.Macs.Count > 0 ? "  MAC " + string.Join(", ", HardwareInfo.Macs.ToArray()) : ""));
             Console.WriteLine(Tr.T("정책: ", "Policy: ") + (st.Policy != null ? st.Policy.Name + " v" + st.Policy.Version : "-"));
             if (st.TimedOffUntil.HasValue)
                 Console.WriteLine(Tr.T("실시간 보호 다시 켜짐: ", "Real-time protection back on at: ") + Time.FromMs(st.TimedOffUntil.Value).ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
@@ -179,7 +201,9 @@ namespace PolicyDrop.Agent
             Console.WriteLine("PolicyDrop Agent " + AgentCore.Version);
             Console.WriteLine();
             Console.WriteLine(Tr.T("사용법:", "Usage:"));
-            Console.WriteLine("  PolicyDrop.Agent.exe --install --code XXXX-XXXX-XXXX [--server <host[:port]> | --server auto]");
+            Console.WriteLine("  PolicyDrop.Agent.exe --install --code XXXX-XXXX-XXXX [--server <host[:port]> | --server auto] [--image]");
+            Console.WriteLine(Tr.T("    --image: 배포 이미지를 만들 PC에서. 이 PC에서는 등록하지 않고, 복제한 PC가 새 이름으로 처음 시작할 때 등록",
+                                   "    --image: on the PC you capture an image from. Does not enroll here; clones enroll on first start under a new name"));
             Console.WriteLine("  PolicyDrop.Agent.exe --update [--force] " + Tr.T("(설치된 에이전트를 이 버전으로 바꿈, 등록 유지. 같거나 오래된 버전이면 --force 필요)", "(replace the installed agent with this version, stays enrolled; --force for same/older)"));
             Console.WriteLine("  PolicyDrop.Agent.exe --uninstall");
             Console.WriteLine("  PolicyDrop.Agent.exe --status");
@@ -222,7 +246,7 @@ namespace PolicyDrop.Agent
             }
             try
             {
-                if (Has(args, "--install")) return AgentInstaller.Install(Arg(args, "--server"), Arg(args, "--code"));
+                if (Has(args, "--install")) return AgentInstaller.Install(Arg(args, "--server"), Arg(args, "--code"), Has(args, "--image"));
                 if (Has(args, "--update")) return AgentInstaller.Update(Has(args, "--force"));
                 if (Has(args, "--uninstall")) return AgentInstaller.Uninstall();
                 if (Has(args, "--run"))

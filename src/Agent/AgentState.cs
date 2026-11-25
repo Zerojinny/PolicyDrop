@@ -15,6 +15,10 @@ namespace PolicyDrop.Agent
         // 연결
         public string Server;           // "호스트[:포트]" 또는 "auto"
         public string PendingCode;      // 아직 등록 전이면 등록 코드
+        public string ImageHost;        // 이미지 모드: 이미지를 만든 PC에서는 등록하지 않음 (아래 하드웨어로 판단, 없으면 이름으로)
+        public string ImageUuid;        //   이미지를 만든 PC의 SMBIOS UUID
+        public List<string> ImageMacs;  //   이미지를 만든 PC의 메인보드 랜 카드 MAC
+        public bool ApprovalPending;    // 관리자 승인 대기 중 (승인 필요 코드로 등록함)
         public string AgentId, EncKey, MacKey;
         public string LastGoodServer;   // 마지막으로 서명 확인에 성공한 주소
         public List<string> KnownServers = new List<string>();  // 서버가 알려 준 주소 (연결이 끊기면 차례로 시도)

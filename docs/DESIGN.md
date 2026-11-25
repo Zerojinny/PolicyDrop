@@ -126,3 +126,18 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 - 정책을 저장할 때 서버가 `GpoSetting(Id, State, Values)`마다 다시 컴파일하고, 대시보드가 보낸 `Entries`는 버립니다.
 - 에이전트: `PolPlan.Apply(파일, 원하는 항목, 소유 기록)` — 소유하지 않은 항목은 그대로, 정책에서 빠진 항목은 처음 바꾸기 전 항목(`OwnedPol.Prev`)으로, 원하는 항목은 끝에 (같은 키의 `**delvals.`는 그 키의 값보다 앞에). 바뀌었으면 `Registry.pol`을 원자적으로 쓰고 `gpt.ini`의 컴퓨터 버전(낮은 16비트)을 올리고 레지스트리 정책 CSE `{35378EAC-683F-11D2-A89A-00C04FBBCFA2}{D02B1F72-3407-48AE-BA88-E8213C6761F1}`를 확장 목록에 넣은 뒤 gpupdate.
 - 이 PC의 실제 Registry.pol(21개 항목)로 읽기·쓰기가 바이트 단위로 같은 것을 확인했습니다.
+
+## 승인 대기 (이미지 배포)
+
+- 등록 코드에 `RequireApproval`, `GroupId`, 만료 없음(`Expires = long.MaxValue`)을 둘 수 있습니다. 등록 자체는 지금까지와 같은 코드+ECDH 방식이라, 코드가 양쪽을 확인합니다.
+- 승인이 필요한 코드로 등록한 `AgentRecord`는 `Pending = true`. 동기화는 받지만 응답에는 `Pending = true`만 있고 명령·정책(`PolicyState = "same"`)·업데이트가 없습니다. 상태는 저장하고(승인 화면에 OS·사용자 표시), 기록·명령 결과는 버립니다. 개요의 PC 목록·대수에서 빠지고, 명령 API도 대기 PC는 건너뜁니다.
+- 승인(`enroll/approve`)하면 `Pending = false`로 바꾸고 롱 폴링을 깨워 바로 정책을 받게 합니다. 거부(`enroll/reject`)는 목록에서 지워 이후 401.
+- 같은 PC(이름+MachineGuid)를 승인 필요 코드로 다시 등록하면 다시 대기합니다 (이름·MachineGuid는 비밀이 아니므로 승인을 이어받지 않음).
+- 에이전트 `--image`: 설치할 때의 컴퓨터 이름(`ImageHost`)과 지금 이름이 같으면 등록하지 않습니다. 이미지로 복제한 PC는 이름이 바뀌므로 그때 각자 키를 만들어 등록합니다.
+
+## 하드웨어 ID (1.6.1)
+
+- 에이전트 `HardwareInfo.Id` = `uuid:<SMBIOS UUID>` (Win32_ComputerSystemProduct). 비었거나 모두 0/F, 흔한 자리 표시 값(`03000200-0400-0500-0006-000700080009`)이면 `mac:<가장 작은 메인보드 랜 카드 MAC>`. 랜 카드는 `PNPDeviceID`가 `PCI\`로 시작하는 것만 (USB 동글·가상·블루투스 제외 — USB 랜 동글은 PC 사이를 옮겨 다닐 수 있음).
+- 등록 요청에 `HardwareId`, `Macs`를 실어 보내고, `HardwareId`는 등록 MAC(`enroll-req-hw`)에 포함. 서버는 요청에 hwid가 있을 때만 새 방식으로 확인하므로 예전 에이전트도 그대로 등록됨.
+- `SamePc`: 양쪽 모두 hwid가 있으면 hwid만 비교 (이름·MachineGuid 무시). 아니면 예전 규칙(MachineGuid + 이름). 예전 레코드는 1.6.1 에이전트의 상태 보고(`AgentStatus.HardwareId`)로 hwid가 채워짐.
+- 이미지 모드: `--install --image` 때 `ImageUuid`, `ImageMacs`를 저장. 양쪽 UUID가 있으면 UUID로, 아니면 MAC 목록이 겹치는지로, 둘 다 없으면 컴퓨터 이름으로 판단.

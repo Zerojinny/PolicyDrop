@@ -87,6 +87,8 @@ namespace PolicyDrop.Agent
             {
                 Hostname = Environment.MachineName,
                 AgentVersion = version,
+                HardwareId = HardwareInfo.Id,
+                Macs = HardwareInfo.Macs,
                 Busy = busy,
                 BootTime = Time.NowMs() - Environment.TickCount,
             };

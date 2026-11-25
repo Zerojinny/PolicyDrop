@@ -18,7 +18,8 @@ namespace PolicyDrop.Server
     class IdReq { public string Id; }
     class GroupSaveReq { public string Id, Name, ParentId, PolicyId; }      // PolicyId: "" = 물려받음, "-" = 정책 없음
     class GroupMoveReq { public List<string> AgentIds; public string GroupId; }   // GroupId: "" = 미분류
-    class EnrollCreateReq { public int Hours, MaxUses; public string Note; }
+    class EnrollCreateReq { public int Hours, MaxUses; public string Note, GroupId; public bool RequireApproval; }   // Hours 0 = 폐기할 때까지
+    class ApproveReq { public List<string> AgentIds; public string GroupId; }   // GroupId: null/"" = 그대로, "~" = 미분류
     class SettingsReq { public bool AllowRemoteDashboard, Discovery, AutoAddrs, AutoUpdate; public List<string> ExtraAddrs; }
     class AgentsReq { public List<string> AgentIds; }
 
@@ -180,6 +181,8 @@ namespace PolicyDrop.Server
                     case "GET enroll": EnrollInfo(ctx); return;
                     case "POST enroll/create": EnrollCreate(ctx, Json.Read<EnrollCreateReq>(json), Ip(ctx)); return;
                     case "POST enroll/delete": EnrollDelete(ctx, Json.Read<IdReq>(json), Ip(ctx)); return;
+                    case "POST enroll/approve": EnrollApprove(ctx, Json.Read<ApproveReq>(json), Ip(ctx)); return;
+                    case "POST enroll/reject": EnrollReject(ctx, Json.Read<AgentsReq>(json), Ip(ctx)); return;
                     case "GET settings": Settings(ctx); return;
                     case "POST settings": SettingsSave(ctx, Json.Read<SettingsReq>(json), Ip(ctx)); return;
                     case "POST password": PasswordChange(ctx, Json.Read<PasswordReq>(json), s, Ip(ctx)); return;
@@ -333,7 +336,8 @@ namespace PolicyDrop.Server
             long now = Time.NowMs();
             lock (store.Gate)
             {
-                var list = store.Agents.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(a => AgentView(a, store.Policies, store.Groups, now)).ToList();
+                var list = store.Agents.Values.Where(a => !a.Pending).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(a => AgentView(a, store.Policies, store.Groups, now)).ToList();
+                int pendingApprovals = store.Agents.Values.Count(a => a.Pending);
                 var pols = store.Policies.Values.OrderBy(p => p.Name).Select(p => new { p.Id, p.Name, p.Version }).ToList();
                 var pending = store.Commands.Where(c => c.State == "pending" || c.State == "sent" || c.State == "running")
                     .GroupBy(c => c.AgentId).ToDictionary(g => g.Key, g => g.Select(c => c.Type).ToList());
@@ -343,7 +347,7 @@ namespace PolicyDrop.Server
                     string inh = Groups.Inherited(g.Id, store.Groups, store.Policies, out from);
                     return new { g.Id, g.Name, g.ParentId, g.PolicyId, InheritedPolicyId = inh, InheritedFrom = from == null ? null : Groups.PathOf(store.Groups, from) };
                 }).ToList();
-                Web.SendJson(ctx, new { Now = now, Agents = list, Policies = pols, Groups = groups, Pending = pending });
+                Web.SendJson(ctx, new { Now = now, Agents = list, Policies = pols, Groups = groups, Pending = pending, PendingApprovals = pendingApprovals });
             }
         }
 
@@ -398,7 +402,7 @@ namespace PolicyDrop.Server
             string err = ValidateCommand(r.Command);
             if (err != null) { Web.Error(ctx, 400, err); return; }
             var ids = new List<string>();
-            lock (store.Gate) foreach (string id in r.AgentIds.Distinct()) if (store.Agents.ContainsKey(id)) ids.Add(id);
+            lock (store.Gate) foreach (string id in r.AgentIds.Distinct()) { AgentRecord ag; if (store.Agents.TryGetValue(id, out ag) && !ag.Pending) ids.Add(id); }
             var created = new List<string>();
             foreach (string id in ids) created.Add(agents.Queue(id, r.Command, ip).Id);
             string names;
@@ -834,8 +838,19 @@ namespace PolicyDrop.Server
                     Now = now,
                     Codes = store.Config.Codes.OrderByDescending(c => c.Created).Select(c => new
                     {
-                        Code = Crypto.FormatCode(c.Code), c.Created, c.Expires, c.MaxUses, c.Uses, c.Note,
+                        Code = Crypto.FormatCode(c.Code), c.Created, Expires = c.Expires == long.MaxValue ? 0 : c.Expires, Never = c.Expires == long.MaxValue,
+                        c.MaxUses, c.Uses, c.Note, c.RequireApproval,
+                        Group = c.GroupId == null ? null : Groups.PathOf(store.Groups, c.GroupId),
                         Active = c.Expires > now && (c.MaxUses == 0 || c.Uses < c.MaxUses),
+                    }).ToList(),
+                    // 승인 대기 PC
+                    Approvals = store.Agents.Values.Where(a => a.Pending).OrderBy(a => a.Enrolled).Select(a => new
+                    {
+                        a.Id, a.Name, a.Hostname, a.Ip, a.MachineId, a.HardwareId, a.Macs, a.AgentVersion, a.Enrolled, a.LastSeen, a.CodeNote,
+                        Online = AgentApi.IsOnline(a, now),
+                        OsName = a.Status == null ? null : a.Status.OsName,
+                        User = a.Status == null ? null : a.Status.User,
+                        a.GroupId, GroupPath = Groups.PathOf(store.Groups, a.GroupId),
                     }).ToList(),
                     Addresses = Web.LocalIPv4().Select(ip => ip + ":" + port).ToList(),
                     Port = port,
@@ -850,21 +865,70 @@ namespace PolicyDrop.Server
         void EnrollCreate(HttpListenerContext ctx, EnrollCreateReq r, string ip)
         {
             int hours = r == null ? 24 : r.Hours;
-            if (hours < 1 || hours > 24 * 30) { Web.Error(ctx, 400, "enroll.hours"); return; }
+            if (hours < 0 || hours > 24 * 365) { Web.Error(ctx, 400, "enroll.hours"); return; }
             int uses = r == null ? 0 : Math.Max(0, Math.Min(1000, r.MaxUses));
+            string gid = r == null || string.IsNullOrEmpty(r.GroupId) ? null : r.GroupId;
             long now = Time.NowMs();
             var c = new EnrollCode
             {
                 Code = Crypto.NormCode(Crypto.NewCode()),
                 Created = now,
-                Expires = now + hours * 3600000L,
+                Expires = hours == 0 ? long.MaxValue : now + hours * 3600000L,   // 0 = 폐기할 때까지 (이미지에 넣는 코드)
                 MaxUses = uses,
                 Note = Store.Clip(r == null ? null : (r.Note ?? "").Trim(), 80),
+                RequireApproval = r != null && r.RequireApproval,
+                GroupId = gid,
             };
-            lock (store.Gate) store.Config.Codes.Add(c);
+            lock (store.Gate)
+            {
+                if (gid != null && !store.Groups.ContainsKey(gid)) { Web.Error(ctx, 404, "group"); return; }
+                store.Config.Codes.Add(c);
+            }
             store.SaveNow();
-            store.AddAudit(ip, "enroll.code", hours + "h, uses " + (uses == 0 ? "unlimited" : uses.ToString()) + (string.IsNullOrEmpty(c.Note) ? "" : ", " + c.Note));
+            store.AddAudit(ip, "enroll.code", (hours == 0 ? "until revoked" : hours + "h") + ", uses " + (uses == 0 ? "unlimited" : uses.ToString()) +
+                (c.RequireApproval ? ", approval" : "") + (string.IsNullOrEmpty(c.Note) ? "" : ", " + c.Note));
             Web.SendJson(ctx, new { Code = Crypto.FormatCode(c.Code) });
+        }
+
+        // 승인: 명령·정책을 받기 시작. GroupId: null/"" = 그대로, "~" = 미분류, 그 밖 = 그 그룹으로
+        void EnrollApprove(HttpListenerContext ctx, ApproveReq r, string ip)
+        {
+            if (r == null || r.AgentIds == null) { Web.Error(ctx, 400, "bad"); return; }
+            var names = new List<string>();
+            lock (store.Gate)
+            {
+                string gid = string.IsNullOrEmpty(r.GroupId) ? null : r.GroupId;
+                if (gid != null && gid != "~" && !store.Groups.ContainsKey(gid)) { Web.Error(ctx, 404, "group"); return; }
+                foreach (string id in r.AgentIds.Distinct())
+                {
+                    AgentRecord a;
+                    if (!store.Agents.TryGetValue(id, out a) || !a.Pending) continue;
+                    a.Pending = false;
+                    if (gid == "~") a.GroupId = null; else if (gid != null) a.GroupId = gid;
+                    names.Add(a.Name);
+                }
+            }
+            store.MarkDirty();
+            foreach (string id in r.AgentIds) agents.Signal(id);   // 기다리던 에이전트가 바로 정책을 받게
+            if (names.Count > 0) store.AddAudit(ip, "enroll.approve", string.Join(", ", names));
+            Web.SendJson(ctx, new { Count = names.Count });
+        }
+
+        // 거부: 목록에서 지움. 그 에이전트는 이후 거부됨 (그 PC에서 --uninstall 로 지움)
+        void EnrollReject(HttpListenerContext ctx, AgentsReq r, string ip)
+        {
+            if (r == null || r.AgentIds == null) { Web.Error(ctx, 400, "bad"); return; }
+            var gone = new List<AgentRecord>();
+            lock (store.Gate)
+                foreach (string id in r.AgentIds.Distinct())
+                {
+                    AgentRecord a;
+                    if (store.Agents.TryGetValue(id, out a) && a.Pending) { store.Agents.Remove(id); gone.Add(a); }
+                }
+            foreach (AgentRecord a in gone) store.ForgetGuard(a.Id);
+            store.MarkDirty();
+            if (gone.Count > 0) store.AddAudit(ip, "enroll.reject", string.Join(", ", gone.Select(a => a.Name)));
+            Web.SendJson(ctx, new { Count = gone.Count });
         }
 
         void EnrollDelete(HttpListenerContext ctx, IdReq r, string ip)

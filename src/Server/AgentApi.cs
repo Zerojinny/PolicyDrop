@@ -66,7 +66,16 @@ namespace PolicyDrop.Server
             }
         }
 
-        // 복제한 이미지(sysprep 포함)는 MachineGuid가 같으므로 컴퓨터 이름도 같아야 같은 PC로 봄
+        // 같은 PC인지: 양쪽에 하드웨어 ID(SMBIOS UUID 또는 메인보드 랜 카드 MAC)가 있으면 그것으로만 판단
+        //   (이미지로 복제하면 MachineGuid가 같고, 이름도 같을 수 있음)
+        public static bool SamePc(AgentRecord old, string hostname, string machineId, string hardwareId)
+        {
+            if (old == null) return false;
+            if (!string.IsNullOrEmpty(hardwareId) && !string.IsNullOrEmpty(old.HardwareId)) return old.HardwareId == hardwareId;
+            return SamePc(old, hostname, machineId);
+        }
+
+        // 예전 에이전트(하드웨어 ID 없음): MachineGuid와 컴퓨터 이름이 모두 같아야 같은 PC
         public static bool SamePc(AgentRecord old, string hostname, string machineId)
         {
             if (old == null || string.IsNullOrEmpty(machineId) || old.MachineId != machineId) return false;
@@ -88,7 +97,8 @@ namespace PolicyDrop.Server
                 pub = Convert.FromBase64String(req.AgentPub);
                 nonceA = Convert.FromBase64String(req.NonceA);
                 mac = Convert.FromBase64String(req.Mac);
-                if (!EcdhKey.IsP256Blob(pub) || nonceA.Length != 16 || string.IsNullOrEmpty(req.Hostname) || req.Hostname.Length > 64 || (req.MachineId ?? "").Length > 100)
+                if (!EcdhKey.IsP256Blob(pub) || nonceA.Length != 16 || string.IsNullOrEmpty(req.Hostname) || req.Hostname.Length > 64 || (req.MachineId ?? "").Length > 100 ||
+                    (req.HardwareId ?? "").Length > 80 || (req.Macs != null && (req.Macs.Count > 16 || req.Macs.Exists(m => m == null || m.Length > 17))))
                     throw new Exception("bad request");
             }
             catch { WriteEnroll(ctx, 400, new EnrollResponse { Error = "bad request" }); return; }
@@ -100,7 +110,7 @@ namespace PolicyDrop.Server
                 foreach (EnrollCode c in store.Config.Codes)
                 {
                     if (c.Expires < now || (c.MaxUses > 0 && c.Uses >= c.MaxUses)) continue;
-                    if (Crypto.FixedEq(mac, Crypto.EnrollRequestMac(c.Code, pub, nonceA, req.Hostname, req.MachineId))) { code = c; break; }
+                    if (Crypto.FixedEq(mac, Crypto.EnrollRequestMac(c.Code, pub, nonceA, req.Hostname, req.MachineId, req.HardwareId))) { code = c; break; }
                 }
                 if (code != null) code.Uses++;
             }
@@ -127,12 +137,17 @@ namespace PolicyDrop.Server
                 Name = req.Hostname,
                 Hostname = req.Hostname,
                 MachineId = req.MachineId,
+                HardwareId = string.IsNullOrEmpty(req.HardwareId) ? null : req.HardwareId,
+                Macs = req.Macs,
                 AgentVersion = Store.Clip(req.AgentVersion, 20),
                 Ip = ip,
                 EncKey = Convert.ToBase64String(enc),
                 MacKey = Convert.ToBase64String(macKey),
                 Enrolled = now,
                 LastSeen = now,
+                // 승인이 필요한 코드: 관리자가 승인할 때까지 명령·정책 없이 대기
+                Pending = code.RequireApproval,
+                CodeNote = code.Note,
             };
             string replaced = null;
             lock (store.Gate)
@@ -140,20 +155,24 @@ namespace PolicyDrop.Server
                 // 같은 PC를 다시 등록하면 이름·정책을 이어받고 이전 항목을 지움
                 foreach (AgentRecord old in store.Agents.Values.ToList())
                 {
-                    if (SamePc(old, req.Hostname, req.MachineId))
+                    if (SamePc(old, req.Hostname, req.MachineId, req.HardwareId))
                     {
                         rec.Name = old.Name;
                         rec.PolicyId = old.PolicyId;
                         rec.GroupId = old.GroupId;
+                        // 승인이 필요 없는 코드로 다시 설치하면 승인 상태를 이어받음 (승인 필요 코드면 다시 승인)
+                        if (!code.RequireApproval) rec.Pending = old.Pending;
                         store.Agents.Remove(old.Id);
                         store.ForgetGuard(old.Id);
                         replaced = old.Id;
                     }
                 }
+                // 처음 등록이면 코드에서 정한 그룹으로
+                if (replaced == null && code.GroupId != null && store.Groups.ContainsKey(code.GroupId)) rec.GroupId = code.GroupId;
                 store.Agents[agentId] = rec;
             }
             store.MarkDirty();
-            store.AddAudit(ip, "enroll", req.Hostname + (replaced != null ? " (re-enrolled)" : ""));
+            store.AddAudit(ip, "enroll", req.Hostname + (replaced != null ? " (re-enrolled)" : "") + (rec.Pending ? " (awaiting approval)" : ""));
 
             WriteEnroll(ctx, 200, new EnrollResponse
             {
@@ -161,6 +180,7 @@ namespace PolicyDrop.Server
                 ServerPub = Convert.ToBase64String(serverPub),
                 NonceS = Convert.ToBase64String(nonceS),
                 Mac = Convert.ToBase64String(Crypto.EnrollResponseMac(code.Code, pub, serverPub, nonceA, nonceS, agentId)),
+                Pending = rec.Pending,
             });
         }
 
@@ -213,8 +233,11 @@ namespace PolicyDrop.Server
                         if (pkg == null || !Updates.IsNewer(pkg.Version, a.AgentVersion)) a.UpdateRequested = false;
                     }
                     if (!string.IsNullOrEmpty(req.Status.Hostname)) a.Hostname = Store.Clip(req.Status.Hostname, 64);
+                    if (req.Status.Macs != null && req.Status.Macs.Count <= 16) a.Macs = req.Status.Macs;
+                    // 예전 에이전트가 업데이트되면 하드웨어 ID를 채움 (이후 같은 PC 판단에 씀)
+                    if (a.HardwareId == null && !string.IsNullOrEmpty(req.Status.HardwareId) && req.Status.HardwareId.Length <= 80) a.HardwareId = req.Status.HardwareId;
                 }
-                if (req.Results != null)
+                if (req.Results != null && !a.Pending)
                 {
                     foreach (CommandResult r in req.Results)
                     {
@@ -227,7 +250,7 @@ namespace PolicyDrop.Server
                         c.Finished = now;
                     }
                 }
-                if (req.Acks != null)
+                if (req.Acks != null && !a.Pending)
                 {
                     foreach (string ack in req.Acks)
                     {
@@ -237,7 +260,7 @@ namespace PolicyDrop.Server
                 }
             }
             if (wasOffline) ServerProgram.Log("agent online: " + a.Name + " (" + ip + ")");
-            store.AddEvents(a, req.Events);
+            if (!a.Pending) store.AddEvents(a, req.Events);   // 승인 전 기록은 남기지 않음
             store.MarkDirty();
 
             // 보낼 명령이 없으면 기다림 (먼저 대기를 등록한 뒤 확인 → 그 사이에 온 신호를 놓치지 않음)
@@ -271,6 +294,7 @@ namespace PolicyDrop.Server
         {
             lock (store.Gate)
             {
+                if (a.Pending) return false;
                 ExpireLocked(now);
                 if (store.Commands.Any(c => c.AgentId == a.Id && (c.State == "pending" || c.State == "sent"))) return true;
                 return PolicyStateLocked(a) != "same";
@@ -308,6 +332,16 @@ namespace PolicyDrop.Server
             var r = new SyncResponse { ServerTime = now, Commands = new List<AgentCommand>() };
             lock (store.Gate)
             {
+                // 승인 대기: 명령·정책·업데이트 없이 대기만 (정책은 지금 것 그대로 두라고 "same")
+                if (a.Pending)
+                {
+                    r.Pending = true;
+                    r.PolicyState = "same";
+                    List<string> sv = AdvertisedLocked();
+                    r.ServersTag = Proto.ServersTag(sv);
+                    if (a.HaveServersTag != r.ServersTag) r.Servers = sv;
+                    return r;
+                }
                 ExpireLocked(now);
                 foreach (CommandRecord c in store.Commands)
                 {

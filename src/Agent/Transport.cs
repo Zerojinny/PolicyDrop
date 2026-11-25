@@ -107,6 +107,7 @@ namespace PolicyDrop.Agent
                 byte[] nonceA = Crypto.RandomBytes(16);
                 string host = Environment.MachineName;
                 string mid = MachineId();
+                string hw = HardwareInfo.Id;
                 var req = new EnrollRequest
                 {
                     AgentPub = Convert.ToBase64String(pub),
@@ -114,7 +115,9 @@ namespace PolicyDrop.Agent
                     Hostname = host,
                     MachineId = mid,
                     AgentVersion = AgentCore.Version,
-                    Mac = Convert.ToBase64String(Crypto.EnrollRequestMac(st.PendingCode, pub, nonceA, host, mid)),
+                    HardwareId = hw,
+                    Macs = HardwareInfo.Macs,
+                    Mac = Convert.ToBase64String(Crypto.EnrollRequestMac(st.PendingCode, pub, nonceA, host, mid, hw)),
                 };
                 bool aborted;
                 byte[] raw = Post(ServerAddr.Url(server, Proto.EnrollPath), Encoding.UTF8.GetBytes(Json.Write(req)), "application/json", null, 15000, false, out aborted);
@@ -134,6 +137,10 @@ namespace PolicyDrop.Agent
                 st.EncKey = Convert.ToBase64String(enc);
                 st.MacKey = Convert.ToBase64String(mac);
                 st.PendingCode = null;
+                st.ImageHost = null;
+                st.ImageUuid = null;
+                st.ImageMacs = null;
+                st.ApprovalPending = resp.Pending;
                 st.LastGoodServer = ServerAddr.Normalize(server);
             }
         }

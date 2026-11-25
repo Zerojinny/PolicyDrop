@@ -101,6 +101,13 @@ namespace PolicyDrop
             return sb.ToString();
         }
 
+        // hardwareId가 있으면 MAC에 포함 (1.6.1부터). 없는 예전 에이전트는 예전 방식 그대로
+        public static byte[] EnrollRequestMac(string code, byte[] agentPub, byte[] nonceA, string hostname, string machineId, string hardwareId)
+        {
+            if (string.IsNullOrEmpty(hardwareId)) return EnrollRequestMac(code, agentPub, nonceA, hostname, machineId);
+            return Hmac(U(NormCode(code)), U("PolicyDrop/1 enroll-req-hw"), agentPub, nonceA, U(hostname ?? ""), U(machineId ?? ""), U(hardwareId));
+        }
+
         public static byte[] EnrollRequestMac(string code, byte[] agentPub, byte[] nonceA, string hostname, string machineId)
         {
             return Hmac(U(NormCode(code)), U("PolicyDrop/1 enroll-req"), agentPub, nonceA, U(hostname), U(machineId));

@@ -47,11 +47,14 @@ namespace PolicyDrop
     class EnrollRequest
     {
         public string AgentPub, NonceA, Hostname, MachineId, AgentVersion, Mac;
+        public string HardwareId;               // "uuid:…" 또는 "mac:…" — 같은 PC 판단 (이름·MachineGuid는 복제본끼리 같을 수 있음)
+        public List<string> Macs;               // 메인보드 랜 카드 MAC (보기용)
     }
 
     class EnrollResponse
     {
         public string AgentId, ServerPub, NonceS, Mac, Error;
+        public bool Pending;                    // 승인이 필요한 코드로 등록함 → 관리자가 승인할 때까지 대기
     }
 
     // ----- 동기화 -----
@@ -76,6 +79,7 @@ namespace PolicyDrop
         public List<string> Servers;            // 이 서버에 닿을 수 있는 주소 "호스트:포트" (ServersTag가 다를 때만)
         public string ServersTag;
         public AgentPackage Update;             // 설치할 새 에이전트 (자동 업데이트·업데이트 요청일 때만)
+        public bool Pending;                    // 관리자 승인 대기 중 (명령·정책·업데이트 없음)
     }
 
     // 새 에이전트 exe. 서명된 응답으로 받은 해시와 맞을 때만 설치 (내려받기 자체는 평문 HTTP)
@@ -89,6 +93,8 @@ namespace PolicyDrop
     class AgentStatus
     {
         public string Hostname, Domain, OsName, OsBuild, AgentVersion, User;
+        public string HardwareId;
+        public List<string> Macs;
         public List<string> Ips;
         public string Rtp;                      // "on" / "off" / "unknown"
         public bool Tamper;

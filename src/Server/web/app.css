@@ -110,6 +110,8 @@ label.check { display: inline-flex; gap: 6px; align-items: center; cursor: point
 .spacer { flex: 1; }
 .field { display: grid; gap: 4px; margin-bottom: 12px; }
 .field > span { font-size: 0.75rem; color: var(--muted); }
+.field.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.row.tags { gap: 4px; margin-top: 4px; }
 
 /* 카드·표 */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }

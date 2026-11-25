@@ -11,11 +11,15 @@ namespace PolicyDrop.Server
     class AgentRecord
     {
         public string Id, Name, Hostname, MachineId, AgentVersion, Ip;
+        public string HardwareId;                     // "uuid:…" / "mac:…" (1.6.1 이상 에이전트)
+        public List<string> Macs;
         public string EncKey, MacKey;
         public string PolicyId;                       // 직접 지정한 정책 (null = 그룹에서 물려받음, "-" = 정책 없음)
         public string GroupId;                        // 속한 그룹 (null = 미분류)
         public string HaveServersTag;                 // 에이전트가 가진 서버 주소 목록의 표식
         public bool UpdateRequested;                  // 대시보드에서 이 PC의 에이전트 업데이트를 요청함 (새 버전이 되면 지움)
+        public bool Pending;                          // 관리자 승인 대기 (승인 필요 코드로 등록함)
+        public string CodeNote;                       // 등록에 쓴 코드의 메모 (승인할 때 참고)
         public string HavePolicyId;                   // 에이전트가 지금 가진 정책 (마지막 요청 기준)
         public int HavePolicyVersion;
         public long Enrolled, LastSeen, LastTs, StatusTime;
@@ -28,6 +32,8 @@ namespace PolicyDrop.Server
         public long Created, Expires;
         public int MaxUses, Uses;
         public string Note;
+        public bool RequireApproval;   // 이 코드로 등록한 PC는 관리자가 승인해야 쓰임 (이미지 배포용)
+        public string GroupId;         // 이 코드로 등록한 PC가 들어갈 그룹 (null = 미분류)
     }
 
     class ServerConfig

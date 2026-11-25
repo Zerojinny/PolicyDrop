@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.5.0";
+        public const string Version = "1.6.1";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -275,11 +275,20 @@ namespace PolicyDrop.Agent
             }
         }
 
+        bool imageLogged;
+
         bool TryEnroll()
         {
-            string code, server;
-            lock (gate) { code = st.PendingCode; server = st.Server; }
+            string code, server, imageHost, imageUuid;
+            List<string> imageMacs;
+            lock (gate) { code = st.PendingCode; server = st.Server; imageHost = st.ImageHost; imageUuid = st.ImageUuid; imageMacs = st.ImageMacs; }
             if (string.IsNullOrEmpty(code)) { stopEv.WaitOne(60000); return false; }
+            if (ImageMode.Waiting(imageHost, imageUuid, imageMacs, Environment.MachineName, HardwareInfo.Uuid, HardwareInfo.Macs))
+            {
+                if (!imageLogged) { log.Write("image mode: not enrolling on the PC the image was made on (" + (HardwareInfo.Id ?? imageHost) + "); PCs made from the image enroll on first start"); imageLogged = true; }
+                stopEv.WaitOne(60000);
+                return false;
+            }
 
             var cands = new List<string>();
             if (!string.IsNullOrEmpty(server) && !string.Equals(server, "auto", StringComparison.OrdinalIgnoreCase)) cands.Add(ServerAddr.Normalize(server));
@@ -295,7 +304,7 @@ namespace PolicyDrop.Agent
                         tx.Enroll(c, st);
                         SaveLocked();
                     }
-                    log.Write("enrolled with " + c + " as " + st.AgentId);
+                    log.Write("enrolled with " + c + " as " + st.AgentId + (st.ApprovalPending ? " (awaiting approval in the dashboard)" : ""));
                     Emit("agent.enrolled", null, Version, c, "agent");
                     return true;
                 }
@@ -369,6 +378,16 @@ namespace PolicyDrop.Agent
 
         void HandleResponse(SyncResponse resp, string server)
         {
+            // 관리자 승인 대기 → 승인됨
+            lock (gate)
+            {
+                if (st.ApprovalPending != resp.Pending)
+                {
+                    st.ApprovalPending = resp.Pending;
+                    stateDirty = true;
+                    log.Write(resp.Pending ? "awaiting approval in the dashboard" : "approved by the server");
+                }
+            }
             // 서버가 알려 준 주소 목록 (다음에 서버 IP가 바뀌면 이 주소로 다시 찾음)
             if (resp.Servers != null && resp.ServersTag != null)
             {

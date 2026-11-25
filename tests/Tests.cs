@@ -99,6 +99,10 @@ namespace PolicyDrop.Tests
                 True(Crypto.FixedEq(reqMac, Crypto.EnrollRequestMac("abcdefghjkmn", agent.PublicBlob, nA, "PC1", "guid")), "request mac uses normalized code");
                 True(!Crypto.FixedEq(reqMac, Crypto.EnrollRequestMac("ABCD-EFGH-JKMP", agent.PublicBlob, nA, "PC1", "guid")), "other code → other mac");
                 True(!Crypto.FixedEq(reqMac, Crypto.EnrollRequestMac("ABCD-EFGH-JKMN", agent.PublicBlob, nA, "PC2", "guid")), "hostname covered by mac");
+                byte[] hwMac = Crypto.EnrollRequestMac("ABCD-EFGH-JKMN", agent.PublicBlob, nA, "PC1", "guid", "uuid:A");
+                True(!Crypto.FixedEq(hwMac, reqMac), "hardware id covered by mac");
+                True(!Crypto.FixedEq(hwMac, Crypto.EnrollRequestMac("ABCD-EFGH-JKMN", agent.PublicBlob, nA, "PC1", "guid", "uuid:B")), "other hardware id → other mac");
+                True(Crypto.FixedEq(reqMac, Crypto.EnrollRequestMac("ABCD-EFGH-JKMN", agent.PublicBlob, nA, "PC1", "guid", null)), "no hardware id → old mac");
                 byte[] e1, m1, e2, m2;
                 Crypto.DeriveSession(agent.Agree(server.PublicBlob), "ABCD-EFGH-JKMN", nA, nS, "id1", out e1, out m1);
                 Crypto.DeriveSession(server.Agree(agent.PublicBlob), "ABCD-EFGH-JKMN", nA, nS, "id1", out e2, out m2);
@@ -370,6 +374,38 @@ namespace PolicyDrop.Tests
             True(!AgentCore.AcceptUpdate(new AgentPackage { Version = "9.0.0", Sha256 = sha, Size = 0 }, "1.4.0"), "agent upd: bad size");
             True(!AgentCore.AcceptUpdate(null, "1.4.0"), "agent upd: none");
 
+            // 이미지 모드: 이미지를 만든 PC 이름에서는 등록하지 않음
+            True(ImageMode.Waiting("REF-PC", "ref-pc"), "image: same name (any case) waits");
+            True(!ImageMode.Waiting("REF-PC", "COM12-101"), "image: new name enrolls");
+            True(!ImageMode.Waiting(null, "REF-PC") && !ImageMode.Waiting("", "REF-PC"), "image: not image mode");
+            // 하드웨어로 판단: 이름이 같아도 다른 PC면 등록, 이름이 바뀌어도 같은 PC면 대기
+            var macA = new List<string> { "00:11:22:33:44:55" };
+            var macB = new List<string> { "66:77:88:99:AA:BB" };
+            True(!ImageMode.Waiting("REF-PC", "UUID-A", macA, "REF-PC", "UUID-B", macB), "image: same name, other uuid → enroll");
+            True(ImageMode.Waiting("REF-PC", "UUID-A", macA, "NEW-NAME", "uuid-a", macB), "image: same uuid, renamed → still waits");
+            True(!ImageMode.Waiting("REF-PC", null, macA, "REF-PC", null, macB), "image: no uuid, other mac → enroll");
+            True(ImageMode.Waiting("REF-PC", null, macA, "X", null, new List<string> { "66:77:88:99:AA:BB", "00:11:22:33:44:55" }), "image: shared mac → waits");
+            True(ImageMode.Waiting("REF-PC", null, null, "ref-pc", null, null), "image: no hardware → name");
+            True(!ImageMode.Waiting("REF-PC", null, null, "OTHER", "UUID-B", macB), "image: old state (name only), renamed → enroll");
+            True(!ImageMode.Waiting(null, null, null, "REF-PC", "UUID-A", macA), "image: not image mode (hw)");
+
+            // 하드웨어 ID
+            Eq("D9BE7927-69CA-C21A-A26A-2CF05DA582E0", HardwareInfo.NormUuid(" d9be7927-69ca-c21a-a26a-2cf05da582e0 "), "uuid: normalized");
+            Eq<string>(null, HardwareInfo.NormUuid("00000000-0000-0000-0000-000000000000"), "uuid: zeros");
+            Eq<string>(null, HardwareInfo.NormUuid("FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"), "uuid: all F");
+            Eq<string>(null, HardwareInfo.NormUuid("03000200-0400-0500-0006-000700080009"), "uuid: placeholder");
+            Eq<string>(null, HardwareInfo.NormUuid("To be filled by O.E.M."), "uuid: junk");
+            Eq<string>(null, HardwareInfo.NormUuid(null), "uuid: null");
+            Eq("00:1A:2B:3C:4D:5E", HardwareInfo.NormMac("00-1a-2b-3c-4d-5e"), "mac: normalized");
+            Eq<string>(null, HardwareInfo.NormMac("00:00:00:00:00:00"), "mac: zeros");
+            Eq<string>(null, HardwareInfo.NormMac("00:1A:2B"), "mac: short");
+            Eq<string>(null, HardwareInfo.NormMac("00:1A:2B:3C:4D:ZZ"), "mac: not hex");
+            True(HardwareInfo.IsBoardNic(@"PCI\VEN_10EC&DEV_8168\01"), "nic: pci");
+            True(!HardwareInfo.IsBoardNic(@"USB\VID_0BDA&PID_8153\1") && !HardwareInfo.IsBoardNic(@"ROOT\VMWARE\0000") && !HardwareInfo.IsBoardNic(@"BTH\MS_BTHPAN\1") && !HardwareInfo.IsBoardNic(null), "nic: usb/virtual/bt excluded");
+            Eq("uuid:U", HardwareInfo.MakeId("U", macA), "hwid: uuid first");
+            Eq("mac:00:11:22:33:44:55", HardwareInfo.MakeId(null, macA), "hwid: mac fallback");
+            Eq<string>(null, HardwareInfo.MakeId(null, new List<string>()), "hwid: none");
+
             // --update 버전 확인
             Eq<string>(null, ServiceTool.CheckVersions(new Version(1, 1, 0), new Version(1, 2, 1), false), "update: newer ok");
             Eq("same", ServiceTool.CheckVersions(new Version(1, 2, 1), new Version(1, 2, 1), false), "update: same refused");
@@ -383,6 +419,13 @@ namespace PolicyDrop.Tests
             True(!AgentApi.SamePc(pc1, "LAB-02", "guid-a"), "cloned image: same guid, other name → new PC");
             True(!AgentApi.SamePc(pc1, "LAB-01", "guid-b"), "other guid → new PC");
             True(!AgentApi.SamePc(new AgentRecord { Hostname = "X" }, "X", ""), "no guid → never replace");
+            var pc2 = new AgentRecord { Hostname = "LAB-01", MachineId = "guid-a", HardwareId = "uuid:A" };
+            True(AgentApi.SamePc(pc2, "LAB-01", "guid-a", "uuid:A"), "hw: same hardware → same PC");
+            True(AgentApi.SamePc(pc2, "RENAMED", "guid-new", "uuid:A"), "hw: same hardware, renamed/reinstalled → same PC");
+            True(!AgentApi.SamePc(pc2, "LAB-01", "guid-a", "uuid:B"), "hw: clone with same name + guid, other hardware → new PC");
+            True(AgentApi.SamePc(pc1, "LAB-01", "guid-a", "uuid:A"), "hw: old record without hardware → name + guid rule");
+            True(!AgentApi.SamePc(pc2, "LAB-02", "guid-a", null), "hw: old agent → name + guid rule");
+            True(!AgentApi.SamePc(null, "LAB-01", "guid-a", "uuid:A"), "hw: no old record");
             Eq("cmd.kind", UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "IpAddresses", Value = "1.2.3.4" }), "kind not offered");
             Eq("cmd.value", UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "Paths", Value = "a\nb" }), "newline");
             Eq("cmd.value", UiApi.ValidateCommand(new AgentCommand { Type = "excl.add", Kind = "Paths", Value = " " }), "blank");
@@ -1098,6 +1141,51 @@ namespace PolicyDrop.Tests
                 ov = u.Json("GET", "/api/ui/overview", null, out status);
                 Eq(0, ((System.Collections.ArrayList)ov["Agents"]).Count, "agent removed after unenroll");
                 Throws<AuthException>(() => tx.Sync(server, st, new SyncRequest()), "removed agent rejected");
+
+                // 이미지 코드 + 승인 대기: 폐기할 때까지, 승인 필요, 들어갈 그룹
+                s = u.Json("POST", "/api/ui/group/save", new { Name = "실습실", ParentId = "", PolicyId = "" }, out status);
+                string labGroup = s["Id"] as string;
+                s = u.Json("POST", "/api/ui/enroll/create", new { Hours = 0, MaxUses = 0, Note = "image", RequireApproval = true, GroupId = labGroup }, out status);
+                Eq(200, status, "image code created");
+                string imgCode = s["Code"] as string;
+                var info = u.Json("GET", "/api/ui/enroll", null, out status);
+                var code0 = (Dictionary<string, object>)((System.Collections.ArrayList)info["Codes"])[0];
+                True((bool)code0["Never"] && (bool)code0["RequireApproval"] && (bool)code0["Active"], "image code: never expires, approval, active");
+                Eq("실습실", code0["Group"] as string, "image code: group");
+                var ast = new AgentState { Server = server, PendingCode = imgCode };
+                tx.Enroll(server, ast);
+                True(ast.Enrolled && ast.ApprovalPending, "enrolled but awaiting approval");
+                r = tx.Sync(server, ast, new SyncRequest { Status = new AgentStatus { Hostname = "IMG-01", OsName = "Windows 11", AgentVersion = AgentCore.Version } });
+                True(r.Pending && r.PolicyState == "same" && r.Commands.Count == 0 && r.Update == null, "pending agent gets nothing");
+                ov = u.Json("GET", "/api/ui/overview", null, out status);
+                Eq(0, ((System.Collections.ArrayList)ov["Agents"]).Count, "pending PC not in the PC list");
+                Eq(1, (int)ov["PendingApprovals"], "pending count");
+                info = u.Json("GET", "/api/ui/enroll", null, out status);
+                var appr = (Dictionary<string, object>)((System.Collections.ArrayList)info["Approvals"])[0];
+                string apprId = appr["Id"] as string;
+                Eq("실습실", appr["GroupPath"] as string, "pending PC goes into the code's group");
+                Eq("Windows 11", appr["OsName"] as string, "pending PC shows its status");
+                s = u.Json("POST", "/api/ui/command", new { AgentIds = new[] { apprId }, Command = new { Type = "refresh" } }, out status);
+                Eq(0, ((System.Collections.ArrayList)s["Created"]).Count, "no commands to a pending PC");
+                s = u.Json("POST", "/api/ui/enroll/approve", new { AgentIds = new[] { apprId }, GroupId = "" }, out status);
+                Eq(1, (int)s["Count"], "approved");
+                r = tx.Sync(server, ast, new SyncRequest());
+                True(!r.Pending, "approved agent is no longer pending");
+                ov = u.Json("GET", "/api/ui/overview", null, out status);
+                var apAgent = (Dictionary<string, object>)((System.Collections.ArrayList)ov["Agents"])[0];
+                Eq(labGroup, apAgent["GroupId"] as string, "approved PC in the code's group");
+                Eq(0, (int)ov["PendingApprovals"], "nothing pending after approval");
+                // 거부: 목록에서 지워지고 그 에이전트는 거부됨 (같은 PC로 다시 등록 → 승인 필요 코드라 다시 대기)
+                var bst = new AgentState { Server = server, PendingCode = imgCode };
+                tx.Enroll(server, bst);
+                True(bst.ApprovalPending, "re-enroll with an approval code waits again");
+                info = u.Json("GET", "/api/ui/enroll", null, out status);
+                string rejId = ((Dictionary<string, object>)((System.Collections.ArrayList)info["Approvals"])[0])["Id"] as string;
+                s = u.Json("POST", "/api/ui/enroll/reject", new { AgentIds = new[] { rejId } }, out status);
+                Eq(1, (int)s["Count"], "rejected");
+                Throws<AuthException>(() => tx.Sync(server, bst, new SyncRequest()), "rejected agent refused");
+                u.Json("POST", "/api/ui/enroll/approve", new { AgentIds = new[] { "nope" }, GroupId = "missing-group" }, out status);
+                Eq(404, status, "approve into unknown group rejected");
 
                 // 저장·다시 열기
                 store.SaveNow();

@@ -378,6 +378,29 @@ namespace PolicyDrop.Agent
         }
     }
 
+    // 이미지 모드: 이미지를 만든 PC(설치할 때의 컴퓨터 이름)에서는 등록하지 않음.
+    //   이미지로 복제한 PC는 이름이 바뀌므로 그때 등록 → 복제본끼리 같은 키를 나눠 갖지 않음
+    //   이름은 복제본끼리 같을 수 있으므로 하드웨어(SMBIOS UUID → 메인보드 랜 카드 MAC)로 먼저 판단하고, 둘 다 없을 때만 이름으로
+    static class ImageMode
+    {
+        public static bool Waiting(string imageHost, string machineName)
+        {
+            return !string.IsNullOrEmpty(imageHost) && string.Equals(imageHost, machineName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool Waiting(string imageHost, string imageUuid, List<string> imageMacs, string machineName, string uuid, List<string> macs)
+        {
+            if (string.IsNullOrEmpty(imageHost) && string.IsNullOrEmpty(imageUuid) && (imageMacs == null || imageMacs.Count == 0)) return false;
+            if (!string.IsNullOrEmpty(imageUuid) && !string.IsNullOrEmpty(uuid)) return string.Equals(imageUuid, uuid, StringComparison.OrdinalIgnoreCase);
+            if (imageMacs != null && imageMacs.Count > 0 && macs != null && macs.Count > 0)
+            {
+                foreach (string m in macs) if (imageMacs.Exists(x => string.Equals(x, m, StringComparison.OrdinalIgnoreCase))) return true;
+                return false;
+            }
+            return Waiting(imageHost, machineName);
+        }
+    }
+
     // 서버 주소 "호스트", "호스트:포트", "[IPv6]:포트" → http://…
     static class ServerAddr
     {

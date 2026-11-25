@@ -246,6 +246,24 @@ const L = {
     'audit.group.create': '그룹 만듦', 'audit.group.update': '그룹 고침', 'audit.group.delete': '그룹 삭제', 'audit.group.move': '그룹으로 옮김',
     'audit.enroll': 'PC 등록', 'audit.enroll.code': '등록 코드 만듦', 'audit.enroll.rejected': '등록 거부', 'audit.enroll.revoke': '등록 코드 폐기',
     'audit.settings': '설정 바꿈', 'audit.agent.upgrade': '에이전트 업데이트 요청',
+    // 승인 대기·이미지 배포
+    'appr.title': '승인 대기 ({0})', 'appr.help': '"승인 필요" 코드로 등록한 PC입니다. 승인하기 전에는 명령·정책·업데이트를 받지 않고 PC 목록에도 나오지 않습니다. 이름·IP·OS를 확인하고 승인하세요.',
+    'appr.group': '승인할 때 그룹', 'appr.group.keep': '코드에서 정한 그룹 그대로', 'appr.approve': '선택한 PC 승인', 'appr.reject': '선택한 PC 거부',
+    'appr.none': '승인을 기다리는 PC가 없습니다.', 'appr.col.where': 'IP · 들어갈 그룹', 'appr.col.code': '등록 코드 메모', 'appr.col.when': '등록 요청',
+    'appr.machine': 'MachineGuid {0}…', 'appr.mac': 'MAC {0}', 'd.mac': 'MAC 주소', 'appr.into': '→ {0}', 'appr.approved': '{0}대를 승인했습니다.', 'appr.rejected': '{0}대를 거부했습니다.',
+    'appr.reject.confirm': '{0}대의 등록을 거부할까요?\n목록에서 지워지고 그 에이전트는 서버가 거부합니다. 그 PC에서 PolicyDrop.Agent.exe --uninstall 로 지우세요.',
+    'ask.reject': '등록 거부 ({0}대)', 'pcs.approvals': '승인을 기다리는 PC가 {0}대 있습니다.', 'pcs.approvals.go': '승인 대기 보기',
+    'en.h720': '30일', 'en.h0': '폐기할 때까지', 'en.group': '들어갈 그룹', 'en.approval': '관리자가 승인해야 등록 (이미지 배포에 권장)',
+    'en.approval.help': '이 코드로 등록한 PC는 "승인 대기"에 나타나고, 승인해야 관리가 시작됩니다. 코드가 새어도 모르는 PC가 들어오지 않습니다.',
+    'en.tag.approval': '승인 필요', 'en.tag.group': '그룹: {0}', 'en.one': '한 대씩 설치',
+    'img.title': '이미지로 배포', 'img.step1': '"폐기할 때까지"와 "관리자가 승인해야 등록"을 고르고 코드를 만듭니다. 들어갈 그룹도 정할 수 있습니다.',
+    'img.step2': '이미지를 만들 PC에서 아래 명령을 마지막 단계로 실행합니다(sysprep 직전). 이 PC에서는 등록하지 않습니다.',
+    'img.step3': '이미지를 배포합니다. 각 PC는 새 컴퓨터 이름으로 처음 시작할 때 등록을 요청합니다.',
+    'img.step4': '위 "승인 대기"에서 이름·IP를 확인하고 승인합니다.',
+    'img.nocode': '이미지용 코드가 없습니다. 위에서 "폐기할 때까지"·"관리자가 승인해야 등록"으로 코드를 만드세요.',
+    'img.noapproval': '이 코드는 승인 없이 바로 등록됩니다. 이미지에 넣는 코드는 승인이 필요하도록 만드는 것이 안전합니다.',
+    'img.warn': '이미 등록된 PC로 이미지를 만들지 마세요(복제본이 같은 키를 나눠 가짐). 먼저 PolicyDrop.Agent.exe --uninstall 한 뒤 --image 로 설치하세요. 복제한 PC들은 컴퓨터 이름이 서로 달라야 합니다.',
+    'audit.enroll.approve': '등록 승인', 'audit.enroll.reject': '등록 거부',
   },
   en: {
     'tab.pcs': 'PCs', 'tab.policies': 'Policies', 'tab.events': 'Events', 'tab.enroll': 'Add PCs', 'tab.settings': 'Settings',
@@ -481,6 +499,23 @@ const L = {
     'audit.group.create': 'Group created', 'audit.group.update': 'Group changed', 'audit.group.delete': 'Group deleted', 'audit.group.move': 'Moved to group',
     'audit.enroll': 'PC enrolled', 'audit.enroll.code': 'Enrollment code created', 'audit.enroll.rejected': 'Enrollment rejected', 'audit.enroll.revoke': 'Enrollment code revoked',
     'audit.settings': 'Settings changed', 'audit.agent.upgrade': 'Agent update requested',
+    'appr.title': 'Awaiting approval ({0})', 'appr.help': 'PCs enrolled with an "approval required" code. Until approved they get no commands, policies or updates and do not appear in the PC list. Check the name, IP and OS, then approve.',
+    'appr.group': 'Group on approval', 'appr.group.keep': 'Keep the code\'s group', 'appr.approve': 'Approve selected', 'appr.reject': 'Reject selected',
+    'appr.none': 'No PCs are awaiting approval.', 'appr.col.where': 'IP · group', 'appr.col.code': 'Code note', 'appr.col.when': 'Requested',
+    'appr.machine': 'MachineGuid {0}…', 'appr.mac': 'MAC {0}', 'd.mac': 'MAC address', 'appr.into': '→ {0}', 'appr.approved': '{0} PC(s) approved.', 'appr.rejected': '{0} PC(s) rejected.',
+    'appr.reject.confirm': 'Reject enrollment of {0} PC(s)?\nThey are removed from the list and the server rejects their agents. Run PolicyDrop.Agent.exe --uninstall on those PCs.',
+    'ask.reject': 'Reject enrollment ({0} PCs)', 'pcs.approvals': '{0} PC(s) are awaiting approval.', 'pcs.approvals.go': 'Show approvals',
+    'en.h720': '30 days', 'en.h0': 'Until revoked', 'en.group': 'Group', 'en.approval': 'Require approval (recommended for images)',
+    'en.approval.help': 'PCs enrolled with this code appear under "Awaiting approval" and are managed only after you approve them. A leaked code cannot add unknown PCs.',
+    'en.tag.approval': 'Approval', 'en.tag.group': 'Group: {0}', 'en.one': 'Install one PC',
+    'img.title': 'Deploy with an image', 'img.step1': 'Create a code with "Until revoked" and "Require approval". You can also pick the group.',
+    'img.step2': 'On the PC you capture the image from, run the command below as the last step (right before sysprep). This PC does not enroll.',
+    'img.step3': 'Deploy the image. Each PC requests enrollment on first start under its new computer name.',
+    'img.step4': 'Check the name and IP under "Awaiting approval" above and approve.',
+    'img.nocode': 'No image code yet. Create one above with "Until revoked" and "Require approval".',
+    'img.noapproval': 'This code enrolls without approval. A code baked into an image is safer with approval required.',
+    'img.warn': 'Do not capture an image from a PC whose agent is already enrolled (clones would share its keys). Run PolicyDrop.Agent.exe --uninstall first, then install with --image. Cloned PCs need different computer names.',
+    'audit.enroll.approve': 'Enrollment approved', 'audit.enroll.reject': 'Enrollment rejected',
   },
 };
 
@@ -540,7 +575,7 @@ const S = {
   lang: pickLang(),
   csrf: null, tab: 'pcs', session: null,
   ov: null, selected: new Set(), pcPol: '', pcGroup: '',
-  autoRefresh: loadPref('pd.autoRefresh', true), timerFn: null,
+  autoRefresh: loadPref('pd.autoRefresh', true), timerFn: null, apprSel: new Set(), approvals: [], pendingApprovals: 0,
   pcSort: loadPref('pd.pcSort', { key: 'name', dir: 1 }), treeClosed: new Set(loadPref('pd.treeClosed', [])),
   detailId: null, detail: null,
   policies: [], editId: null, edit: null, editDirty: false, editAsrCustom: [],
@@ -946,6 +981,7 @@ function renderChrome() {
   $('#logout').textContent = t('logout');
   renderAutoRefresh();
   $('#tabs').innerHTML = TABS.map(k => '<button type="button" data-tab="' + k + '"' + (S.tab === k ? ' aria-current="page"' : '') + '>' + esc(t('tab.' + k)) + '</button>').join('');
+  updateEnrollBadge(S.pendingApprovals);
 }
 
 function stopTimer() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
@@ -1070,6 +1106,7 @@ function showPcs() {
     '<p class="small muted tree-legend">' + esc(t('grp.legend')) + '</p>' +
     '<nav class="tree" id="pc-tree" aria-label="' + esc(t('grp.title')) + '"></nav>' +
     '<div id="grp-edit"></div></aside><div class="pcs-main">' +
+    '<div id="pc-approvals"></div>' +
     '<div class="chips" id="pc-pol" role="group" aria-label="' + esc(t('col.policy')) + '"></div>' +
     '<div class="toolbar" id="pc-toolbar">' +
     '<button type="button" class="keep-on menu-btn" id="sel-menu-btn" data-menu="sel" aria-haspopup="menu" aria-expanded="false">' + esc(t('sel.menu')) + '</button>' +
@@ -1131,6 +1168,7 @@ function showPcs() {
     const r = e.currentTarget.getBoundingClientRect();
     openSelMenu(r.left, r.bottom + 4, e.currentTarget);
   });
+  $('#pc-approvals').addEventListener('click', e => { if (e.target.closest('[data-goto-enroll]')) setTab('enroll'); });
   // 거른 결과가 비었을 때 "모든 PC 보기"
   $('#pc-body').addEventListener('click', e => {
     if (!e.target.closest('[data-clear-filter]')) return;
@@ -1450,6 +1488,9 @@ function renderPcBody() {
   $('#pc-count').textContent = t('pcs.count', ov.Agents.length, online);
   renderGroupTree();
   renderPolicyChips();
+  updateEnrollBadge(ov.PendingApprovals);
+  renderKeep($('#pc-approvals'), ov.PendingApprovals ? '<p class="note">' + esc(t('pcs.approvals', ov.PendingApprovals)) +
+    ' <button type="button" data-goto-enroll>' + esc(t('pcs.approvals.go')) + '</button></p>' : '');
   const shown = visibleAgents();
   const n = S.selected.size;
   $('#sel-count').textContent = n ? t('pcs.sel', n) : t('pcs.selnone');
@@ -1684,6 +1725,7 @@ function renderDetail() {
     kv('d.os', esc((s.OsName || '—') + (s.OsBuild ? ' (' + s.OsBuild + ')' : ''))) +
     kv('d.user', esc(s.User || '—')) +
     kv('d.ip', esc([a.Ip].concat((s.Ips || []).filter(x => x !== a.Ip)).filter(Boolean).join(', '))) +
+    ((s.Macs || []).length ? kv('d.mac', '<span class="mono">' + esc(s.Macs.join(', ')) + '</span>') : '') +
     kv('d.agent', esc((a.AgentVersion || '') + ' · ' + t('d.enrolled') + ' ' + fmtTime(a.Enrolled) + ' · ' + t('d.lastseen') + ' ' + fmtTime(a.LastSeen))));
 
   // 제외
@@ -2244,23 +2286,39 @@ async function refreshEvents() {
 
 // ===== PC 추가 =====
 async function showEnroll() {
-  $('#main').innerHTML = '<h1>' + esc(t('en.title')) + '</h1><p></p><div class="grid2">' +
-    '<div class="card"><h2>' + esc(t('en.step1')) + '</h2><form id="en-form" class="row">' +
-    '<label class="field"><span>' + esc(t('en.hours')) + '</span><select id="en-hours"><option value="1">' + esc(t('en.h1')) + '</option><option value="24" selected>' + esc(t('en.h24')) + '</option><option value="168">' + esc(t('en.h168')) + '</option></select></label>' +
+  $('#main').innerHTML = '<div id="en-page"><h1>' + esc(t('en.title')) + '</h1><p></p>' +
+    // 승인 대기
+    '<section class="card" id="en-appr-card"><div class="row"><h2 class="spacer" id="en-appr-title">' + esc(t('appr.title', 0)) + '</h2></div>' +
+    '<p class="small muted">' + esc(t('appr.help')) + '</p>' +
+    '<div class="toolbar"><label class="field inline"><span>' + esc(t('appr.group')) + '</span><select id="appr-group"></select></label>' +
+    '<button type="button" class="primary" data-appr="approve">' + esc(t('appr.approve')) + '</button>' +
+    '<button type="button" class="danger" data-appr="reject">' + esc(t('appr.reject')) + '</button><span class="small muted" id="appr-sel"></span></div>' +
+    '<div class="table-wrap" id="en-approvals"></div></section><p></p>' +
+    '<div class="grid2">' +
+    '<div class="card"><h2>' + esc(t('en.step1')) + '</h2><form id="en-form">' +
+    '<div class="row"><label class="field"><span>' + esc(t('en.hours')) + '</span><select id="en-hours"><option value="1">' + esc(t('en.h1')) + '</option><option value="24" selected>' + esc(t('en.h24')) + '</option>' +
+    '<option value="168">' + esc(t('en.h168')) + '</option><option value="720">' + esc(t('en.h720')) + '</option><option value="0">' + esc(t('en.h0')) + '</option></select></label>' +
     '<label class="field"><span>' + esc(t('en.uses')) + '</span><select id="en-uses"><option value="0">' + esc(t('en.uses.0')) + '</option><option value="1">' + esc(t('en.uses.1')) + '</option><option value="10">' + esc(t('en.uses.10')) + '</option></select></label>' +
+    '<label class="field"><span>' + esc(t('en.group')) + '</span><select id="en-group"></select></label></div>' +
+    '<p><label class="check"><input type="checkbox" id="en-approval">' + esc(t('en.approval')) + '</label><br><span class="small muted">' + esc(t('en.approval.help')) + '</span></p>' +
     '<label class="field"><span>' + esc(t('en.note')) + '</span><input type="text" id="en-note" maxlength="80"></label>' +
     '<button type="submit" class="primary">' + esc(t('en.create')) + '</button></form>' +
     '<h3>' + esc(t('en.codes')) + '</h3><div class="table-wrap"><table><thead><tr><th>' + esc(t('en.code')) + '</th><th>' + esc(t('en.expires')) + '</th><th>' + esc(t('en.used')) + '</th><th></th></tr></thead><tbody id="en-codes"></tbody></table></div></div>' +
-    '<div class="card"><h2>' + esc(t('en.step2')) + '</h2><div id="en-inst"></div></div></div>';
+    '<div class="card"><h2>' + esc(t('en.step2')) + '</h2><div id="en-inst"></div></div></div></div>';
+
   $('#en-form').addEventListener('submit', async e => {
     e.preventDefault();
     await guarded(async () => {
-      await api('enroll/create', { Hours: +$('#en-hours').value, MaxUses: +$('#en-uses').value, Note: $('#en-note').value });
+      await api('enroll/create', { Hours: +$('#en-hours').value, MaxUses: +$('#en-uses').value, Note: $('#en-note').value,
+        GroupId: $('#en-group').value, RequireApproval: $('#en-approval').checked });
       $('#en-note').value = '';
-      loadEnroll();
+      await loadEnroll();
     });
   });
-  $('#main > .grid2').addEventListener('click', async e => {
+  // "폐기할 때까지"를 고르면 이미지용으로 승인 필요를 켜 둠 (끌 수 있음)
+  $('#en-hours').addEventListener('change', e => { if (e.target.value === '0') $('#en-approval').checked = true; });
+  // 탭 안의 요소에 붙임 (#main에 붙이면 탭을 다시 열 때마다 처리기가 쌓임)
+  $('#en-page').addEventListener('click', async e => {
     const rv = e.target.closest('[data-revoke]');
     if (rv && await ask(t('en.revoke.confirm'), t('ask.revoke'), true)) await guarded(async () => {
       await api('enroll/delete', { Id: rv.dataset.revoke });
@@ -2271,34 +2329,105 @@ async function showEnroll() {
     if (cp) {
       const txt = $('#' + cp.dataset.copy).textContent;
       try { await navigator.clipboard.writeText(txt); toast(t('en.copied')); }
-      catch (x) { const r = document.createRange(); r.selectNodeContents($('#' + cp.dataset.copy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      catch (x) { const r = document.createRange(); r.selectNodeContents($('#' + cp.dataset.copy)); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); }
     }
+    const ab = e.target.closest('[data-appr]');
+    if (ab) approveSelected(ab.dataset.appr);
   });
-  loadEnroll();
+  $('#en-approvals').addEventListener('change', e => {
+    const c = e.target.closest('[data-apsel]');
+    if (c) { if (c.checked) S.apprSel.add(c.dataset.apsel); else S.apprSel.delete(c.dataset.apsel); }
+    else if (e.target.id === 'appr-all') { S.apprSel = e.target.checked ? new Set((S.approvals || []).map(a => a.Id)) : new Set(); }
+    else return;
+    renderApprovals();
+  });
+  await loadEnroll();
+  startTimer(loadEnroll, 5000);
+}
+
+async function approveSelected(kind) {
+  const ids = Array.from(S.apprSel);
+  if (!ids.length) return;
+  if (kind === 'reject') {
+    if (!(await ask(t('appr.reject.confirm', ids.length), t('ask.reject', ids.length), true))) return;
+    await guarded(async () => { const r = await api('enroll/reject', { AgentIds: ids }); toast(t('appr.rejected', r.Count)); });
+  } else {
+    await guarded(async () => { const r = await api('enroll/approve', { AgentIds: ids, GroupId: $('#appr-group').value }); toast(t('appr.approved', r.Count)); });
+  }
+  S.apprSel = new Set();
+  await loadEnroll();
+}
+
+function updateEnrollBadge(n) {
+  S.pendingApprovals = n || 0;
+  const b = $('#tabs [data-tab="enroll"]');
+  if (b) b.textContent = t('tab.enroll') + (S.pendingApprovals ? ' (' + S.pendingApprovals + ')' : '');
+}
+
+function renderApprovals() {
+  const list = S.approvals || [];
+  const ids = new Set(list.map(a => a.Id));
+  S.apprSel.forEach(id => { if (!ids.has(id)) S.apprSel.delete(id); });
+  $('#en-appr-title').textContent = t('appr.title', list.length);
+  const n = S.apprSel.size;
+  $('#appr-sel').textContent = n ? t('pcs.sel', n) : '';
+  $$('[data-appr]').forEach(b => { b.disabled = n === 0; });
+  const nSel = list.filter(a => S.apprSel.has(a.Id)).length;
+  renderKeep($('#en-approvals'), list.length ?
+    '<table><thead><tr><th class="c"><input type="checkbox" id="appr-all" aria-label="' + esc(t('sel.all')) + '"' + (nSel && nSel === list.length ? ' checked' : '') + '></th>' +
+    '<th>' + esc(t('col.name')) + '</th><th>' + esc(t('appr.col.where')) + '</th><th>' + esc(t('appr.col.code')) + '</th><th>' + esc(t('appr.col.when')) + '</th><th>' + esc(t('col.conn')) + '</th></tr></thead><tbody>' +
+    list.map(a => '<tr class="' + (S.apprSel.has(a.Id) ? 'sel' : '') + '"><td class="c"><input type="checkbox" data-apsel="' + esc(a.Id) + '"' + (S.apprSel.has(a.Id) ? ' checked' : '') + ' aria-label="' + esc(a.Name) + '"></td>' +
+      '<td><div class="stack"><strong>' + esc(a.Name) + '</strong><span class="small muted">' + esc([a.OsName, a.User].filter(Boolean).join(' · ')) + '</span>' +
+      '<span class="small muted mono">' + esc((a.Macs || []).length ? t('appr.mac', a.Macs.join(', ')) : t('appr.machine', String(a.MachineId || '').substring(0, 8))) + '</span></div></td>' +
+      '<td><div class="stack"><span class="mono">' + esc(a.Ip || '—') + '</span><span class="small muted">' + esc(a.GroupPath ? t('appr.into', a.GroupPath) : t('grp.none')) + '</span></div></td>' +
+      '<td class="small">' + esc(a.CodeNote || '—') + '</td><td class="nowrap">' + esc(fmtTime(a.Enrolled)) + '</td>' +
+      '<td>' + connCell(a, S.enrollNow) + '</td></tr>').join('') + '</tbody></table>'
+    : '<p class="empty">' + esc(t('appr.none')) + '</p>');
 }
 
 async function loadEnroll() {
-  let r;
-  try { r = await api('enroll'); } catch (e) { return; }
-  $('#en-codes').innerHTML = r.Codes.length ? r.Codes.map(c =>
-    '<tr><td><span class="bigcode">' + esc(c.Code) + '</span>' + (c.Note ? '<br><span class="small muted">' + esc(c.Note) + '</span>' : '') + '</td>' +
-    '<td class="nowrap">' + esc(fmtTime(c.Expires)) + '<br><span class="badge ' + (c.Active ? 'ok' : '') + '">' + esc(t(c.Active ? 'en.active' : 'en.inactive')) + '</span></td>' +
+  let r, ov;
+  try { [r, ov] = await Promise.all([api('enroll'), api('overview')]); } catch (e) { return; }
+  if (!$('#en-codes')) return;
+  S.ov = ov;
+  S.enrollNow = r.Now;
+  S.approvals = r.Approvals || [];
+  updateEnrollBadge(S.approvals.length);
+  // 그룹 고르기 (포커스 중이면 건드리지 않음)
+  const gsel = $('#en-group'), asel = $('#appr-group');
+  if (gsel && document.activeElement !== gsel) { const v = gsel.value; gsel.innerHTML = '<option value="">' + esc(t('grp.none')) + '</option>' + groupOptions(null); gsel.value = v; }
+  if (asel && document.activeElement !== asel) { const v = asel.value; asel.innerHTML = '<option value="">' + esc(t('appr.group.keep')) + '</option><option value="~">' + esc(t('grp.none')) + '</option>' + groupOptions(null); asel.value = v; }
+  renderApprovals();
+
+  renderKeep($('#en-codes'), r.Codes.length ? r.Codes.map(c =>
+    '<tr><td><span class="bigcode">' + esc(c.Code) + '</span>' + (c.Note ? '<br><span class="small muted">' + esc(c.Note) + '</span>' : '') +
+    '<div class="row tags">' + (c.RequireApproval ? '<span class="badge warn">' + esc(t('en.tag.approval')) + '</span>' : '') +
+    (c.Group ? '<span class="badge">' + esc(t('en.tag.group', c.Group)) + '</span>' : '') + '</div></td>' +
+    '<td class="nowrap">' + esc(c.Never ? t('en.h0') : fmtTime(c.Expires)) + '<br><span class="badge ' + (c.Active ? 'ok' : '') + '">' + esc(t(c.Active ? 'en.active' : 'en.inactive')) + '</span></td>' +
     '<td>' + c.Uses + (c.MaxUses ? ' / ' + c.MaxUses : '') + '</td>' +
     '<td><button type="button" class="danger" data-revoke="' + esc(c.Code) + '" aria-label="' + esc(t('en.revoke.n', c.Code)) + '">' + esc(t('en.revoke')) + '</button></td></tr>').join('')
-    : '<tr><td colspan="4" class="empty">' + esc(t('en.none')) + '</td></tr>';
+    : '<tr><td colspan="4" class="empty">' + esc(t('en.none')) + '</td></tr>');
 
   const active = r.Codes.find(c => c.Active);
+  // 이미지용: 폐기할 때까지·승인 필요 코드를 먼저
+  const imageCode = r.Codes.find(c => c.Active && c.Never && c.RequireApproval) || r.Codes.find(c => c.Active && c.RequireApproval) || r.Codes.find(c => c.Active && c.Never);
   const addr = r.Addresses[0] || (location.hostname + ':' + r.Port);
   let h = '<p class="small muted">' + esc(t('en.what', r.Port, r.DiscoveryPort)) + '</p>';
   if (r.AgentDownload) h += '<p><a class="btn" href="/download/PolicyDrop.Agent.exe" download>' + esc(t('en.dl')) + '</a></p><p class="small muted">' + esc(t('en.sha')) + ': <span class="mono break">' + esc(r.AgentSha256 || '') + '</span></p>';
   else h += '<p class="note">' + esc(t('en.dl.none')) + '</p>';
   if (active) {
-    h += '<p>' + esc(t('en.inst')) + '</p><div class="codebox"><pre id="cmd1">PolicyDrop.Agent.exe --install --server ' + esc(addr) + ' --code ' + esc(active.Code) + '</pre><button type="button" data-copy="cmd1">' + esc(t('en.copy')) + '</button></div>';
+    h += '<h3>' + esc(t('en.one')) + '</h3><p>' + esc(t('en.inst')) + '</p><div class="codebox"><pre id="cmd1">PolicyDrop.Agent.exe --install --server ' + esc(addr) + ' --code ' + esc(active.Code) + '</pre><button type="button" data-copy="cmd1">' + esc(t('en.copy')) + '</button></div>';
     if (r.Addresses.length > 1) h += '<p class="small muted">' + esc(t('set.addr')) + ': ' + esc(r.Addresses.join(', ')) + '</p>';
     if (r.Discovery) h += '<p>' + esc(t('en.inst.auto')) + '</p><div class="codebox"><pre id="cmd2">PolicyDrop.Agent.exe --install --code ' + esc(active.Code) + '</pre><button type="button" data-copy="cmd2">' + esc(t('en.copy')) + '</button></div>';
   } else h += '<p class="muted">' + esc(t('en.inst.nocode')) + '</p>';
+  // 이미지 배포
+  h += '<h3>' + esc(t('img.title')) + '</h3><ol class="small">' + ['img.step1', 'img.step2', 'img.step3', 'img.step4'].map(k => '<li>' + esc(t(k)) + '</li>').join('') + '</ol>';
+  if (imageCode) h += '<div class="codebox"><pre id="cmd3">PolicyDrop.Agent.exe --install --image --server ' + esc(addr) + ' --code ' + esc(imageCode.Code) + '</pre><button type="button" data-copy="cmd3">' + esc(t('en.copy')) + '</button></div>' +
+    (imageCode.RequireApproval ? '' : '<p class="note small">' + esc(t('img.noapproval')) + '</p>');
+  else h += '<p class="muted small">' + esc(t('img.nocode')) + '</p>';
+  h += '<p class="note small">' + esc(t('img.warn')) + '</p>';
   h += '<p class="small muted">' + esc(t('en.notes')) + '</p>';
-  $('#en-inst').innerHTML = h;
+  renderKeep($('#en-inst'), h);
 }
 
 // ===== 설정 =====
