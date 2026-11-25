@@ -374,6 +374,17 @@ namespace PolicyDrop.Tests
             True(!AgentCore.AcceptUpdate(new AgentPackage { Version = "9.0.0", Sha256 = sha, Size = 0 }, "1.4.0"), "agent upd: bad size");
             True(!AgentCore.AcceptUpdate(null, "1.4.0"), "agent upd: none");
 
+            // 다른 백신 사용 → 디펜더 꺼짐
+            True(!DefenderActive.Inactive("Normal", null), "def: normal");
+            True(DefenderActive.Inactive("Passive Mode", null) && DefenderActive.Inactive("EDR Block Mode", null) && DefenderActive.Inactive("SxS Passive Mode", null), "def: passive modes");
+            True(!DefenderActive.Inactive("Normal", new List<string> { "V3" }), "def: normal wins over list");
+            True(DefenderActive.Inactive(null, new List<string> { "V3" }), "def: no mode, other AV on");
+            True(!DefenderActive.Inactive(null, new List<string>()), "def: no mode, no other AV");
+            True(DefenderActive.ProductOn(0x61100) && !DefenderActive.ProductOn(0x60100) && DefenderActive.ProductOn(397568), "def: productState");
+            True(DefenderActive.IsDefender("Windows Defender", @"%ProgramFiles%\Windows Defender\MsMpeng.exe"), "def: defender entry");
+            True(DefenderActive.IsDefender("Microsoft Defender Antivirus", null), "def: defender by name");
+            True(!DefenderActive.IsDefender("AhnLab V3 Endpoint Security", @"C:\Program Files\AhnLab\V3ES\x.exe"), "def: other AV");
+
             // 이미지 모드: 이미지를 만든 PC 이름에서는 등록하지 않음
             True(ImageMode.Waiting("REF-PC", "ref-pc"), "image: same name (any case) waits");
             True(!ImageMode.Waiting("REF-PC", "COM12-101"), "image: new name enrolls");

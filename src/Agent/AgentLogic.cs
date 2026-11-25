@@ -182,6 +182,30 @@ namespace PolicyDrop.Agent
         public bool Release;    // 정책에서 빠져 되돌림 (성공하면 소유 기록을 지움)
     }
 
+    // 다른 백신을 쓰면 디펜더는 수동 모드/꺼짐으로 내려가고, ASR 규칙은 쓰기부터 "일반 오류"로 실패함
+    static class DefenderActive
+    {
+        // AMRunningMode가 있으면 그것으로 ("Normal"만 주 백신). 못 읽으면 켜진 다른 백신이 있는지로
+        public static bool Inactive(string runningMode, List<string> otherAv)
+        {
+            if (!string.IsNullOrEmpty(runningMode)) return !string.Equals(runningMode.Trim(), "Normal", StringComparison.OrdinalIgnoreCase);
+            return otherAv != null && otherAv.Count > 0;
+        }
+
+        // SecurityCenter2 productState: 12~15비트가 1이면 켜짐 (예: 0x61100 켜짐, 0x60100 꺼짐)
+        public static bool ProductOn(uint state)
+        {
+            return ((state >> 12) & 0xF) == 1;
+        }
+
+        public static bool IsDefender(string name, string exe)
+        {
+            return (exe ?? "").IndexOf(@"\Windows Defender\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   (name ?? "").Trim().Equals("Windows Defender", StringComparison.OrdinalIgnoreCase) ||
+                   (name ?? "").Trim().StartsWith("Microsoft Defender", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     static class AsrPlan
     {
         public static Dictionary<string, int> Desired(Policy p)

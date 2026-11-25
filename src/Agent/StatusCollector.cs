@@ -106,6 +106,15 @@ namespace PolicyDrop.Agent
             object v;
             s.Rtp = cs.TryGetValue("RealTimeProtectionEnabled", out v) && v is bool ? ((bool)v ? "on" : "off") : "unknown";
             s.Tamper = cs.TryGetValue("IsTamperProtected", out v) && v is bool && (bool)v;
+            {
+                string mode;
+                List<string> other;
+                bool off;
+                Defender.ActiveState(out mode, out other, out off);
+                s.DefenderMode = mode;
+                s.OtherAv = other;
+                s.DefenderInactive = off;
+            }
             s.SigVersion = cs.TryGetValue("AntivirusSignatureVersion", out v) ? v as string : null;
             s.EngineVersion = cs.TryGetValue("AMEngineVersion", out v) ? v as string : null;
             s.PlatformVersion = cs.TryGetValue("AMProductVersion", out v) ? v as string : null;

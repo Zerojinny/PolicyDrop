@@ -137,6 +137,39 @@ namespace PolicyDrop.Agent
             }
         }
 
+        static string modeCache;
+        static List<string> avCache;
+        static long modeAt;
+
+        // 디펜더 실행 모드와 켜진 다른 백신 목록 (1분 캐시 — 정책은 10초마다 확인하므로)
+        public static void ActiveState(out string mode, out List<string> otherAv, out bool inactive)
+        {
+            long now = Time.NowMs();
+            if (avCache == null || now - modeAt > 60000)
+            {
+                object v;
+                modeCache = ReadProps("MSFT_MpComputerStatus", "AMRunningMode").TryGetValue("AMRunningMode", out v) ? v as string : null;
+                var l = new List<string>();
+                try
+                {
+                    using (var s = new ManagementObjectSearcher(@"root\SecurityCenter2", "SELECT displayName, productState, pathToSignedReportingExe FROM AntiVirusProduct"))
+                        foreach (ManagementObject mo in s.Get())
+                        {
+                            string name = mo["displayName"] as string;
+                            uint state = 0;
+                            try { state = Convert.ToUInt32(mo["productState"]); } catch { }
+                            if (!string.IsNullOrEmpty(name) && DefenderActive.ProductOn(state) && !DefenderActive.IsDefender(name, mo["pathToSignedReportingExe"] as string) && !l.Contains(name)) l.Add(name);
+                        }
+                }
+                catch { }   // 서버 OS에는 SecurityCenter2가 없음
+                avCache = l;
+                modeAt = now;
+            }
+            mode = modeCache;
+            otherAv = new List<string>(avCache);
+            inactive = DefenderActive.Inactive(mode, otherAv);
+        }
+
         // 지금 설정된 ASR 규칙 (GUID 소문자 → 동작)
         public static Dictionary<string, int> GetAsr()
         {

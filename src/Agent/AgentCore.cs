@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.6.1";
+        public const string Version = "1.6.3";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -827,7 +827,18 @@ namespace PolicyDrop.Agent
             List<OwnedAsr> ownedAsr;
             lock (gate) ownedAsr = new List<OwnedAsr>(st.OwnedAsr);
             Dictionary<string, int> wantAsr = AsrPlan.Desired(p);
-            List<AsrAction> asrActs = AsrPlan.Plan(wantAsr, Defender.GetAsr(), ownedAsr);
+            string defMode;
+            List<string> otherAv;
+            bool defOff;
+            Defender.ActiveState(out defMode, out otherAv, out defOff);
+            List<AsrAction> asrActs;
+            if (defOff)
+            {
+                // 쓰기가 "일반 오류"로 실패하므로 시도하지 않음. 다른 백신을 지우면 다음 확인 때 적용
+                asrActs = new List<AsrAction>();
+                if (wantAsr.Count > 0) issues.Add("def.off.asr|" + (otherAv.Count > 0 ? string.Join(", ", otherAv.ToArray()) : (defMode ?? "")));
+            }
+            else asrActs = AsrPlan.Plan(wantAsr, Defender.GetAsr(), ownedAsr);
             foreach (AsrAction a in asrActs)
             {
                 string lockedBy = ManagedPolicy.AsrLockedBy(a.Id);

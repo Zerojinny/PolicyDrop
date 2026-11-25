@@ -97,6 +97,9 @@ namespace PolicyDrop
         public List<string> Macs;
         public List<string> Ips;
         public string Rtp;                      // "on" / "off" / "unknown"
+        public string DefenderMode;             // AMRunningMode: "Normal" / "Passive Mode" / "EDR Block Mode" …
+        public bool DefenderInactive;           // 다른 백신이 주 백신이라 디펜더 엔진 기능(ASR 등)이 작동하지 않음
+        public List<string> OtherAv;            // Windows 보안 센터에 등록된 다른 백신 이름
         public bool Tamper;
         public string RtpPolicy;                // 조직 정책이 고정한 값: null / "on" / "off"
         public long? TimedOffUntil;             // 서버 명령으로 끈 경우 다시 켜질 시각

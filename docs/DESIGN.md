@@ -141,3 +141,10 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 - 등록 요청에 `HardwareId`, `Macs`를 실어 보내고, `HardwareId`는 등록 MAC(`enroll-req-hw`)에 포함. 서버는 요청에 hwid가 있을 때만 새 방식으로 확인하므로 예전 에이전트도 그대로 등록됨.
 - `SamePc`: 양쪽 모두 hwid가 있으면 hwid만 비교 (이름·MachineGuid 무시). 아니면 예전 규칙(MachineGuid + 이름). 예전 레코드는 1.6.1 에이전트의 상태 보고(`AgentStatus.HardwareId`)로 hwid가 채워짐.
 - 이미지 모드: `--install --image` 때 `ImageUuid`, `ImageMacs`를 저장. 양쪽 UUID가 있으면 UUID로, 아니면 MAC 목록이 겹치는지로, 둘 다 없으면 컴퓨터 이름으로 판단.
+
+## 다른 백신 사용 PC (1.6.3)
+
+- 다른 백신이 Windows 보안 센터에 등록되면 디펜더는 수동 모드/꺼짐으로 내려가고, ASR 규칙 쓰기는 "일반 오류"로 실패합니다.
+- 에이전트는 `MSFT_MpComputerStatus.AMRunningMode`("Normal"만 주 백신)와 `root\SecurityCenter2` `AntiVirusProduct`(켜진 것, 디펜더 제외)를 1분마다 읽습니다. 모드를 못 읽으면 다른 백신이 켜져 있는지로 판단.
+- 디펜더가 꺼져 있으면 ASR은 시도하지 않고(소유 기록도 그대로) 문제 `def.off.asr|<백신 이름>` 하나만 남깁니다. 다른 백신을 지우면 다음 확인 때 적용.
+- 상태 `DefenderMode`, `DefenderInactive`, `OtherAv`. 대시보드는 실시간 보호 칸에 "디펜더 꺼짐 — 다른 백신 사용"(빨간 경고 아님), 정책 칸에 "디펜더 꺼짐 — ASR 미적용"을 보여줍니다.

@@ -33,7 +33,9 @@ const L = {
 
     'online': '온라인', 'offline': '오프라인', 'seen': '{0} 전',
     'rtp.on': '켜짐', 'rtp.off': '꺼짐', 'rtp.unknown': '알 수 없음', 'rtp.until': '{0}에 다시 켜짐', 'rtp.indef': '직접 켤 때까지',
-    'tamper': '변조 방지', 'tamper.on': '변조 방지 켜짐 — 끌 수 없음', 'rtp.locked': '조직 정책: {0}로 고정',
+    'tamper': '변조 방지', 'tamper.on': '변조 방지 켜짐 — 끌 수 없음', 'def.off': '디펜더 꺼짐 — 다른 백신 사용', 'def.other': '사용 중: {0}', 'def.mode': '디펜더 모드: {0}',
+    'pol.defoff': '디펜더 꺼짐 — ASR 미적용', 'pol.defoff.help': '다른 백신을 쓰는 동안 디펜더는 ASR 규칙을 실행하지 않아 적용하지 않습니다. 다른 백신을 지우면 자동으로 적용합니다.',
+    'is.def.off.asr': 'ASR: 디펜더가 꺼져 있어 적용하지 않음 (다른 백신: {0}). 다른 백신을 지우면 자동으로 적용합니다.', 'rtp.locked': '조직 정책: {0}로 고정',
     'sig.age': '{0}일 지남', 'sig.today': '오늘', 'never': '없음',
     'scan.quick': '빠른 검사', 'scan.full': '전체 검사', 'scan.custom': '사용자 지정 검사', 'scan.other': '검사',
     'pol.none': '없음', 'pol.ok': '적용됨', 'pol.issue': '문제 {0}건', 'pol.sync': '전달 중', 'pol.wait': '적용 대기',
@@ -296,7 +298,9 @@ const L = {
 
     'online': 'Online', 'offline': 'Offline', 'seen': '{0} ago',
     'rtp.on': 'On', 'rtp.off': 'Off', 'rtp.unknown': 'Unknown', 'rtp.until': 'back on at {0}', 'rtp.indef': 'until turned on',
-    'tamper': 'Tamper Protection', 'tamper.on': 'Tamper Protection on — cannot turn off', 'rtp.locked': 'Org policy: fixed {0}',
+    'tamper': 'Tamper Protection', 'tamper.on': 'Tamper Protection on — cannot turn off', 'def.off': 'Defender off — other antivirus in use', 'def.other': 'In use: {0}', 'def.mode': 'Defender mode: {0}',
+    'pol.defoff': 'Defender off — ASR not applied', 'pol.defoff.help': 'While another antivirus is in use, Defender does not run ASR rules, so they are not applied. They apply automatically once the other antivirus is removed.',
+    'is.def.off.asr': 'ASR: not applied because Defender is off (other antivirus: {0}). Applies automatically once it is removed.', 'rtp.locked': 'Org policy: fixed {0}',
     'sig.age': '{0} days old', 'sig.today': 'today', 'never': 'never',
     'scan.quick': 'Quick scan', 'scan.full': 'Full scan', 'scan.custom': 'Custom scan', 'scan.other': 'Scan',
     'pol.none': 'None', 'pol.ok': 'Applied', 'pol.issue': '{0} issue(s)', 'pol.sync': 'Sending', 'pol.wait': 'Waiting to apply',
@@ -812,6 +816,7 @@ function issueText(s) {
     case 'asr.locked': return t('is.asr.locked', asrName(p[1]), p[2]);
     case 'asr.fail': return t('is.asr.fail', asrName(p[1]), p.slice(2).join('|'));
     case 'asr.nochange': return t('is.asr.nochange', asrName(p[1]));
+    case 'def.off.asr': return t('is.def.off.asr', p.slice(1).join('|') || '—');
     case 'cfa.fail': return t('is.cfa.fail', p[1], p.slice(2).join('|'));
     case 'guard.fail': return t('is.guard.fail', t('kind.' + p[1]), showSpaces(p[2]), p.slice(3).join('|'));
     default: return codeText(s, 'is.');
@@ -910,6 +915,12 @@ function rtpCell(a, now) {
   const s = a.Status;
   if (!s) return '<span class="badge">' + esc(t('rtp.unknown')) + '</span>';
   let h;
+  if (s.DefenderInactive) {
+    const sub = [];
+    if ((s.OtherAv || []).length) sub.push('<span class="small muted">' + esc(t('def.other', s.OtherAv.join(', '))) + '</span>');
+    else if (s.DefenderMode) sub.push('<span class="small muted">' + esc(t('def.mode', s.DefenderMode)) + '</span>');
+    return '<div class="stack"><span class="badge">' + esc(t('def.off')) + '</span>' + sub.join('') + '</div>';
+  }
   if (s.Rtp === 'on') h = '<span class="badge ok"><span class="dot ok"></span>' + esc(t('rtp.on')) + '</span>';
   else if (s.Rtp === 'off') {
     let extra = '';
@@ -946,6 +957,7 @@ function policyCell(a, link) {
   if (!a.PolicySynced) b = '<span class="badge">' + esc(t('pol.sync')) + '</span>';
   else if (!s || s.PolicyCompliant == null) b = '<span class="badge">' + esc(t('pol.wait')) + '</span>';
   else if (s.PolicyCompliant) b = '<span class="badge ok">' + esc(t('pol.ok')) + '</span>';
+  else if ((s.PolicyIssues || []).length && s.PolicyIssues.every(i => String(i).startsWith('def.off.'))) b = '<span class="badge" title="' + esc(t('pol.defoff.help')) + '">' + esc(t('pol.defoff')) + '</span>';
   else b = '<span class="badge warn" title="' + esc((s.PolicyIssues || []).map(issueText).join('\n')) + '">' + esc(t('pol.issue', (s.PolicyIssues || []).length)) + '</span>';
   const name = link
     ? '<button type="button" class="linkish" data-pol-open="' + esc(a.PolicyId) + '" data-for="' + esc(a.Id) + '" title="' + esc(t('pcs.pol.edit')) + '">' + esc(a.PolicyName) + '</button>'
