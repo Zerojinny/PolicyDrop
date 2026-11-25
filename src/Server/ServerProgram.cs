@@ -92,7 +92,7 @@ namespace PolicyDrop.Server
 
     static class ServerProgram
     {
-        public const string Version = "1.6.1";
+        public const string Version = "1.6.2";
         public const string ServiceName = "PolicyDropServer";
         public static ServerCore Core;
         static FileLog log;

@@ -213,7 +213,8 @@ const L = {
     'pol.usage.help': '정책은 PC 탭에서 지정합니다. 그룹을 골라 그룹 정책으로 정하거나, PC를 골라 "정책 지정…"을 쓰세요.',
     'pol.usage.new': '저장한 뒤 PC 탭에서 그룹이나 PC에 지정하세요.',
     // 로컬 그룹 정책
-    'pol.needagent': '에이전트 {0} 필요', 'pol.needagent.help': '이 정책의 로컬 그룹 정책은 이 버전 이상의 에이전트만 적용합니다. 에이전트를 업데이트하세요.',
+    'pol.needagent': '에이전트 {0} 필요', 'pol.needagent.next': '접속하면 {0}(으)로 업데이트 후 적용', 'pol.needagent.off': '에이전트 {0} 필요 (접속하면 업데이트해야 함)',
+    'ver.last': '마지막 접속 버전 {0}', 'ver.now': '에이전트 {0}', 'pol.needagent.help': '이 정책의 로컬 그룹 정책은 이 버전 이상의 에이전트만 적용합니다. 에이전트를 업데이트하세요.',
     'gpo.title': '로컬 그룹 정책 (관리 템플릿)', 'gpo.help': '각 PC의 로컬 그룹 정책(gpedit의 컴퓨터 구성)에 씁니다. 정책에서 빼거나 정책을 해제하면 원래 상태로 되돌립니다. 도메인 그룹 정책이 같은 항목을 정하면 도메인 쪽이 이깁니다.',
     'gpo.add': '그룹 정책 추가…', 'gpo.edit': '편집', 'gpo.edit.title': '그룹 정책 편집', 'gpo.none': '없음', 'gpo.enabled': '사용', 'gpo.disabled': '사용 안 함',
     'gpo.search': '정책 이름 검색', 'gpo.root': '관리 템플릿', 'gpo.loading': '불러오는 중…', 'gpo.pick': '왼쪽에서 정책을 고르세요.', 'gpo.results': '{0}개 찾음 (최대 200개)',
@@ -469,7 +470,8 @@ const L = {
     'pol.usage.nogroup': 'No group uses this policy.', 'pol.usage.show': 'Show PCs using this policy',
     'pol.usage.help': 'Assign policies on the PCs tab: pick a group and set its policy, or pick PCs and use "Assign policy…".',
     'pol.usage.new': 'Save it, then assign it to groups or PCs on the PCs tab.',
-    'pol.needagent': 'needs agent {0}', 'pol.needagent.help': 'Only agents of this version or later apply the Local Group Policy in this policy. Update the agent.',
+    'pol.needagent': 'needs agent {0}', 'pol.needagent.next': 'updates to {0} on next connection, then applies', 'pol.needagent.off': 'needs agent {0} (update it when it connects)',
+    'ver.last': 'last seen with {0}', 'ver.now': 'agent {0}', 'pol.needagent.help': 'Only agents of this version or later apply the Local Group Policy in this policy. Update the agent.',
     'gpo.title': 'Local Group Policy (Administrative Templates)', 'gpo.help': 'Written to each PC\'s Local Group Policy (Computer Configuration in gpedit). Removing it from the policy or unassigning the policy restores the previous state. A domain Group Policy that sets the same item wins.',
     'gpo.add': 'Add Group Policy…', 'gpo.edit': 'Edit', 'gpo.edit.title': 'Edit Group Policy', 'gpo.none': 'None', 'gpo.enabled': 'Enabled', 'gpo.disabled': 'Disabled',
     'gpo.search': 'Search policy names', 'gpo.root': 'Administrative Templates', 'gpo.loading': 'Loading…', 'gpo.pick': 'Pick a policy on the left.', 'gpo.results': '{0} found (up to 200)',
@@ -949,7 +951,11 @@ function policyCell(a, link) {
     ? '<button type="button" class="linkish" data-pol-open="' + esc(a.PolicyId) + '" data-for="' + esc(a.Id) + '" title="' + esc(t('pcs.pol.edit')) + '">' + esc(a.PolicyName) + '</button>'
     : '<span>' + esc(a.PolicyName) + '</span>';
   const strict = a.Status && a.Status.PolicyStrict ? '<span class="small muted">' + esc(t('pcs.pol.strict')) + '</span>' : '';
-  if (a.PolicyNeedsAgent) b += '<span class="badge warn" title="' + esc(t('pol.needagent.help')) + '">' + esc(t('pol.needagent', a.PolicyNeedsAgent)) + '</span>';
+  if (a.PolicyNeedsAgent) {
+    if (a.UpdateOnConnect) b += '<span class="small muted" title="' + esc(t('pol.needagent.help')) + '">' + esc(t('pol.needagent.next', a.UpdateVersion)) + '</span>';
+    else if (!a.Online) b += '<span class="small muted" title="' + esc(t('pol.needagent.help')) + '">' + esc(t('pol.needagent.off', a.PolicyNeedsAgent)) + '</span>';
+    else b += '<span class="badge warn" title="' + esc(t('pol.needagent.help')) + '">' + esc(t('pol.needagent', a.PolicyNeedsAgent)) + '</span>';
+  }
   const src = '<span class="small muted">' + esc(a.PolicyFrom === 'group' ? t('pol.src.group', a.PolicyFromGroup) : t('pol.src.pc')) + '</span>';
   return '<div class="stack">' + name + b + src + strict + '</div>';
 }
@@ -969,7 +975,8 @@ function workCell(a, pending) {
 }
 function connCell(a, now) {
   return '<div class="stack"><span class="badge ' + (a.Online ? 'ok' : '') + '"><span class="dot ' + (a.Online ? 'ok' : '') + '"></span>' + esc(t(a.Online ? 'online' : 'offline')) + '</span>' +
-    (a.Online ? '' : '<span class="small muted">' + esc(ago(a.LastSeen, now)) + '</span>') + '</div>';
+    (a.Online ? '' : '<span class="small muted">' + esc(ago(a.LastSeen, now)) + '</span>') +
+    (a.AgentVersion ? '<span class="small muted">' + esc(t(a.Online ? 'ver.now' : 'ver.last', a.AgentVersion)) + '</span>' : '') + '</div>';
 }
 
 // ===== 화면 뼈대 =====

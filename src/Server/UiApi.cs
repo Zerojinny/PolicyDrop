@@ -302,7 +302,7 @@ namespace PolicyDrop.Server
 
         // ===== PC =====
         // PolicyId·PolicyName = 최종 정책 (그룹에서 물려받은 것 포함). DirectPolicyId = PC에 직접 지정한 값 (null = 물려받음, "-" = 정책 없음)
-        static object AgentView(AgentRecord a, Dictionary<string, Policy> pols, Dictionary<string, GroupRecord> groups, long now)
+        static object AgentView(AgentRecord a, Dictionary<string, Policy> pols, Dictionary<string, GroupRecord> groups, long now, bool autoUpdate)
         {
             AgentPackage pkg = AgentPackageCache.Get();
             string pkgVersion = pkg == null ? null : pkg.Version;
@@ -324,6 +324,9 @@ namespace PolicyDrop.Server
                 // 정책에 로컬 그룹 정책이 있는데 에이전트가 그것을 모르는 버전 (조용히 건너뛰므로 알림)
                 PolicyNeedsAgent = p != null && p.Gpo != null && p.Gpo.Count > 0 && Updates.IsNewer("1.5.0", a.AgentVersion) ? "1.5.0" : null,
                 a.UpdateRequested,
+                // 다음 접속 때 새 버전을 받는지 (자동 업데이트 켜짐 또는 업데이트 요청됨)
+                UpdateOnConnect = pkg != null && Updates.ShouldOffer(pkg.Version, a.AgentVersion, autoUpdate, a.UpdateRequested),
+                UpdateVersion = pkgVersion,
                 PolicyName = p == null ? null : p.Name,
                 PolicyVersion = p == null ? 0 : p.Version,
                 PolicySynced = p == null ? a.HavePolicyId == null : (a.HavePolicyId == p.Id && a.HavePolicyVersion == p.Version),
@@ -336,7 +339,7 @@ namespace PolicyDrop.Server
             long now = Time.NowMs();
             lock (store.Gate)
             {
-                var list = store.Agents.Values.Where(a => !a.Pending).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(a => AgentView(a, store.Policies, store.Groups, now)).ToList();
+                var list = store.Agents.Values.Where(a => !a.Pending).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(a => AgentView(a, store.Policies, store.Groups, now, store.Config.AutoUpdate)).ToList();
                 int pendingApprovals = store.Agents.Values.Count(a => a.Pending);
                 var pols = store.Policies.Values.OrderBy(p => p.Name).Select(p => new { p.Id, p.Name, p.Version }).ToList();
                 var pending = store.Commands.Where(c => c.State == "pending" || c.State == "sent" || c.State == "running")
@@ -360,7 +363,7 @@ namespace PolicyDrop.Server
                 if (id == null || !store.Agents.TryGetValue(id, out a)) { Web.Error(ctx, 404, "agent"); return; }
                 var events = Enumerable.Reverse(store.Events).Where(e => e.AgentId == id).Take(200).ToList();
                 var cmds = Enumerable.Reverse(store.Commands).Where(c => c.AgentId == id).Take(100).ToList();
-                Web.SendJson(ctx, new { Now = now, Agent = AgentView(a, store.Policies, store.Groups, now), a.MachineId, Events = events, Commands = cmds });
+                Web.SendJson(ctx, new { Now = now, Agent = AgentView(a, store.Policies, store.Groups, now, store.Config.AutoUpdate), a.MachineId, Events = events, Commands = cmds });
             }
         }
 
