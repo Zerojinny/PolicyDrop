@@ -100,7 +100,9 @@ const L = {
     'stype.1': '빠른 검사', 'stype.2': '전체 검사',
 
     'ev.title': '기록', 'ev.filter.pc': '모든 PC', 'ev.filter.type': '모든 종류', 'ev.search': '검색', 'ev.empty': '기록이 없습니다.',
-    'evt.threat': '위협', 'evt.rtp': '실시간 보호', 'evt.excl': '검사 제외', 'evt.scan': '검사', 'evt.sig': '보호 업데이트', 'evt.policy': '정책', 'evt.agent': '에이전트',
+    'evt.threat': '위협', 'evt.rtp': '실시간 보호', 'evt.excl': '검사 제외', 'evt.scan': '검사', 'evt.sig': '보호 업데이트', 'evt.policy': '정책', 'evt.agent': '에이전트', 'evt.net': '네트워크 보호', 'evt.asr': 'ASR 규칙',
+    'ev.asr.block': 'ASR "{0}"이(가) 막음: {1}', 'ev.asr.audit': 'ASR "{0}"(감사): {1} — 차단 모드였다면 막았음',
+    'ev.net.block': '네트워크 보호가 {0} 연결을 차단함', 'ev.net.audit': '네트워크 보호(감사): {0} 연결 — 차단 모드였다면 막았음', 'ev.net.proc': '프로그램: {0}',
 
     'en.title': 'PC 추가', 'en.step1': '1. 등록 코드 만들기', 'en.step2': '2. PC에 에이전트 설치', 'en.codes': '등록 코드',
     'en.hours': '유효 기간', 'en.h1': '1시간', 'en.h24': '24시간', 'en.h168': '7일', 'en.uses': '사용 횟수', 'en.uses.0': '제한 없음', 'en.uses.1': '1대', 'en.uses.10': '10대',
@@ -171,7 +173,9 @@ const L = {
     'pol.strict': '정책·대시보드로 넣지 않은 제외는 바로 지움 (공용 PC 권장)',
     'pol.strict.help': '바이러스가 스스로 넣는 제외(예: C:\\Windows \\System32)를 몇 초 안에 지웁니다. 켜면 PC에 원래 있던 다른 제외도 지워지니, 남길 제외는 먼저 위 목록에 넣으세요. 조직 정책(그룹 정책·Intune)이 넣은 제외와 대시보드에서 넣은 제외는 그대로 둡니다.',
     'pol.strict.state': '정책 밖 제외 자동 제거:', 'pol.preset': '권장 설정 (USB 바이러스 대비)', 'pol.preset.audit': '감사로 넣기', 'pol.preset.block': '차단으로 넣기',
-    'pol.preset.help': '정책 밖 제외 자동 제거를 켜고, ASR 규칙 "USB에서 실행되는 신뢰할 수 없는·서명 없는 프로세스 차단"과 "복사되거나 위장한 시스템 도구 사용 차단"을 넣습니다. 처음에는 감사로 넣어 정상 프로그램이 걸리지 않는지 기록을 확인한 뒤 차단으로 바꾸세요.',
+    'pol.preset.help': '정책 밖 제외 자동 제거와 USB 꽂으면 검사를 켜고, ASR 규칙 "USB에서 실행되는 신뢰할 수 없는·서명 없는 프로세스 차단"과 "복사되거나 위장한 시스템 도구 사용 차단"을 넣습니다. 처음에는 감사로 넣어 정상 프로그램이 걸리지 않는지 기록을 확인한 뒤 차단으로 바꾸세요.',
+    'pol.preset.state': '이 정책의 현재 값 (저장 전 편집 내용 포함)', 'pol.preset.sum': '권장 {0}개 중 {1}개 켜짐', 'pol.preset.sum.audit': ' (그중 {0}개는 감사 — 기록만 함)',
+    'pre.ok': '✓', 'pre.part': '△', 'pre.no': '✗', 'pre.on': '켜짐', 'pre.off': '꺼짐',
     'pol.preset.done': '권장 설정을 넣었습니다. 저장해야 적용됩니다.',
     'ev.excl.guard': '정책 밖 {0} 제외를 지움: {1}',
     'risk.space': '이름 끝 공백 (가짜 시스템 폴더)', 'risk.root': '드라이브 전체', 'risk.usb': '이동식 드라이브', 'risk.system': 'Windows 폴더',
@@ -369,7 +373,9 @@ const L = {
     'stype.1': 'Quick scan', 'stype.2': 'Full scan',
 
     'ev.title': 'Events', 'ev.filter.pc': 'All PCs', 'ev.filter.type': 'All types', 'ev.search': 'Search', 'ev.empty': 'No events.',
-    'evt.threat': 'Threats', 'evt.rtp': 'Real-time protection', 'evt.excl': 'Exclusions', 'evt.scan': 'Scans', 'evt.sig': 'Protection updates', 'evt.policy': 'Policy', 'evt.agent': 'Agent',
+    'evt.threat': 'Threats', 'evt.rtp': 'Real-time protection', 'evt.excl': 'Exclusions', 'evt.scan': 'Scans', 'evt.sig': 'Protection updates', 'evt.policy': 'Policy', 'evt.agent': 'Agent', 'evt.net': 'Network protection', 'evt.asr': 'ASR rules',
+    'ev.asr.block': 'ASR "{0}" blocked: {1}', 'ev.asr.audit': 'ASR "{0}" (audit): {1} — would have been blocked',
+    'ev.net.block': 'Network protection blocked a connection to {0}', 'ev.net.audit': 'Network protection (audit): connection to {0} — would have been blocked', 'ev.net.proc': 'program: {0}',
 
     'en.title': 'Add PCs', 'en.step1': '1. Create an enrollment code', 'en.step2': '2. Install the agent on the PC', 'en.codes': 'Enrollment codes',
     'en.hours': 'Valid for', 'en.h1': '1 hour', 'en.h24': '24 hours', 'en.h168': '7 days', 'en.uses': 'Uses', 'en.uses.0': 'Unlimited', 'en.uses.1': '1 PC', 'en.uses.10': '10 PCs',
@@ -437,7 +443,9 @@ const L = {
     'pol.strict': 'Remove exclusions not added by the policy or the dashboard (recommended for shared PCs)',
     'pol.strict.help': 'Removes exclusions that malware adds for itself (e.g. C:\\Windows \\System32) within seconds. Turning it on also removes other exclusions already on the PC, so add the ones to keep to the list above first. Exclusions set by organization policy (Group Policy, Intune) or from the dashboard are kept.',
     'pol.strict.state': 'Remove outside exclusions:', 'pol.preset': 'Recommended (USB malware)', 'pol.preset.audit': 'Add as Audit', 'pol.preset.block': 'Add as Block',
-    'pol.preset.help': 'Turns on removing outside exclusions and adds the ASR rules "Block untrusted and unsigned processes that run from USB" and "Block use of copied or impersonated system tools". Start with Audit, check the events for legitimate programs, then switch to Block.',
+    'pol.preset.help': 'Turns on removing outside exclusions and scanning USB on insert, and adds the ASR rules "Block untrusted and unsigned processes that run from USB" and "Block use of copied or impersonated system tools". Start with Audit, check the events for legitimate programs, then switch to Block.',
+    'pol.preset.state': 'Current values in this policy (including unsaved edits)', 'pol.preset.sum': '{1} of {0} recommended settings on', 'pol.preset.sum.audit': ' ({0} in Audit — logging only)',
+    'pre.ok': '✓', 'pre.part': '△', 'pre.no': '✗', 'pre.on': 'On', 'pre.off': 'Off',
     'pol.preset.done': 'Recommended settings added. Save to apply.',
     'ev.excl.guard': '{0} exclusion outside the policy removed: {1}',
     'risk.space': 'trailing space (fake system folder)', 'risk.root': 'whole drive', 'risk.usb': 'removable drive', 'risk.system': 'Windows folder',
@@ -862,6 +870,8 @@ function eventText(e) {
       return t('ev.threat.clean', p[0], p[1]);
     }
     case 'gpo.applied': return t('ev.gpo.applied', e.Value || '0');
+    case 'asr.block': case 'asr.audit': return t('ev.' + e.Type, asrName(e.Kind), e.Value || '—') + (e.Detail ? ' · ' + t('ev.net.proc', e.Detail) : '');
+    case 'net.block': case 'net.audit': return t('ev.' + e.Type, e.Value || '—') + (e.Detail ? ' · ' + t('ev.net.proc', e.Detail) : '') + (e.Kind ? ' · ' + e.Kind : '');
     case 'usb.scan': return t('ev.usb.scan', e.Value || '');
     case 'agent.update': return t('ev.agent.update', e.Value || '', e.Detail || '');
     case 'agent.update.fail': return t('ev.agent.update.fail', e.Value || '', e.Detail || '');
@@ -895,7 +905,7 @@ function eventClass(e) {
   if (e.Type === 'threat.clean' && e.Detail) return 'bad';
   if (e.Type === 'excl.guard') return 'bad';
   if (e.Type === 'agent.update.fail') return 'bad';
-  if (e.Type === 'threat.restore' || e.Type === 'scan.offline') return 'warn';
+  if (e.Type === 'threat.restore' || e.Type === 'scan.offline' || e.Type === 'net.block' || e.Type === 'asr.block') return 'warn';
   if (e.Type === 'rtp.off' || (e.By === 'external' && (e.Type.startsWith('excl.') || e.Type.startsWith('rtp.')))) return 'warn';
   return '';
 }
@@ -1069,6 +1079,7 @@ async function boot() {
   let s;
   try { s = await api('session'); } catch (e) { $('#main').innerHTML = '<p class="error">' + esc(errMsg(e)) + '</p>'; return; }
   S.session = s;
+  $('#ver').textContent = s.Version ? 'v' + s.Version : '';
   const h = (location.hash || '').replace('#', '');
   if (TABS.indexOf(h) >= 0) S.tab = h;
   if (s.LoggedIn) { S.csrf = s.Csrf; $('#top').hidden = false; setTab(S.tab); }
@@ -1091,7 +1102,7 @@ function showLogin() {
     '<form id="f-login"><label class="field"><span>' + esc(t('login.pw')) + '</span><input type="password" id="pw1" autocomplete="current-password" required autofocus></label>' +
     '<p class="error" id="login-err" role="alert"></p><div class="row"><button class="primary" type="submit">' + esc(t('login.go')) + '</button><span class="spacer"></span>' +
     '<select id="lang2" aria-label="Language"><option value="ko">한국어</option><option value="en">English</option></select></div></form>';
-  $('#main').innerHTML = '<div class="login card"><div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg><span>PolicyDrop</span></div>' + inner + '</div>';
+  $('#main').innerHTML = '<div class="login card"><div class="brand"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z"/></svg><span>PolicyDrop</span><span class="ver">' + esc(S.session && S.session.Version ? 'v' + S.session.Version : '') + '</span></div>' + inner + '</div>';
   const l2 = $('#lang2');
   if (l2) { l2.value = S.lang; l2.addEventListener('change', e => { $('#lang').value = e.target.value; $('#lang').dispatchEvent(new Event('change')); }); }
   const f = $('#f-login');
@@ -1896,6 +1907,7 @@ function editPolicy(p) {
   const dirty = () => { S.editDirty = true; $('#p-dirty').textContent = t('pol.unsaved'); };
   f.addEventListener('input', dirty);
   f.addEventListener('change', dirty);
+  f.addEventListener('change', renderPresetState);
   const schToggle = () => { $('#p-sch-fields').hidden = !$('#p-sch').checked; };
   $('#p-sch').addEventListener('change', schToggle);
   schToggle();
@@ -1903,6 +1915,7 @@ function editPolicy(p) {
   renderPolicyApps();
   renderPolicyAsrCustom();
   renderPolicyGpo();
+  renderPresetState();
   $('#p-gpo-add').addEventListener('click', () => openGpoDialog(null));
   $('#p-gpo').addEventListener('click', e => {
     const ed = e.target.closest('[data-gpo-edit]');
@@ -1914,8 +1927,10 @@ function editPolicy(p) {
     const b = e.target.closest('[data-preset]');
     if (!b) return;
     $('#p-strict').checked = true;
+    $('#p-usb').value = '1';
     PRESET_ASR.forEach(id => { const sel = $('[data-asr="' + id + '"]'); if (sel) sel.value = b.dataset.preset; });
     dirty();
+    renderPresetState();
     toast(t('pol.preset.done'));
   });
   $('#p-apps-add').addEventListener('click', () => { readPolicyApps(); S.edit.CfaApps.push(''); renderPolicyApps(); dirty(); const ins = $$('#p-apps input'); if (ins.length) ins[ins.length - 1].focus(); });
@@ -1985,6 +2000,7 @@ function protEditorHtml(p) {
     field('prot.edge', onOffSel('p-edge', p.EdgeSmartScreen), 'pol.edge.help') +
     '<h3>' + esc(t('pol.asr')) + '</h3><p class="small muted">' + esc(t('pol.asr.help')) + '</p>' +
     '<div class="note"><strong>' + esc(t('pol.preset')) + '</strong><p class="small">' + esc(t('pol.preset.help')) + '</p>' +
+    '<p class="small"><strong>' + esc(t('pol.preset.state')) + '</strong></p><div id="p-preset-state" class="small"></div>' +
     '<div class="row"><button type="button" data-preset="2">' + esc(t('pol.preset.audit')) + '</button><button type="button" data-preset="1">' + esc(t('pol.preset.block')) + '</button></div></div><p></p>' +
     '<div class="table-wrap"><table><thead><tr><th>' + esc(t('lbl.asr.rule')) + '</th><th>' + esc(t('lbl.asr.action')) + '</th></tr></thead><tbody id="p-asr">' + ASR_RULES.map(r =>
       '<tr><td class="small">' + esc(S.lang === 'ko' ? r[1] : r[2]) + '<br><span class="muted mono">' + esc(r[0]) + '</span></td>' +
@@ -1992,6 +2008,29 @@ function protEditorHtml(p) {
     '</tbody></table></div>' +
     '<p class="small"><strong>' + esc(t('pol.asr.custom')) + '</strong></p><div class="excl-rows" id="p-asr-custom"></div>' +
     '<p><button type="button" id="p-asr-add">' + esc(t('pol.asr.add')) + '</button></p>';
+}
+
+// 권장 설정이 지금 편집 중인 정책에 얼마나 들어 있는지 (아이콘 + 글자, 색만으로 구분하지 않음)
+function renderPresetState() {
+  const box = $('#p-preset-state');
+  if (!box) return;
+  const rows = [];
+  let on = 0, audit = 0;
+  const row = (mark, name, val) => rows.push('<li>' + esc(t('pre.' + mark)) + ' ' + esc(name) + ' — <strong>' + esc(val) + '</strong></li>');
+  const strict = $('#p-strict').checked, usb = $('#p-usb').value === '1';
+  if (strict) on++;
+  row(strict ? 'ok' : 'no', t('pol.strict.state').replace(/:$/, ''), t(strict ? 'pre.on' : 'pre.off'));
+  if (usb) on++;
+  row(usb ? 'ok' : 'no', t('prot.usb'), usb ? t('pre.on') : t('pol.unmanaged'));
+  PRESET_ASR.forEach(id => {
+    const sel = $('[data-asr="' + id + '"]');
+    const v = sel && sel.value !== '' ? +sel.value : null;
+    if (v === 1) on++;
+    else if (v === 2 || v === 6) { on++; if (v === 2) audit++; }   // 경고(6)는 막되 사용자가 넘길 수 있음
+    row(v === 1 ? 'ok' : v === 2 || v === 6 ? 'part' : 'no', asrName(id), v == null ? t('pol.unmanaged') : modeText(v));
+  });
+  const total = 2 + PRESET_ASR.length;
+  box.innerHTML = '<p>' + esc(t('pol.preset.sum', total, on) + (audit ? t('pol.preset.sum.audit', audit) : '')) + '</p><ul class="plain">' + rows.join('') + '</ul>';
 }
 
 function renderPolicyApps() {
@@ -2292,7 +2331,7 @@ function showEvents() {
   $('#main').innerHTML = '<h1>' + esc(t('ev.title')) + '</h1><p></p><div class="toolbar">' +
     '<select id="ev-pc" aria-label="' + esc(t('col.pc')) + '"><option value="">' + esc(t('ev.filter.pc')) + '</option></select>' +
     '<select id="ev-type" aria-label="' + esc(t('lbl.ev.type')) + '"><option value="">' + esc(t('ev.filter.type')) + '</option>' +
-    ['threat', 'rtp', 'excl', 'scan', 'sig', 'policy', 'agent'].map(k => '<option value="' + k + '">' + esc(t('evt.' + k)) + '</option>').join('') + '</select>' +
+    ['threat', 'asr', 'net', 'rtp', 'excl', 'scan', 'sig', 'policy', 'agent'].map(k => '<option value="' + k + '">' + esc(t('evt.' + k)) + '</option>').join('') + '</select>' +
     '<input type="search" id="ev-q" placeholder="' + esc(t('ev.search')) + '" aria-label="' + esc(t('ev.search')) + '">' +
     '</div><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.pc')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="ev-body"></tbody></table></div>';
   let q;

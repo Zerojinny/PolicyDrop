@@ -110,6 +110,9 @@ label.check { display: inline-flex; gap: 6px; align-items: center; cursor: point
 .spacer { flex: 1; }
 .field { display: grid; gap: 4px; margin-bottom: 12px; }
 .field > span { font-size: 0.75rem; color: var(--muted); }
+#pol-form .field > span { font-size: 0.875rem; font-weight: 600; color: var(--text); }
+#pol-form .field + p.small { margin-top: -8px; }   /* 설명을 자기 설정 바로 아래에 붙임 */
+.brand .ver { font-weight: 400; font-size: 0.75rem; color: var(--muted); }
 .field.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .row.tags { gap: 4px; margin-top: 4px; }
 
@@ -286,6 +289,7 @@ button.danger-solid { background: var(--bad); border-color: var(--bad); color: v
   white-space: pre-wrap; word-break: break-all; font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 0.8125rem;
 }
 .bigcode { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 1rem; font-weight: 600; letter-spacing: 0.03em; }
+.plain { list-style: none; padding: 0; margin: 4px 0; }
 .note { padding: 10px 12px; border-radius: 6px; background: var(--warn-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 

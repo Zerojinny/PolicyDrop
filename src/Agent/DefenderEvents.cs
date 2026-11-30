@@ -7,7 +7,7 @@ namespace PolicyDrop.Agent
 {
     // Defender 이벤트 로그(Operational)에서 서버로 보낼 사건을 골라냄
     //   1116 위협 발견, 1117 위협 조치, 1001 검사 완료, 1005 검사 실패, 2001 업데이트 실패,
-    //   5000/5001 실시간 보호 켜짐/꺼짐, 5007 설정 변경(제외만)
+    //   5000/5001 실시간 보호 켜짐/꺼짐, 5007 설정 변경(제외만), 1125/1126 네트워크 보호 감사/차단, 1121/1122 ASR 차단/감사
     static class DefenderEvents
     {
         const string LogName = "Microsoft-Windows-Windows Defender/Operational";
@@ -27,7 +27,7 @@ namespace PolicyDrop.Agent
             if (last < 0 || last > newest) { last = newest; return result; }
             if (last == newest) return result;
 
-            string xpath = "*[System[(EventID=1116 or EventID=1117 or EventID=1001 or EventID=1005 or EventID=2001 or EventID=5000 or EventID=5001 or EventID=5007) and EventRecordID>" + last + "]]";
+            string xpath = "*[System[(EventID=1116 or EventID=1117 or EventID=1001 or EventID=1005 or EventID=2001 or EventID=5000 or EventID=5001 or EventID=5007 or EventID=1125 or EventID=1126 or EventID=1121 or EventID=1122) and EventRecordID>" + last + "]]";
             long max = last;
             using (var reader = new EventLogReader(new EventLogQuery(LogName, PathType.LogName, xpath)))
             {
@@ -39,7 +39,11 @@ namespace PolicyDrop.Agent
                         try
                         {
                             AgentEvent e = Interpret(r, self);
-                            if (e != null) result.Add(e);
+                            // 네트워크 보호·ASR은 같은 일이 여러 번 일어나므로 한 번 읽을 때 같은 것은 하나만
+                            bool repeat = e != null && (e.Type.StartsWith("net.", StringComparison.Ordinal) || e.Type == "asr.block" || e.Type == "asr.audit") &&
+                                          result.Exists(x => x.Type == e.Type && x.Kind == e.Kind && x.Value == e.Value && x.Detail == e.Detail);
+                            if (e != null && !repeat)
+                                result.Add(e);
                         }
                         catch { }
                         if (result.Count >= 300) break;
@@ -91,6 +95,14 @@ namespace PolicyDrop.Agent
                 case 1005:
                     d = Data(r);
                     return new AgentEvent { Time = t, Type = "scan.fail", Kind = EventParse.ScanKind(Get(d, "Scan Parameters")), Detail = Get(d, "Error Description"), By = "external" };
+                case 1121:
+                case 1122:
+                    d = Data(r);
+                    return new AgentEvent { Time = t, Type = r.Id == 1121 ? "asr.block" : "asr.audit", Kind = Get(d, "ID").Trim('{', '}').ToLowerInvariant(), Value = Get(d, "Path"), Detail = Get(d, "Process Name"), By = "external" };
+                case 1125:
+                case 1126:
+                    d = Data(r);
+                    return new AgentEvent { Time = t, Type = r.Id == 1126 ? "net.block" : "net.audit", Value = Get(d, "Destination"), Detail = Get(d, "Process Name"), Kind = Get(d, "User"), By = "external" };
                 case 2001:
                     d = Data(r);
                     return new AgentEvent { Time = t, Type = "sig.fail", Detail = Get(d, "Error Description"), By = "external" };
