@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.6.4";
+        public const string Version = "1.6.5";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();

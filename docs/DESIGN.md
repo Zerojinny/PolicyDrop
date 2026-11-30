@@ -154,3 +154,10 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 - `Policy.UsbScan`: 틱(10초)마다 미디어가 든 이동식 드라이브 목록을 보고, 처음 보는 드라이브를 사용자 지정 검사(`Submit(scan custom, by "usb")`)로 돌립니다. 다른 긴 작업 중이면 다음 틱에. 뺀 드라이브는 목록에서 지워 다시 꽂으면 다시 검사. 서비스 시작 때 꽂혀 있던 것도 한 번 검사하고, 정책이 꺼져 있을 때 꽂힌 것은 검사하지 않음. 이벤트 `usb.scan`.
 - `Policy.SmartScreen`, `EdgeSmartScreen` (1/0/null): `SmartScreenPlan.Entries`가 Registry.pol 항목(`Windows\System` `EnableSmartScreen`·`ShellSmartScreenLevel`, `Edge` `SmartScreenEnabled`)을 만들어 로컬 그룹 정책 적용에 합칩니다. 소유 기록·되돌리기·덮어쓰기 감지는 관리 템플릿과 같음. Microsoft Store 앱 SmartScreen은 사용자별(HKCU) 설정이라 다루지 않음.
 - 서버 `UiApi.NeedsAgent`: 정책에 1.6.4 기능이 있으면 그보다 낮은 에이전트에 "에이전트 1.6.4 필요".
+
+## 데이터 폴더 권한 (1.6.5)
+
+- `Files.EnsureSecureDir`: 폴더 권한을 SYSTEM·Administrators 전체 제어만(상속 끊음)으로 바꾸고 **소유자도 이 프로세스(SYSTEM/관리자)로** 바꿉니다. 일반 사용자가 설치 전에 `%ProgramData%\PolicyDrop\...`을 먼저 만들어 두면, 소유자 권한으로 나중에 권한을 되돌려 키를 읽거나 업데이트 exe를 바꿔치기할 수 있기 때문입니다.
+- 위 폴더 `%ProgramData%\PolicyDrop`도 같이 잠급니다 (그 폴더를 가진 사용자는 안의 폴더 이름을 바꿔 바꿔치기할 수 있음).
+- 프로세스마다 처음 잠글 때 안의 파일·폴더를 상속 권한으로 되돌립니다(소유자 변경, 직접 준 권한 삭제). 미리 넣어 둔 파일은 `File.Replace`가 그 권한을 이어받으므로. 정션·심볼릭 링크는 따라가지 않고 링크만 지웁니다. 바꿀 수 없는 항목은 지웁니다.
+- 폴더 자체가 링크이거나 잠그지 못하면 예외 (키를 안전하지 않은 곳에 쓰지 않음). 예전에는 실패를 조용히 넘겼습니다.

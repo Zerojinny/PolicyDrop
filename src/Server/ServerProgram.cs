@@ -92,7 +92,7 @@ namespace PolicyDrop.Server
 
     static class ServerProgram
     {
-        public const string Version = "1.6.4";
+        public const string Version = "1.6.5";
         public const string ServiceName = "PolicyDropServer";
         public static ServerCore Core;
         static FileLog log;
@@ -102,7 +102,7 @@ namespace PolicyDrop.Server
         {
             if (log == null)
             {
-                Files.EnsureSecureDir(LogDir);
+                try { Files.EnsureSecureDir(LogDir); } catch { }   // 관리자가 아닌 명령줄에서도 기록 때문에 죽지 않게 (어차피 쓰지 못함)
                 log = new FileLog(Path.Combine(LogDir, "server.log"));
             }
             log.Write(msg);

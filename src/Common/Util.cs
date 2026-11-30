@@ -35,23 +35,85 @@ namespace PolicyDrop
     {
         public static bool SecureAcl = true;   // 시험에서는 끔 (임시 폴더 권한을 바꾸지 않도록)
 
+        static readonly HashSet<string> secured = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         // 관리자·SYSTEM만 읽고 쓸 수 있는 폴더 (키가 들어 있으므로 일반 사용자는 읽지도 못하게)
+        //   - 소유자도 이 프로세스(SYSTEM/관리자)로 바꿈: 일반 사용자가 설치 전에 폴더를 먼저 만들어 두면
+        //     소유자라서 나중에 권한을 되돌려 키를 읽거나 업데이트 exe를 바꿔치기할 수 있음
+        //   - 위의 %ProgramData%\PolicyDrop도 잠금: 그 폴더를 가진 사용자는 안의 폴더 이름을 바꿔 바꿔치기할 수 있음
+        //   - 처음 잠글 때 안의 파일·폴더를 상속 권한으로 되돌림 (미리 넣어 둔 파일은 File.Replace가 그 권한을 이어받음)
+        //   - 잠그지 못하면 예외: 키를 안전하지 않은 곳에 쓰지 않음
         public static void EnsureSecureDir(string dir)
         {
-            Directory.CreateDirectory(dir);
-            if (!SecureAcl) return;
-            try
+            if (!SecureAcl) { Directory.CreateDirectory(dir); return; }
+            string full = Path.GetFullPath(dir).TrimEnd('\\');
+            lock (secured)
             {
-                var sec = new DirectorySecurity();
-                sec.SetAccessRuleProtection(true, false);
-                var inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
-                sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
-                    FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
-                sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
-                    FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
-                Directory.SetAccessControl(dir, sec);
+                if (secured.Contains(full) && Directory.Exists(full)) return;
+                string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PolicyDrop");
+                if (full.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase)) LockDir(root);
+                LockDir(full);
+                ResetTree(full);
+                secured.Add(full);
             }
-            catch { }
+        }
+
+        static bool IsLink(string path)
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+
+        static SecurityIdentifier Me() { return WindowsIdentity.GetCurrent().User; }
+
+        static void LockDir(string dir)
+        {
+            // 정션·심볼릭 링크면 권한을 바꿀 때 링크 대상(예: C:\Windows)이 바뀜 → 거부
+            if (Directory.Exists(dir) && IsLink(dir)) throw new IOException(dir + " is a link (junction/symlink); delete it and try again");
+            Directory.CreateDirectory(dir);
+            var sec = new DirectorySecurity();
+            sec.SetOwner(Me());
+            sec.SetAccessRuleProtection(true, false);
+            var inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+            sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            sec.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+                FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
+            Directory.SetAccessControl(dir, sec);
+        }
+
+        // 안의 항목: 소유자를 이 프로세스로, 직접 준 권한은 지우고 위 폴더 권한만 상속. 링크이거나 바꿀 수 없으면 지움
+        public static void ResetTree(string dir)
+        {
+            foreach (string f in Directory.GetFiles(dir))
+            {
+                if (!IsLink(f))
+                {
+                    try
+                    {
+                        var fs = new FileSecurity();
+                        fs.SetOwner(Me());
+                        fs.SetAccessRuleProtection(false, false);
+                        File.SetAccessControl(f, fs);
+                        continue;
+                    }
+                    catch { }
+                }
+                File.SetAttributes(f, FileAttributes.Normal);
+                File.Delete(f);
+            }
+            foreach (string d in Directory.GetDirectories(dir))
+            {
+                if (IsLink(d)) { Directory.Delete(d); continue; }   // 링크만 지움 (대상은 그대로)
+                try
+                {
+                    var ds = new DirectorySecurity();
+                    ds.SetOwner(Me());
+                    ds.SetAccessRuleProtection(false, false);
+                    Directory.SetAccessControl(d, ds);
+                }
+                catch { Directory.Delete(d, true); continue; }
+                ResetTree(d);
+            }
         }
 
         // 임시 파일에 쓴 뒤 바꿔 끼움 → 쓰는 도중 꺼져도 이전 파일이 남음
