@@ -44,13 +44,14 @@ namespace PolicyDrop.Server
             {
                 bool on;
                 int udpPort, port;
-                lock (Store.Gate) { on = Store.Config.Discovery; udpPort = Store.Config.DiscoveryPort; port = Store.Config.Port; }
+                string only;
+                lock (Store.Gate) { on = Store.Config.Discovery; udpPort = Store.Config.DiscoveryPort; port = Store.Config.Port; only = Store.Config.AgentIp; }
                 if (discovery != null) { discovery.Stop(); discovery = null; }
                 if (!on) return;
                 try
                 {
                     discovery = new Discovery();
-                    discovery.Start(udpPort, port);
+                    discovery.Start(udpPort, port, only);
                 }
                 catch (Exception ex)
                 {
@@ -92,7 +93,7 @@ namespace PolicyDrop.Server
 
     static class ServerProgram
     {
-        public const string Version = "1.6.8";
+        public const string Version = "1.7.1";
         public const string ServiceName = "PolicyDropServer";
         public static ServerCore Core;
         static FileLog log;

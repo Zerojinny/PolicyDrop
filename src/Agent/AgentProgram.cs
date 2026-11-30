@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.ServiceProcess;
@@ -59,7 +60,13 @@ namespace PolicyDrop.Agent
             string self = Process.GetCurrentProcess().MainModule.FileName;
             Directory.CreateDirectory(InstallDir);
             if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase))
-                File.Copy(self, InstalledExe, true);
+            {
+                // 설치 파일이면 붙은 설정(등록 코드)은 빼고 복사 → 설치된 exe는 서버의 에이전트와 같음
+                byte[] exe = File.ReadAllBytes(self);
+                int len;
+                SetupBundle.Read(exe, out len);
+                using (var f = new FileStream(InstalledExe, FileMode.Create, FileAccess.Write)) f.Write(exe, 0, len);
+            }
 
             // 이전 상태는 정리하되, 이전 에이전트가 바꾼 것은 먼저 되돌림
             AgentState old = AgentState.Load();
@@ -75,6 +82,7 @@ namespace PolicyDrop.Agent
             };
             st.Save();
 
+            Firewall(InstalledExe);
             ServiceTool.Create(AgentCore.ServiceName, "PolicyDrop Agent",
                 "PolicyDrop 에이전트 — LAN의 PolicyDrop 서버가 이 PC의 Microsoft Defender를 관리합니다. / Lets the PolicyDrop server on the LAN manage Microsoft Defender on this PC.",
                 InstalledExe);
@@ -109,6 +117,70 @@ namespace PolicyDrop.Agent
             Console.WriteLine(Tr.T("기록: ", "Log: ") + Path.Combine(AgentState.Dir, "agent.log"));
             Console.WriteLine(Tr.T("에이전트는 계속 다시 시도합니다.", "The agent keeps retrying."));
             return 1;
+        }
+
+        const string FwOut = "PolicyDrop Agent (TCP out)", FwIn = "PolicyDrop Agent (UDP discovery reply)";
+
+        // 에이전트 허용 규칙: 서버로 나가는 TCP, LAN 찾기 응답(서버의 UDP 포트에서 오는 것만). 나가는 연결을 막는 정책인 PC 대비
+        static void Firewall(string exe)
+        {
+            FirewallRemove();
+            string fw = Shell.Sys("netsh.exe");
+            string o1, o2;
+            int r1 = Shell.Run(fw, "advfirewall firewall add rule name=\"" + FwOut + "\" dir=out action=allow protocol=TCP program=\"" + exe + "\" profile=any", out o1);
+            int r2 = Shell.Run(fw, "advfirewall firewall add rule name=\"" + FwIn + "\" dir=in action=allow protocol=UDP remoteport=" + Proto.DefaultDiscoveryPort + " program=\"" + exe + "\" profile=any", out o2);
+            Console.WriteLine(r1 == 0 && r2 == 0 ? Tr.T("방화벽 규칙을 넣었습니다.", "Added firewall rules.")
+                                                 : Tr.T("방화벽 규칙을 넣지 못했습니다: ", "Could not add firewall rules: ") + (r1 != 0 ? o1 : o2));
+        }
+
+        static void FirewallRemove()
+        {
+            string fw = Shell.Sys("netsh.exe");
+            Shell.Run(fw, "advfirewall firewall delete rule name=\"" + FwOut + "\"");
+            Shell.Run(fw, "advfirewall firewall delete rule name=\"" + FwIn + "\"");
+        }
+
+        // 이 exe에 붙은 설치 설정 (대시보드에서 받은 설치 파일). 없으면 null
+        public static SetupConfig Embedded()
+        {
+            try
+            {
+                int len;
+                return SetupBundle.Read(File.ReadAllBytes(Process.GetCurrentProcess().MainModule.FileName), out len);
+            }
+            catch { return null; }
+        }
+
+        // 설치 파일을 더블클릭했을 때: 관리자가 아니면 UAC로 다시 실행하고, 붙은 서버·코드로 설치
+        public static int Setup(SetupConfig c, bool pause)
+        {
+            int rc;
+            if (!Shell.IsAdmin())
+            {
+                try
+                {
+                    var psi = new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--setup --pause") { UseShellExecute = true, Verb = "runas" };
+                    using (Process p = Process.Start(psi)) { p.WaitForExit(); return p.ExitCode; }   // 결과는 새 창에서 보여 줌
+                }
+                catch (Win32Exception)
+                {
+                    Console.WriteLine(Tr.T("관리자 권한이 필요합니다. 권한 요청을 허용해야 설치됩니다.", "Administrator rights are required. Allow the prompt to install."));
+                    rc = 5;
+                }
+            }
+            else
+            {
+                Console.WriteLine("PolicyDrop Agent " + AgentCore.Version + Tr.T(" 설치 — 서버: ", " setup — server: ") + (c.Server ?? "auto") + (c.Image ? Tr.T(" (이미지 모드)", " (image mode)") : ""));
+                try { rc = Install(c.Server, c.Code, c.Image); }
+                catch (Exception ex) { Console.WriteLine(Tr.T("실패: ", "Failed: ") + ex.Message); rc = 1; }
+            }
+            if (pause)
+            {
+                Console.WriteLine();
+                Console.WriteLine(Tr.T("Enter를 누르면 닫습니다.", "Press Enter to close."));
+                Console.ReadLine();
+            }
+            return rc;
         }
 
         // 설치된 에이전트를 이 exe로 바꿈. 등록·정책·끄기 예약은 agent.json에 그대로 남음
@@ -155,6 +227,7 @@ namespace PolicyDrop.Agent
             var log = new FileLog(Path.Combine(AgentState.Dir, "agent.log"));
             AgentCore.Revert(st, log);
             AgentState.Delete();
+            FirewallRemove();
             Console.WriteLine(Tr.T("에이전트를 제거했습니다. 이 에이전트가 끈 실시간 보호를 켜고, 정책으로 넣은 제외를 지웠습니다.",
                                    "Agent removed. Real-time protection turned off by the agent was turned back on, and policy exclusions were removed."));
             Console.WriteLine(Tr.T("서버 대시보드에서도 이 PC를 삭제하세요.", "Also delete this PC in the server dashboard."));
@@ -205,6 +278,7 @@ namespace PolicyDrop.Agent
             Console.WriteLine(Tr.T("    --image: 배포 이미지를 만들 PC에서. 이 PC에서는 등록하지 않고, 복제한 PC가 새 이름으로 처음 시작할 때 등록",
                                    "    --image: on the PC you capture an image from. Does not enroll here; clones enroll on first start under a new name"));
             Console.WriteLine("  PolicyDrop.Agent.exe --update [--force] " + Tr.T("(설치된 에이전트를 이 버전으로 바꿈, 등록 유지. 같거나 오래된 버전이면 --force 필요)", "(replace the installed agent with this version, stays enrolled; --force for same/older)"));
+            Console.WriteLine("  PolicyDrop.Agent-Setup-....exe [--setup] " + Tr.T("(대시보드에서 받은 설치 파일: 더블클릭하거나 배포 도구에서 관리자로 --setup)", "(setup file from the dashboard: double-click, or --setup as admin from a deployment tool)"));
             Console.WriteLine("  PolicyDrop.Agent.exe --uninstall");
             Console.WriteLine("  PolicyDrop.Agent.exe --status");
             Console.WriteLine("  PolicyDrop.Agent.exe --run        " + Tr.T("(서비스 없이 콘솔에서 실행, 시험용)", "(run in this console without the service, for testing)"));
@@ -237,6 +311,13 @@ namespace PolicyDrop.Agent
             }
             try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
 
+            // 대시보드에서 받은 설치 파일: 더블클릭(인자 없음)이면 설치 후 창을 잡아 둠, 배포 도구는 관리자로 --setup
+            if (args.Length == 0 || Has(args, "--setup"))
+            {
+                SetupConfig sc = AgentInstaller.Embedded();
+                if (sc != null) return AgentInstaller.Setup(sc, args.Length == 0 || Has(args, "--pause"));
+                if (Has(args, "--setup")) { Console.WriteLine(Tr.T("이 파일에는 설치 설정이 없습니다. 대시보드 'PC 추가'에서 설치 파일을 받으세요.", "This file has no setup settings. Download a setup file from the dashboard's 'Add PCs' tab.")); return 2; }
+            }
             if (args.Length == 0 || Has(args, "--help") || Has(args, "/?")) { Usage(); return 0; }
             if (Has(args, "--status")) return AgentInstaller.Status();
             if (!Shell.IsAdmin())

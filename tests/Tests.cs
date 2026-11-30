@@ -48,6 +48,7 @@ namespace PolicyDrop.Tests
             Run("group policy", GpoTests);
             Run("validation", ValidationTests);
             Run("json", JsonTests);
+            Run("setup bundle", SetupBundleTests);
             Run("integration", IntegrationTests);
             Console.WriteLine();
             Console.WriteLine(failed == 0 ? "ALL PASSED (" + passed + ")" : failed + " FAILED, " + passed + " passed");
@@ -810,6 +811,43 @@ namespace PolicyDrop.Tests
                     True(rr.Exists(e => e.Name == "NoDriveTypeAutoRun" && e.Kind == "dword"), "real admx: writes NoDriveTypeAutoRun");
                 }
             }
+        }
+
+        static void SetupBundleTests()
+        {
+            byte[] exe = { 0x4D, 0x5A, 1, 2, 3, 4, 5 };
+            int len;
+            Eq(true, SetupBundle.Read(exe, out len) == null, "bundle: plain exe has none");
+            Eq(exe.Length, len, "bundle: plain exe length");
+            byte[] b = SetupBundle.Make(exe, new SetupConfig { Server = "10.0.0.5:8737", Code = "K7QM-3XPA-9F2B", Image = true });
+            SetupConfig c = SetupBundle.Read(b, out len);
+            Eq("10.0.0.5:8737", c.Server, "bundle: server");
+            Eq("K7QM-3XPA-9F2B", c.Code, "bundle: code");
+            Eq(true, c.Image, "bundle: image");
+            Eq(exe.Length, len, "bundle: original length");
+            byte[] b2 = SetupBundle.Make(b, new SetupConfig { Server = "auto", Code = "AAAA-BBBB-CCCC" });
+            Eq("AAAA-BBBB-CCCC", SetupBundle.Read(b2, out len).Code, "bundle: remake replaces");
+            Eq(exe.Length, len, "bundle: remake keeps exe");
+            b2[b2.Length - 9] ^= 0x7F;   // 길이 바이트 훼손
+            Eq(true, SetupBundle.Read(b2, out len) == null, "bundle: corrupt length rejected");
+            var lan = System.Net.IPAddress.Parse("192.168.0.10");
+            Eq(true, Web.AgentIpAllowed(null, lan), "agent ip: unset allows all");
+            Eq(true, Web.AgentIpAllowed("192.168.0.10", lan), "agent ip: chosen");
+            Eq(false, Web.AgentIpAllowed("192.168.0.10", System.Net.IPAddress.Parse("100.71.213.29")), "agent ip: other refused");
+            Eq(true, Web.AgentIpAllowed("192.168.0.10", System.Net.IPAddress.Loopback), "agent ip: loopback ok");
+            Eq(true, Web.AgentIpAllowed("192.168.0.10", lan.MapToIPv6()), "agent ip: v4-mapped");
+            var m24 = System.Net.IPAddress.Parse("255.255.255.0");
+            Eq(true, Web.SameSubnet(System.Net.IPAddress.Parse("192.168.0.77"), lan, m24), "subnet: same");
+            Eq(false, Web.SameSubnet(System.Net.IPAddress.Parse("192.168.1.77"), lan, m24), "subnet: other");
+            Eq(0, Web.AddrRank("192.168.0.10"), "addr rank: lan");
+            Eq(0, Web.AddrRank("172.20.1.1"), "addr rank: 172.16/12");
+            Eq(2, Web.AddrRank("100.71.213.29"), "addr rank: tailscale/cgnat after lan");
+            Eq(1, Web.AddrRank("100.20.0.1"), "addr rank: 100.x outside cgnat");
+            Eq(9, Web.AddrRank("169.254.3.4"), "addr rank: link-local dropped");
+            Eq(true, UiApi.ValidServer("192.168.0.10:8737"), "server ok: ip:port");
+            Eq(true, UiApi.ValidServer("pd-server"), "server ok: host");
+            Eq(false, UiApi.ValidServer("a b"), "server bad: space");
+            Eq(false, UiApi.ValidServer("x\"&y"), "server bad: quote");
         }
 
         static void JsonTests()

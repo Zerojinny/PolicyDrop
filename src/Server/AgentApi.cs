@@ -46,6 +46,10 @@ namespace PolicyDrop.Server
         public async Task Handle(HttpListenerContext ctx, string path)
         {
             if (ctx.Request.HttpMethod != "POST") { Web.Status(ctx, 405, "POST only"); return; }
+            // 고른 IP가 아닌 주소로 들어온 연결은 거절. 401/403이 아닌 421이라 에이전트는 인증 실패로 보지 않고 다음 주소로 넘어감
+            string only;
+            lock (store.Gate) only = store.Config.AgentIp;
+            if (!Web.AgentIpAllowed(only, ctx.Request.LocalEndPoint.Address)) { Web.Status(ctx, 421, "use " + only); return; }
             if (path == Proto.EnrollPath) { await Enroll(ctx); return; }
             if (path == Proto.SyncPath) { await Sync(ctx); return; }
             Web.Status(ctx, 404, "not found");
@@ -377,6 +381,9 @@ namespace PolicyDrop.Server
         {
             long now = Time.NowMs();
             if (ipCache == null || now - ipCacheAt > 30000) { ipCache = Web.LocalIPv4(); ipCacheAt = now; }
+            string only = store.Config.AgentIp;
+            if (!string.IsNullOrEmpty(only))   // 고른 IP만 (PC 이름은 다른 IP로 풀릴 수 있어 뺌)
+                return Updates.Advertised(store.Config.ExtraAddrs, store.Config.AutoAddrs, null, new List<string> { only }, store.Config.Port);
             return Updates.Advertised(store.Config.ExtraAddrs, store.Config.AutoAddrs, Environment.MachineName, ipCache, store.Config.Port);
         }
 

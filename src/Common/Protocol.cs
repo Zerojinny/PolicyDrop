@@ -43,6 +43,48 @@ namespace PolicyDrop
         }
     }
 
+    // ----- 등록 코드를 넣은 설치 파일 -----
+    // 에이전트 exe 뒤에 [설정 JSON][JSON 길이 4바이트][PDSETUP1]을 붙임. Windows는 exe 뒤에 붙은 데이터를 무시함
+    class SetupConfig { public string Server, Code; public bool Image; }
+
+    static class SetupBundle
+    {
+        static readonly byte[] Magic = Encoding.ASCII.GetBytes("PDSETUP1");
+        const int MaxJson = 4096;
+
+        public static byte[] Make(byte[] exe, SetupConfig c)
+        {
+            int len;
+            if (Read(exe, out len) != null) Array.Resize(ref exe, len);   // 이미 붙은 설정은 바꿈
+            byte[] json = Encoding.UTF8.GetBytes(Json.Write(c));
+            var r = new byte[exe.Length + json.Length + 4 + Magic.Length];
+            Buffer.BlockCopy(exe, 0, r, 0, exe.Length);
+            Buffer.BlockCopy(json, 0, r, exe.Length, json.Length);
+            Buffer.BlockCopy(BitConverter.GetBytes(json.Length), 0, r, exe.Length + json.Length, 4);
+            Buffer.BlockCopy(Magic, 0, r, r.Length - Magic.Length, Magic.Length);
+            return r;
+        }
+
+        // 붙은 설정. 없거나 깨졌으면 null, exeLength = 설정을 뺀 원래 exe 길이
+        public static SetupConfig Read(byte[] file, out int exeLength)
+        {
+            exeLength = file.Length;
+            int t = file.Length - Magic.Length;
+            if (t < 4) return null;
+            for (int i = 0; i < Magic.Length; i++) if (file[t + i] != Magic[i]) return null;
+            int n = BitConverter.ToInt32(file, t - 4);
+            if (n <= 0 || n > MaxJson || n > t - 4) return null;
+            try
+            {
+                SetupConfig c = Json.Read<SetupConfig>(Encoding.UTF8.GetString(file, t - 4 - n, n));
+                if (c == null || string.IsNullOrEmpty(c.Code)) return null;
+                exeLength = t - 4 - n;
+                return c;
+            }
+            catch { return null; }
+        }
+    }
+
     // ----- 등록 -----
     class EnrollRequest
     {

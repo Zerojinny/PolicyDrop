@@ -20,7 +20,7 @@ namespace PolicyDrop.Server
     class GroupMoveReq { public List<string> AgentIds; public string GroupId; }   // GroupId: "" = 미분류
     class EnrollCreateReq { public int Hours, MaxUses; public string Note, GroupId; public bool RequireApproval; }   // Hours 0 = 폐기할 때까지
     class ApproveReq { public List<string> AgentIds; public string GroupId; }   // GroupId: null/"" = 그대로, "~" = 미분류
-    class SettingsReq { public bool AllowRemoteDashboard, Discovery, AutoAddrs, AutoUpdate; public List<string> ExtraAddrs; }
+    class SettingsReq { public bool AllowRemoteDashboard, Discovery, AutoAddrs, AutoUpdate; public List<string> ExtraAddrs; public string AgentIp; }
     class AgentsReq { public List<string> AgentIds; }
 
     class Session
@@ -179,6 +179,7 @@ namespace PolicyDrop.Server
                     case "POST group/move": GroupMove(ctx, Json.Read<GroupMoveReq>(json), Ip(ctx)); return;
                     case "GET events": Events(ctx); return;
                     case "GET enroll": EnrollInfo(ctx); return;
+                    case "GET enroll/installer": Installer(ctx, Ip(ctx)); return;
                     case "POST enroll/create": EnrollCreate(ctx, Json.Read<EnrollCreateReq>(json), Ip(ctx)); return;
                     case "POST enroll/delete": EnrollDelete(ctx, Json.Read<IdReq>(json), Ip(ctx)); return;
                     case "POST enroll/approve": EnrollApprove(ctx, Json.Read<ApproveReq>(json), Ip(ctx)); return;
@@ -863,7 +864,7 @@ namespace PolicyDrop.Server
                         User = a.Status == null ? null : a.Status.User,
                         a.GroupId, GroupPath = Groups.PathOf(store.Groups, a.GroupId),
                     }).ToList(),
-                    Addresses = Web.LocalIPv4().Select(ip => ip + ":" + port).ToList(),
+                    Addresses = (string.IsNullOrEmpty(store.Config.AgentIp) ? Web.LocalIPv4() : new List<string> { store.Config.AgentIp }).Select(ip => ip + ":" + port).ToList(),
                     Port = port,
                     DiscoveryPort = store.Config.DiscoveryPort,
                     Discovery = store.Config.Discovery,
@@ -942,6 +943,32 @@ namespace PolicyDrop.Server
             Web.SendJson(ctx, new { Count = gone.Count });
         }
 
+        // 등록 코드·서버 주소를 넣은 에이전트 설치 파일. 받은 사람은 누구나 이 코드로 등록할 수 있음 (그래서 로그인 필요, 감사 기록)
+        void Installer(HttpListenerContext ctx, string ip)
+        {
+            var q = ctx.Request.QueryString;
+            string code = Crypto.NormCode(q["code"]);
+            string server = (q["server"] ?? "auto").Trim();
+            bool image = q["image"] == "1";
+            if (server != "auto" && !ValidServer(server)) { Web.Error(ctx, 400, "bad"); return; }
+            long now = Time.NowMs();
+            bool ok;
+            lock (store.Gate) ok = store.Config.Codes.Exists(c => c.Code == code && c.Expires > now && (c.MaxUses == 0 || c.Uses < c.MaxUses));
+            if (!ok) { Web.Error(ctx, 404, "enroll.code"); return; }
+            string exe = ServerProgram.AgentExePath();
+            if (exe == null) { Web.Error(ctx, 404, "agent"); return; }
+            byte[] file = SetupBundle.Make(File.ReadAllBytes(exe), new SetupConfig { Server = server, Code = Crypto.FormatCode(code), Image = image });
+            store.AddAudit(ip, "enroll.installer", Crypto.FormatCode(code) + ", " + server + (image ? ", image" : ""));
+            ctx.Response.Headers["Content-Disposition"] = "attachment; filename=\"PolicyDrop.Agent-Setup-" + code.Substring(0, 4) + (image ? "-image" : "") + ".exe\"";
+            Web.Send(ctx, 200, "application/octet-stream", file);
+        }
+
+        // 호스트 이름·IPv4 [:포트]
+        public static bool ValidServer(string s)
+        {
+            return s.Length <= 260 && System.Text.RegularExpressions.Regex.IsMatch(s, @"^[A-Za-z0-9](?:[A-Za-z0-9.\-]*[A-Za-z0-9])?(?::\d{1,5})?$");
+        }
+
         void EnrollDelete(HttpListenerContext ctx, IdReq r, string ip)
         {
             string code = Crypto.NormCode(r == null ? null : r.Id);
@@ -977,7 +1004,7 @@ namespace PolicyDrop.Server
                     Addresses = Web.LocalIPv4(),
                     Host = Environment.MachineName,
                     // 서버 주소 알리기
-                    store.Config.ExtraAddrs, store.Config.AutoAddrs,
+                    store.Config.ExtraAddrs, store.Config.AutoAddrs, store.Config.AgentIp,
                     Advertised = adv,
                     AgentsTotal = store.Agents.Count,
                     AgentsWithAddrs = store.Agents.Values.Count(a => a.HaveServersTag == tag),
@@ -1012,10 +1039,16 @@ namespace PolicyDrop.Server
             List<string> extra;
             string err = ValidateAddrs(r.ExtraAddrs, out extra);
             if (err != null) { Web.Error(ctx, 400, err); return; }
-            bool discChanged, addrsChanged;
+            string agentIp = string.IsNullOrWhiteSpace(r.AgentIp) ? null : r.AgentIp.Trim();
+            System.Net.IPAddress parsed;
+            if (agentIp != null && (!System.Net.IPAddress.TryParse(agentIp, out parsed) || parsed.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork || parsed.ToString() != agentIp))
+            { Web.Error(ctx, 400, "set.agentip"); return; }
+            bool discChanged, addrsChanged, ipChanged;
             lock (store.Gate)
             {
-                discChanged = store.Config.Discovery != r.Discovery;
+                discChanged = store.Config.Discovery != r.Discovery || store.Config.AgentIp != agentIp;
+                ipChanged = store.Config.AgentIp != agentIp;
+                store.Config.AgentIp = agentIp;
                 addrsChanged = r.ExtraAddrs != null && (string.Join("\n", extra.ToArray()) != string.Join("\n", store.Config.ExtraAddrs.ToArray()) || store.Config.AutoAddrs != r.AutoAddrs);
                 store.Config.AllowRemoteDashboard = r.AllowRemoteDashboard;
                 store.Config.Discovery = r.Discovery;
@@ -1026,7 +1059,7 @@ namespace PolicyDrop.Server
             if (discChanged && ServerProgram.Core != null) ServerProgram.Core.ApplyDiscovery();
             agents.SignalAll();   // 새 주소 목록·업데이트를 바로 전달
             store.AddAudit(ip, "settings", "remote dashboard " + (r.AllowRemoteDashboard ? "on" : "off") + ", discovery " + (r.Discovery ? "on" : "off") +
-                ", auto update " + (r.AutoUpdate ? "on" : "off") + (addrsChanged ? ", addresses: " + string.Join(" ", extra.ToArray()) + (r.AutoAddrs ? " +auto" : "") : ""));
+                ", auto update " + (r.AutoUpdate ? "on" : "off") + (ipChanged ? ", agent IP " + (agentIp ?? "all") : "") + (addrsChanged ? ", addresses: " + string.Join(" ", extra.ToArray()) + (r.AutoAddrs ? " +auto" : "") : ""));
             Web.SendJson(ctx, new { Ok = true });
         }
 

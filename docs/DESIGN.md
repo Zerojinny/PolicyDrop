@@ -168,3 +168,10 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 
 - Defender 이벤트 1125(감사)·1126(차단)을 `net.audit`·`net.block`으로 보냅니다. `Value` = Destination(도메인/IP), `Detail` = Process Name, `Kind` = User. 한 번 읽을 때 같은 (종류, 대상, 프로그램)은 하나만 보냅니다.
 - 대시보드 기록의 "네트워크 보호" 종류로 거를 수 있습니다. 차단은 노란색.
+
+## 등록 코드를 넣은 설치 파일 (1.7.0)
+
+- 대시보드 "PC 추가"의 **설치 파일 받기**: `GET /api/ui/enroll/installer?code=&server=&image=` (로그인 필요, 감사 `enroll.installer`). 서버 옆 `PolicyDrop.Agent.exe` 뒤에 `[SetupConfig JSON][길이 int32 LE]["PDSETUP1"]`을 붙여 내려줌. 사용 가능한 코드만.
+- 에이전트를 인자 없이 실행하면(더블클릭) 붙은 설정을 읽어, 관리자가 아니면 `runas`로 `--setup --pause` 재실행 → `Install(server, code, image)`. 배포 도구는 관리자로 `--setup`.
+- 설치할 때는 붙은 설정을 뺀 원래 exe만 Program Files에 복사 → 설치된 exe가 서버 패키지와 같아 자동 업데이트 비교에 영향 없음.
+- 파일에 코드가 평문으로 들어 있으므로 받은 사람은 누구나 등록 가능. 대시보드가 승인 필요·횟수 제한을 권함. Authenticode 서명된 exe라면 뒤에 붙이면 서명이 깨짐(현재 서명 안 함).

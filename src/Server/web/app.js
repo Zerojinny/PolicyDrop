@@ -198,6 +198,9 @@ const L = {
     'err.grp.depth': '그룹은 8단계까지 만들 수 있습니다.', 'err.grp.parent': '위 그룹을 찾을 수 없습니다.', 'err.group': '그룹을 찾을 수 없습니다.', 'err.policy': '정책을 찾을 수 없습니다.',
     // 서버 주소 알리기·자동 업데이트
     'set.addrs': '서버 주소 알리기', 'set.addrs.help': '에이전트는 여기 나온 주소들을 기억해 두었다가, 서버에 연결되지 않으면 차례로 시도합니다. 응답은 PC별 키로 서명되므로 다른 서버로 옮겨 가지 않습니다.',
+    'set.agentip': '에이전트와 통신할 서버 IP', 'set.agentip.all': '모든 IP', 'set.agentip.gone': '{0} (지금 이 PC에 없음)',
+    'set.agentip.help': '고르면 이 IP만 씁니다: 에이전트 연결, LAN 찾기 응답, 에이전트에 알리는 주소, 설치 파일. 다른 IP로 들어온 에이전트 연결은 거절되고, 에이전트는 알고 있는 다음 주소(이 IP)로 옮겨 갑니다. 대시보드는 그대로 모든 IP에서 열립니다.',
+    'err.set.agentip': 'IP 주소가 올바르지 않습니다.',
     'set.addrs.extra': '추가로 알릴 주소 (한 줄에 하나, 포트는 빼도 됨)', 'set.addrs.auto': '이 PC의 이름과 지금 IP도 알림', 'set.addrs.now': '지금 알리는 주소:',
     'set.addrs.got': '이 목록을 받은 PC: {0} / {1}', 'set.addrs.howto': '서버 IP를 바꾸는 순서',
     'set.addrs.step1': '새 IP(또는 바뀌지 않는 이름)를 위 칸에 넣고 저장합니다.',
@@ -255,7 +258,10 @@ const L = {
     'audit.command': '명령', 'audit.assign': '정책 지정', 'audit.rename': '이름 바꿈', 'audit.unenroll': '에이전트 해제', 'audit.forget': '목록에서 삭제', 'audit.removed': '해제 완료',
     'audit.policy.create': '정책 만듦', 'audit.policy.update': '정책 고침', 'audit.policy.delete': '정책 삭제',
     'audit.group.create': '그룹 만듦', 'audit.group.update': '그룹 고침', 'audit.group.delete': '그룹 삭제', 'audit.group.move': '그룹으로 옮김',
-    'audit.enroll': 'PC 등록', 'audit.enroll.code': '등록 코드 만듦', 'audit.enroll.rejected': '등록 거부', 'audit.enroll.revoke': '등록 코드 폐기',
+    'audit.enroll': 'PC 등록', 'audit.enroll.code': '등록 코드 만듦', 'audit.enroll.rejected': '등록 거부', 'audit.enroll.revoke': '등록 코드 폐기', 'audit.enroll.installer': '설치 파일 받음',
+    'en.setup.fw': '설치할 때 그 PC의 Windows 방화벽에 에이전트 허용 규칙(서버로 나가는 연결, LAN 찾기 응답)도 넣습니다.',
+    'en.setup': '설치 파일 받기 (코드 {0} 포함)', 'en.setup.help': '서버 주소와 등록 코드가 들어 있는 exe입니다. 관리할 PC에서 더블클릭하면 관리자 권한을 묻고 설치·등록합니다. 배포 도구·스크립트에서는 관리자로 "--setup"을 붙여 실행하세요 (창을 잡아 두지 않음).',
+    'en.setup.warn': '이 파일을 가진 사람은 누구나 이 코드로 PC를 등록할 수 있습니다. 사용 횟수·기간을 제한하거나 "승인 필요" 코드를 쓰세요.', 'img.setup': '이미지용 설치 파일 받기 (코드 {0} 포함)',
     'audit.settings': '설정 바꿈', 'audit.agent.upgrade': '에이전트 업데이트 요청',
     // 승인 대기·이미지 배포
     'appr.title': '승인 대기 ({0})', 'appr.help': '"승인 필요" 코드로 등록한 PC입니다. 승인하기 전에는 명령·정책·업데이트를 받지 않고 PC 목록에도 나오지 않습니다. 이름·IP·OS를 확인하고 승인하세요.',
@@ -267,6 +273,7 @@ const L = {
     'en.h720': '30일', 'en.h0': '폐기할 때까지', 'en.group': '들어갈 그룹', 'en.approval': '관리자가 승인해야 등록 (이미지 배포에 권장)',
     'en.approval.help': '이 코드로 등록한 PC는 "승인 대기"에 나타나고, 승인해야 관리가 시작됩니다. 코드가 새어도 모르는 PC가 들어오지 않습니다.',
     'en.tag.approval': '승인 필요', 'en.tag.group': '그룹: {0}', 'en.one': '한 대씩 설치',
+    'en.addr': '에이전트가 연결할 서버 주소', 'en.addr.auto': '자동 (LAN에서 찾기)', 'en.addr.help': '설치할 PC가 닿는 주소를 고르세요. 서버 방화벽은 같은 서브넷만 허용하므로 VPN 주소(100.x 등)는 보통 연결되지 않습니다. 설치 파일·명령에 이 주소가 들어갑니다.',
     'img.title': '이미지로 배포', 'img.step1': '"폐기할 때까지"와 "관리자가 승인해야 등록"을 고르고 코드를 만듭니다. 들어갈 그룹도 정할 수 있습니다.',
     'img.step2': '이미지를 만들 PC에서 아래 명령을 마지막 단계로 실행합니다(sysprep 직전). 이 PC에서는 등록하지 않습니다.',
     'img.step3': '이미지를 배포합니다. 각 PC는 새 컴퓨터 이름으로 처음 시작할 때 등록을 요청합니다.',
@@ -466,6 +473,9 @@ const L = {
     'err.grp.name': 'Enter a group name (up to 60 characters, no /).', 'err.grp.dup': 'A group with this name already exists here.', 'err.grp.cycle': 'A group cannot be moved under itself.',
     'err.grp.depth': 'Groups can be nested up to 8 levels.', 'err.grp.parent': 'Parent group not found.', 'err.group': 'Group not found.', 'err.policy': 'Policy not found.',
     'set.addrs': 'Announce server addresses', 'set.addrs.help': 'Agents remember these addresses and try them in turn when they cannot reach the server. Replies are signed with each PC key, so agents never move to another server.',
+    'set.agentip': 'Server IP for agents', 'set.agentip.all': 'All IPs', 'set.agentip.gone': '{0} (not on this PC now)',
+    'set.agentip.help': 'When set, only this IP is used: agent connections, LAN discovery replies, addresses announced to agents and setup files. Agent connections arriving on other IPs are refused and agents move on to the next address they know (this IP). The dashboard still opens on all IPs.',
+    'err.set.agentip': 'The IP address is not valid.',
     'set.addrs.extra': 'Extra addresses to announce (one per line, port optional)', 'set.addrs.auto': 'Also announce this PC name and current IPs', 'set.addrs.now': 'Announced now:',
     'set.addrs.got': 'PCs with this list: {0} / {1}', 'set.addrs.howto': 'How to change the server IP',
     'set.addrs.step1': 'Add the new IP (or a name that does not change) above and save.',
@@ -519,7 +529,10 @@ const L = {
     'audit.command': 'Command', 'audit.assign': 'Policy assigned', 'audit.rename': 'Renamed', 'audit.unenroll': 'Agent unenrolled', 'audit.forget': 'Removed from list', 'audit.removed': 'Unenroll completed',
     'audit.policy.create': 'Policy created', 'audit.policy.update': 'Policy changed', 'audit.policy.delete': 'Policy deleted',
     'audit.group.create': 'Group created', 'audit.group.update': 'Group changed', 'audit.group.delete': 'Group deleted', 'audit.group.move': 'Moved to group',
-    'audit.enroll': 'PC enrolled', 'audit.enroll.code': 'Enrollment code created', 'audit.enroll.rejected': 'Enrollment rejected', 'audit.enroll.revoke': 'Enrollment code revoked',
+    'audit.enroll': 'PC enrolled', 'audit.enroll.code': 'Enrollment code created', 'audit.enroll.rejected': 'Enrollment rejected', 'audit.enroll.revoke': 'Enrollment code revoked', 'audit.enroll.installer': 'Setup file downloaded',
+    'en.setup.fw': 'Installing also adds Windows Firewall rules on that PC allowing the agent (outgoing connection to the server, LAN discovery replies).',
+    'en.setup': 'Download setup file (includes code {0})', 'en.setup.help': 'An exe with the server address and enrollment code built in. Double-click it on the PC: it asks for administrator rights, then installs and enrolls. From deployment tools or scripts, run it as administrator with "--setup" (does not wait for a key).',
+    'en.setup.warn': 'Anyone with this file can enroll PCs with this code. Limit its uses and lifetime, or use a code that requires approval.', 'img.setup': 'Download image setup file (includes code {0})',
     'audit.settings': 'Settings changed', 'audit.agent.upgrade': 'Agent update requested',
     'appr.title': 'Awaiting approval ({0})', 'appr.help': 'PCs enrolled with an "approval required" code. Until approved they get no commands, policies or updates and do not appear in the PC list. Check the name, IP and OS, then approve.',
     'appr.group': 'Group on approval', 'appr.group.keep': 'Keep the code\'s group', 'appr.approve': 'Approve selected', 'appr.reject': 'Reject selected',
@@ -530,6 +543,7 @@ const L = {
     'en.h720': '30 days', 'en.h0': 'Until revoked', 'en.group': 'Group', 'en.approval': 'Require approval (recommended for images)',
     'en.approval.help': 'PCs enrolled with this code appear under "Awaiting approval" and are managed only after you approve them. A leaked code cannot add unknown PCs.',
     'en.tag.approval': 'Approval', 'en.tag.group': 'Group: {0}', 'en.one': 'Install one PC',
+    'en.addr': 'Server address for agents', 'en.addr.auto': 'Automatic (find on the LAN)', 'en.addr.help': 'Pick an address the PC can reach. The server firewall allows the same subnet only, so VPN addresses (such as 100.x) usually do not work. Setup files and commands use this address.',
     'img.title': 'Deploy with an image', 'img.step1': 'Create a code with "Until revoked" and "Require approval". You can also pick the group.',
     'img.step2': 'On the PC you capture the image from, run the command below as the last step (right before sysprep). This PC does not enroll.',
     'img.step3': 'Deploy the image. Each PC requests enrollment on first start under its new computer name.',
@@ -2411,6 +2425,7 @@ async function showEnroll() {
     const ab = e.target.closest('[data-appr]');
     if (ab) approveSelected(ab.dataset.appr);
   });
+  $('#en-page').addEventListener('change', e => { if (e.target.id === 'en-addr') { S.enAddr = e.target.value; loadEnroll(); } });
   $('#en-approvals').addEventListener('change', e => {
     const c = e.target.closest('[data-apsel]');
     if (c) { if (c.checked) S.apprSel.add(c.dataset.apsel); else S.apprSel.delete(c.dataset.apsel); }
@@ -2488,17 +2503,26 @@ async function loadEnroll() {
   const active = r.Codes.find(c => c.Active);
   // 이미지용: 폐기할 때까지·승인 필요 코드를 먼저
   const imageCode = r.Codes.find(c => c.Active && c.Never && c.RequireApproval) || r.Codes.find(c => c.Active && c.RequireApproval) || r.Codes.find(c => c.Active && c.Never);
-  const addr = r.Addresses[0] || (location.hostname + ':' + r.Port);
-  let h = '<p class="small muted">' + esc(t('en.what', r.Port, r.DiscoveryPort)) + '</p>';
+  const addrs = r.Addresses.length ? r.Addresses.slice() : [location.hostname + ':' + r.Port];
+  if (r.Discovery) addrs.push('auto');
+  const addr = addrs.includes(S.enAddr) ? S.enAddr : addrs[0];
+  let h = '<p class="small muted">' + esc(t('en.what', r.Port, r.DiscoveryPort)) + '</p>' +
+    '<label class="field"><span>' + esc(t('en.addr')) + '</span><select id="en-addr">' +
+    addrs.map(a => '<option value="' + esc(a) + '"' + (a === addr ? ' selected' : '') + '>' + esc(a === 'auto' ? t('en.addr.auto') : a) + '</option>').join('') +
+    '</select></label><p class="small muted">' + esc(t('en.addr.help')) + '</p>';
   if (r.AgentDownload) h += '<p><a class="btn" href="/download/PolicyDrop.Agent.exe" download>' + esc(t('en.dl')) + '</a></p><p class="small muted">' + esc(t('en.sha')) + ': <span class="mono break">' + esc(r.AgentSha256 || '') + '</span></p>';
   else h += '<p class="note">' + esc(t('en.dl.none')) + '</p>';
+  const setupUrl = (c, img) => '/api/ui/enroll/installer?code=' + encodeURIComponent(c.Code) + '&server=' + encodeURIComponent(addr) + (img ? '&image=1' : '');
   if (active) {
-    h += '<h3>' + esc(t('en.one')) + '</h3><p>' + esc(t('en.inst')) + '</p><div class="codebox"><pre id="cmd1">PolicyDrop.Agent.exe --install --server ' + esc(addr) + ' --code ' + esc(active.Code) + '</pre><button type="button" data-copy="cmd1">' + esc(t('en.copy')) + '</button></div>';
-    if (r.Addresses.length > 1) h += '<p class="small muted">' + esc(t('set.addr')) + ': ' + esc(r.Addresses.join(', ')) + '</p>';
+    h += '<h3>' + esc(t('en.one')) + '</h3>';
+    if (r.AgentDownload) h += '<p><a class="btn primary" href="' + esc(setupUrl(active)) + '" download>' + esc(t('en.setup', active.Code)) + '</a></p>' +
+      '<p class="small muted">' + esc(t('en.setup.help')) + ' ' + esc(t('en.setup.fw')) + '</p>' + (active.RequireApproval ? '' : '<p class="note small">' + esc(t('en.setup.warn')) + '</p>');
+    h += '<p>' + esc(t('en.inst')) + '</p><div class="codebox"><pre id="cmd1">PolicyDrop.Agent.exe --install --server ' + esc(addr) + ' --code ' + esc(active.Code) + '</pre><button type="button" data-copy="cmd1">' + esc(t('en.copy')) + '</button></div>';
     if (r.Discovery) h += '<p>' + esc(t('en.inst.auto')) + '</p><div class="codebox"><pre id="cmd2">PolicyDrop.Agent.exe --install --code ' + esc(active.Code) + '</pre><button type="button" data-copy="cmd2">' + esc(t('en.copy')) + '</button></div>';
   } else h += '<p class="muted">' + esc(t('en.inst.nocode')) + '</p>';
   // 이미지 배포
   h += '<h3>' + esc(t('img.title')) + '</h3><ol class="small">' + ['img.step1', 'img.step2', 'img.step3', 'img.step4'].map(k => '<li>' + esc(t(k)) + '</li>').join('') + '</ol>';
+  if (imageCode && r.AgentDownload) h += '<p><a class="btn" href="' + esc(setupUrl(imageCode, true)) + '" download>' + esc(t('img.setup', imageCode.Code)) + '</a></p>';
   if (imageCode) h += '<div class="codebox"><pre id="cmd3">PolicyDrop.Agent.exe --install --image --server ' + esc(addr) + ' --code ' + esc(imageCode.Code) + '</pre><button type="button" data-copy="cmd3">' + esc(t('en.copy')) + '</button></div>' +
     (imageCode.RequireApproval ? '' : '<p class="note small">' + esc(t('img.noapproval')) + '</p>');
   else h += '<p class="muted small">' + esc(t('img.nocode')) + '</p>';
@@ -2528,6 +2552,10 @@ async function showSettings() {
       '<p></p><div class="grid2">' +
       // 서버 주소 알리기
       '<div class="card"><h2>' + esc(t('set.addrs')) + '</h2><form id="addr-form">' +
+      '<label class="field"><span>' + esc(t('set.agentip')) + '</span><select id="set-agentip"><option value="">' + esc(t('set.agentip.all')) + '</option>' +
+      (s.AgentIp && !s.Addresses.includes(s.AgentIp) ? '<option value="' + esc(s.AgentIp) + '" selected>' + esc(t('set.agentip.gone', s.AgentIp)) + '</option>' : '') +
+      s.Addresses.map(a => '<option value="' + esc(a) + '"' + (a === s.AgentIp ? ' selected' : '') + '>' + esc(a) + '</option>').join('') + '</select></label>' +
+      '<p class="small muted">' + esc(t('set.agentip.help')) + '</p>' +
       '<p class="small muted">' + esc(t('set.addrs.help')) + '</p>' +
       '<label class="field"><span>' + esc(t('set.addrs.extra')) + '</span><textarea id="set-addrs" rows="3" class="mono" placeholder="192.168.0.20&#10;pd-server.school.local">' + esc((s.ExtraAddrs || []).join('\n')) + '</textarea></label>' +
       '<p><label class="check"><input type="checkbox" id="set-autoaddr"' + (s.AutoAddrs ? ' checked' : '') + '>' + esc(t('set.addrs.auto')) + '</label></p>' +
@@ -2557,7 +2585,7 @@ async function showSettings() {
         await api('settings', {
           AllowRemoteDashboard: $('#set-remote').checked, Discovery: $('#set-disc').checked,
           ExtraAddrs: $('#set-addrs').value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean), AutoAddrs: $('#set-autoaddr').checked,
-          AutoUpdate: $('#set-autoupd').checked,
+          AutoUpdate: $('#set-autoupd').checked, AgentIp: $('#set-agentip').value,
         });
         toast(t('saved'));
         await showSettings();
