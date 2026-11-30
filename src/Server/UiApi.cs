@@ -302,6 +302,14 @@ namespace PolicyDrop.Server
 
         // ===== PC =====
         // PolicyId·PolicyName = 최종 정책 (그룹에서 물려받은 것 포함). DirectPolicyId = PC에 직접 지정한 값 (null = 물려받음, "-" = 정책 없음)
+        // 정책의 기능을 모르는 예전 에이전트 (조용히 건너뛰므로 알림)
+        public static string NeedsAgent(Policy p, string agentVersion)
+        {
+            if (p == null) return null;
+            string need = p.UsbScan || p.SmartScreen.HasValue || p.EdgeSmartScreen.HasValue ? "1.6.4" : p.Gpo != null && p.Gpo.Count > 0 ? "1.5.0" : null;
+            return need != null && Updates.IsNewer(need, agentVersion) ? need : null;
+        }
+
         static object AgentView(AgentRecord a, Dictionary<string, Policy> pols, Dictionary<string, GroupRecord> groups, long now, bool autoUpdate)
         {
             AgentPackage pkg = AgentPackageCache.Get();
@@ -321,8 +329,7 @@ namespace PolicyDrop.Server
                 a.GroupId,
                 GroupPath = Groups.PathOf(groups, a.GroupId),
                 UpdateAvailable = pkgVersion != null && Updates.IsNewer(pkgVersion, a.AgentVersion),
-                // 정책에 로컬 그룹 정책이 있는데 에이전트가 그것을 모르는 버전 (조용히 건너뛰므로 알림)
-                PolicyNeedsAgent = p != null && p.Gpo != null && p.Gpo.Count > 0 && Updates.IsNewer("1.5.0", a.AgentVersion) ? "1.5.0" : null,
+                PolicyNeedsAgent = NeedsAgent(p, a.AgentVersion),
                 a.UpdateRequested,
                 // 다음 접속 때 새 버전을 받는지 (자동 업데이트 켜짐 또는 업데이트 요청됨)
                 UpdateOnConnect = pkg != null && Updates.ShouldOffer(pkg.Version, a.AgentVersion, autoUpdate, a.UpdateRequested),
@@ -561,6 +568,7 @@ namespace PolicyDrop.Server
             if (p.Cfa.HasValue && (p.Cfa < 0 || p.Cfa > 2)) return "pol.cfa";
             if (p.NetProtect.HasValue && (p.NetProtect < 0 || p.NetProtect > 2)) return "pol.net";
             if (p.CpuLoad.HasValue && (p.CpuLoad < 5 || p.CpuLoad > 100)) return "pol.cpu";
+            if ((p.SmartScreen.HasValue && p.SmartScreen != 0 && p.SmartScreen != 1) || (p.EdgeSmartScreen.HasValue && p.EdgeSmartScreen != 0 && p.EdgeSmartScreen != 1)) return "pol.ss";
 
             if (p.CfaApps != null)
             {

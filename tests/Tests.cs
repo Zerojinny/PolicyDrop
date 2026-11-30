@@ -279,6 +279,20 @@ namespace PolicyDrop.Tests
 
             // 새 정책 항목
             Eq<string>(null, UiApi.ValidatePolicy(new Policy { Name = "p", Pua = 2, Cfa = 1, NetProtect = 0, CpuLoad = 30, RemovableScan = false }), "prot policy ok");
+            Eq<string>(null, UiApi.ValidatePolicy(new Policy { Name = "p", SmartScreen = 1, EdgeSmartScreen = 0, UsbScan = true }), "smartscreen ok");
+            Eq("pol.ss", UiApi.ValidatePolicy(new Policy { Name = "p", SmartScreen = 2 }), "smartscreen bad");
+            Eq("pol.ss", UiApi.ValidatePolicy(new Policy { Name = "p", EdgeSmartScreen = -1 }), "edge smartscreen bad");
+            Eq("1.6.4", UiApi.NeedsAgent(new Policy { UsbScan = true }, "1.6.3"), "needs agent: usb");
+            Eq("1.6.4", UiApi.NeedsAgent(new Policy { SmartScreen = 0, Gpo = new List<GpoSetting> { new GpoSetting() } }, "1.4.0"), "needs agent: newest feature wins");
+            Eq("1.5.0", UiApi.NeedsAgent(new Policy { Gpo = new List<GpoSetting> { new GpoSetting() } }, "1.4.0"), "needs agent: gpo");
+            Eq<string>(null, UiApi.NeedsAgent(new Policy { UsbScan = true }, "1.6.4"), "needs agent: up to date");
+            Eq<string>(null, UiApi.NeedsAgent(new Policy(), "1.0.0"), "needs agent: nothing new");
+            Eq(0, SmartScreenPlan.Entries(new Policy()).Count, "ss: unmanaged → no entries");
+            Eq(0, SmartScreenPlan.Entries(null).Count, "ss: no policy");
+            List<RegEntry> ssOn = SmartScreenPlan.Entries(new Policy { SmartScreen = 1, EdgeSmartScreen = 0 });
+            True(ssOn.Count == 3 && ssOn[0].Name == "EnableSmartScreen" && ssOn[0].Value == "1" && ssOn[1].Kind == "sz" && ssOn[1].Value == "Warn" && ssOn[2].Key == SmartScreenPlan.EdgeKey && ssOn[2].Value == "0", "ss: on + edge off");
+            List<RegEntry> ssOff = SmartScreenPlan.Entries(new Policy { SmartScreen = 0 });
+            True(ssOff.Count == 2 && ssOff[0].Value == "0" && ssOff[1].Kind == "del" && ssOff[1].Name == "ShellSmartScreenLevel", "ss: off deletes level");
             Eq("pol.pua", UiApi.ValidatePolicy(new Policy { Name = "p", Pua = 3 }), "pua range");
             Eq("pol.cfa", UiApi.ValidatePolicy(new Policy { Name = "p", Cfa = -1 }), "cfa range");
             Eq("pol.cpu", UiApi.ValidatePolicy(new Policy { Name = "p", CpuLoad = 4 }), "cpu range");

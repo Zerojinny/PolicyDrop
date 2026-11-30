@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.6.3";
+        public const string Version = "1.6.4";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -39,6 +39,7 @@ namespace PolicyDrop.Agent
         readonly Queue<AgentCommand> work = new Queue<AgentCommand>();
         readonly AutoResetEvent workEv = new AutoResetEvent(false);
         readonly HashSet<string> inflight = new HashSet<string>();
+        readonly HashSet<string> usbKnown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // 이미 본(검사한) 이동식 드라이브
         string busy;                 // 진행 중인 긴 작업
         string unenrollAfter;        // 이 결과를 서버에 보낸 뒤 등록 해제
         string offlineAfter;         // 이 결과를 서버에 보낸 뒤 오프라인 검사 (다시 시작)
@@ -519,10 +520,33 @@ namespace PolicyDrop.Agent
                 ApplyPolicy();
             }
 
+            // 3b) USB를 꽂으면 그 드라이브 검사
+            CheckUsb();
+
             // 4) 상태
             CollectStatus();
 
             lock (gate) if (stateDirty) SaveLocked();
+        }
+
+        // 새로 꽂힌 이동식 드라이브를 사용자 지정 검사. 다른 검사 중이면 다음 확인(10초) 때.
+        //   서비스가 시작될 때 이미 꽂혀 있던 것도 한 번 검사함. 정책이 꺼져 있을 때 꽂힌 것은 검사하지 않음
+        void CheckUsb()
+        {
+            List<string> drives = StatusCollector.ReadyRemovableDrives();
+            usbKnown.RemoveWhere(d => !drives.Contains(d));
+            bool on;
+            lock (gate) on = st.Policy != null && st.Policy.UsbScan && !PolicyStale(st);
+            if (!on) { usbKnown.UnionWith(drives); return; }
+            foreach (string d in drives)
+            {
+                if (usbKnown.Contains(d)) continue;
+                lock (gate) if (busy != null) return;
+                usbKnown.Add(d);
+                log.Write("usb: scanning " + d);
+                Emit("usb.scan", null, d, null, "usb");
+                Submit(new AgentCommand { Type = "scan", ScanType = "custom", Path = d + "\\" }, "usb");
+            }
         }
 
         // 시간 제한 제외를 지움. 그 사이 정책에 들어간 항목이면 지우지 않고 정책 소유로 넘김
@@ -742,6 +766,7 @@ namespace PolicyDrop.Agent
         {
             var groups = new List<List<RegEntry>>();
             if (p != null && p.Gpo != null) foreach (GpoSetting g in p.Gpo) if (g != null) groups.Add(g.Entries);
+            groups.Add(SmartScreenPlan.Entries(p));
             List<RegEntry> desired = PolPlan.Desired(groups);
             List<OwnedPol> owned;
             lock (gate) owned = new List<OwnedPol>(st.OwnedPol);

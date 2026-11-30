@@ -182,6 +182,29 @@ namespace PolicyDrop.Agent
         public bool Release;    // 정책에서 빠져 되돌림 (성공하면 소유 기록을 지움)
     }
 
+    // DefenderTray SmartScreen.cs와 같은 값. gpedit "Windows Defender SmartScreen 구성"(파일 탐색기), Edge "SmartScreen 구성"
+    static class SmartScreenPlan
+    {
+        public const string SysKey = @"Software\Policies\Microsoft\Windows\System";
+        public const string EdgeKey = @"Software\Policies\Microsoft\Edge";
+
+        public static List<RegEntry> Entries(Policy p)
+        {
+            var l = new List<RegEntry>();
+            if (p == null) return l;
+            if (p.SmartScreen.HasValue)
+            {
+                bool on = p.SmartScreen.Value != 0;
+                l.Add(new RegEntry { Key = SysKey, Name = "EnableSmartScreen", Kind = "dword", Value = on ? "1" : "0" });
+                l.Add(on ? new RegEntry { Key = SysKey, Name = "ShellSmartScreenLevel", Kind = "sz", Value = "Warn" }
+                         : new RegEntry { Key = SysKey, Name = "ShellSmartScreenLevel", Kind = "del" });
+            }
+            if (p.EdgeSmartScreen.HasValue)
+                l.Add(new RegEntry { Key = EdgeKey, Name = "SmartScreenEnabled", Kind = "dword", Value = p.EdgeSmartScreen.Value != 0 ? "1" : "0" });
+            return l;
+        }
+    }
+
     // 다른 백신을 쓰면 디펜더는 수동 모드/꺼짐으로 내려가고, ASR 규칙은 쓰기부터 "일반 오류"로 실패함
     static class DefenderActive
     {

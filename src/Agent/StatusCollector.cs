@@ -73,6 +73,19 @@ namespace PolicyDrop.Agent
             return r;
         }
 
+        // 미디어가 들어 있는 이동식 드라이브만 (빈 카드 리더 제외)
+        public static List<string> ReadyRemovableDrives()
+        {
+            var r = new List<string>();
+            try
+            {
+                foreach (System.IO.DriveInfo d in System.IO.DriveInfo.GetDrives())
+                    try { if (d.DriveType == System.IO.DriveType.Removable && d.IsReady) r.Add(d.Name.Substring(0, 2).ToUpperInvariant()); } catch { }
+            }
+            catch { }
+            return r;
+        }
+
         static int? AsInt(Dictionary<string, object> d, string name)
         {
             object v;

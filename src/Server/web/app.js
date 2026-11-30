@@ -159,6 +159,10 @@ const L = {
     'pol.net.help': '위험한 도메인·IP로의 연결을 막습니다.',
     'pol.cpu.help': '검사가 쓰는 평균 CPU 비율입니다. Defender 기본값은 50%입니다.',
     'pol.rem.help': '전체 검사 때 USB 같은 이동식 드라이브도 검사합니다.',
+    'prot.usb': 'USB 꽂으면 검사', 'pol.usb.help': 'USB 메모리 같은 이동식 드라이브를 꽂으면 바로 그 드라이브를 검사합니다. 결과는 기록과 위협 목록에 나옵니다. USB 외장 하드는 보통 고정 드라이브로 보여 검사하지 않습니다.',
+    'prot.ss': 'SmartScreen (앱 및 파일 확인)', 'pol.ss.help': '인터넷에서 받은 앱·파일을 실행할 때 확인합니다. 로컬 그룹 정책으로 고정하므로 사용자가 Windows 보안에서 바꿀 수 없습니다.',
+    'prot.edge': 'SmartScreen (Microsoft Edge)', 'pol.edge.help': 'Edge의 피싱·악성 사이트 차단입니다. Edge를 다시 시작하면 반영됩니다.',
+    'err.pol.ss': 'SmartScreen 값이 올바르지 않습니다.', 'by.usb': 'USB 연결', 'ev.usb.scan': 'USB {0} 연결 — 검사 시작',
     'pol.asr': 'ASR 규칙 (공격 표면 감소)', 'pol.asr.help': '정책에서 정한 규칙만 관리합니다. 처음에는 감사로 켜서 기록을 확인한 뒤 차단으로 바꾸세요. 실시간 보호가 켜져 있어야 동작하고, 일부 규칙은 Windows 버전·라이선스에 따라 동작하지 않을 수 있습니다.',
     'pol.asr.custom': '다른 규칙 (GUID)', 'pol.asr.add': 'GUID로 규칙 추가',
     'err.pol.asr': 'ASR 규칙 GUID나 동작이 올바르지 않습니다.', 'err.pol.app': '허용 앱 경로가 올바르지 않습니다.', 'err.pol.cpu': 'CPU 한도는 5~100%입니다.', 'err.cmd.minutes': '기간이 올바르지 않습니다.',
@@ -422,6 +426,10 @@ const L = {
     'pol.net.help': 'Blocks connections to dangerous domains and IP addresses.',
     'pol.cpu.help': 'Average CPU share a scan may use. The Defender default is 50%.',
     'pol.rem.help': 'Also scan removable drives such as USB sticks during a full scan.',
+    'prot.usb': 'Scan USB on insert', 'pol.usb.help': 'Scans a removable drive such as a USB stick as soon as it is plugged in. Results show in the log and the threat list. USB hard disks usually show as fixed drives and are not scanned.',
+    'prot.ss': 'SmartScreen (check apps and files)', 'pol.ss.help': 'Checks apps and files downloaded from the internet when they run. Set through Local Group Policy, so users cannot change it in Windows Security.',
+    'prot.edge': 'SmartScreen (Microsoft Edge)', 'pol.edge.help': 'Phishing and malicious site blocking in Edge. Takes effect when Edge restarts.',
+    'err.pol.ss': 'Invalid SmartScreen value.', 'by.usb': 'USB inserted', 'ev.usb.scan': 'USB {0} inserted — scan started',
     'pol.asr': 'ASR rules (attack surface reduction)', 'pol.asr.help': 'Only the rules set here are managed. Start with Audit, check the events, then switch to Block. Requires real-time protection; some rules may not work on every Windows edition or license.',
     'pol.asr.custom': 'Other rule (GUID)', 'pol.asr.add': 'Add rule by GUID',
     'err.pol.asr': 'Invalid ASR rule GUID or action.', 'err.pol.app': 'Invalid allowed app path.', 'err.pol.cpu': 'The CPU limit is 5–100%.', 'err.cmd.minutes': 'Invalid duration.',
@@ -854,6 +862,7 @@ function eventText(e) {
       return t('ev.threat.clean', p[0], p[1]);
     }
     case 'gpo.applied': return t('ev.gpo.applied', e.Value || '0');
+    case 'usb.scan': return t('ev.usb.scan', e.Value || '');
     case 'agent.update': return t('ev.agent.update', e.Value || '', e.Detail || '');
     case 'agent.update.fail': return t('ev.agent.update.fail', e.Value || '', e.Detail || '');
     case 'threat.restore': return t('ev.threat.restore', (e.Value || '') + (e.Detail ? ' — ' + e.Detail : ''));
@@ -1814,7 +1823,7 @@ async function showPolicies() {
     '<p class="muted">' + esc(t('pol.help')) + '</p><div class="split"><nav class="list-nav" id="pol-list"></nav><div id="pol-edit"></div></div>';
   $('#pol-new').addEventListener('click', async () => {
     if (S.editDirty && !(await ask(t('pol.discard'), t('ask.discard'), true))) return;
-    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, StrictExclusions: false, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null, Gpo: [] });
+    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, StrictExclusions: false, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null, UsbScan: false, SmartScreen: null, EdgeSmartScreen: null, Gpo: [] });
   });
   $('#pol-list').addEventListener('click', async e => {
     const b = e.target.closest('[data-pol]');
@@ -1955,6 +1964,11 @@ function protEditorHtml(p) {
   const rem = '<select id="p-rem"><option value="">' + esc(t('pol.unmanaged')) + '</option>' +
     '<option value="true"' + (p.RemovableScan === true ? ' selected' : '') + '>' + esc(t('prot.on')) + '</option>' +
     '<option value="false"' + (p.RemovableScan === false ? ' selected' : '') + '>' + esc(t('prot.off')) + '</option></select>';
+  const onOffSel = (id, v) => '<select id="' + id + '"><option value="">' + esc(t('pol.unmanaged')) + '</option>' +
+    '<option value="1"' + (v === 1 ? ' selected' : '') + '>' + esc(t('prot.on')) + '</option>' +
+    '<option value="0"' + (v === 0 ? ' selected' : '') + '>' + esc(t('prot.off')) + '</option></select>';
+  const usb = '<select id="p-usb"><option value="">' + esc(t('pol.unmanaged')) + '</option>' +
+    '<option value="1"' + (p.UsbScan ? ' selected' : '') + '>' + esc(t('prot.on')) + '</option></select>';
   const cur = {};
   (p.Asr || []).forEach(r => { cur[r.Id] = r.Action; });
   const field = (label, ctl, help) => '<label class="field"><span>' + esc(t(label)) + '</span>' + ctl + '</label>' + (help ? '<p class="small muted">' + esc(t(help)) + '</p>' : '');
@@ -1966,6 +1980,9 @@ function protEditorHtml(p) {
     field('prot.net', modeSelect('p-net', p.NetProtect, [0, 2, 1]), 'pol.net.help') +
     field('prot.cpu', cpu, 'pol.cpu.help') +
     field('prot.rem', rem, 'pol.rem.help') +
+    field('prot.usb', usb, 'pol.usb.help') +
+    field('prot.ss', onOffSel('p-ss', p.SmartScreen), 'pol.ss.help') +
+    field('prot.edge', onOffSel('p-edge', p.EdgeSmartScreen), 'pol.edge.help') +
     '<h3>' + esc(t('pol.asr')) + '</h3><p class="small muted">' + esc(t('pol.asr.help')) + '</p>' +
     '<div class="note"><strong>' + esc(t('pol.preset')) + '</strong><p class="small">' + esc(t('pol.preset.help')) + '</p>' +
     '<div class="row"><button type="button" data-preset="2">' + esc(t('pol.preset.audit')) + '</button><button type="button" data-preset="1">' + esc(t('pol.preset.block')) + '</button></div></div><p></p>' +
@@ -2001,6 +2018,8 @@ function readPolicyProt(p) {
   p.Pua = num('p-pua'); p.Cfa = num('p-cfa'); p.NetProtect = num('p-net'); p.CpuLoad = num('p-cpu');
   const rem = $('#p-rem').value;
   p.RemovableScan = rem === '' ? null : rem === 'true';
+  p.UsbScan = $('#p-usb').value === '1';
+  p.SmartScreen = num('p-ss'); p.EdgeSmartScreen = num('p-edge');
   readPolicyApps();
   p.CfaApps = S.edit.CfaApps.filter(Boolean);
   readPolicyAsrCustom();

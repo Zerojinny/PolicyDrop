@@ -148,3 +148,9 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 - 에이전트는 `MSFT_MpComputerStatus.AMRunningMode`("Normal"만 주 백신)와 `root\SecurityCenter2` `AntiVirusProduct`(켜진 것, 디펜더 제외)를 1분마다 읽습니다. 모드를 못 읽으면 다른 백신이 켜져 있는지로 판단.
 - 디펜더가 꺼져 있으면 ASR은 시도하지 않고(소유 기록도 그대로) 문제 `def.off.asr|<백신 이름>` 하나만 남깁니다. 다른 백신을 지우면 다음 확인 때 적용.
 - 상태 `DefenderMode`, `DefenderInactive`, `OtherAv`. 대시보드는 실시간 보호 칸에 "디펜더 꺼짐 — 다른 백신 사용"(빨간 경고 아님), 정책 칸에 "디펜더 꺼짐 — ASR 미적용"을 보여줍니다.
+
+## USB 연결 검사·SmartScreen (1.6.4, DefenderTray에서 옮김)
+
+- `Policy.UsbScan`: 틱(10초)마다 미디어가 든 이동식 드라이브 목록을 보고, 처음 보는 드라이브를 사용자 지정 검사(`Submit(scan custom, by "usb")`)로 돌립니다. 다른 긴 작업 중이면 다음 틱에. 뺀 드라이브는 목록에서 지워 다시 꽂으면 다시 검사. 서비스 시작 때 꽂혀 있던 것도 한 번 검사하고, 정책이 꺼져 있을 때 꽂힌 것은 검사하지 않음. 이벤트 `usb.scan`.
+- `Policy.SmartScreen`, `EdgeSmartScreen` (1/0/null): `SmartScreenPlan.Entries`가 Registry.pol 항목(`Windows\System` `EnableSmartScreen`·`ShellSmartScreenLevel`, `Edge` `SmartScreenEnabled`)을 만들어 로컬 그룹 정책 적용에 합칩니다. 소유 기록·되돌리기·덮어쓰기 감지는 관리 템플릿과 같음. Microsoft Store 앱 SmartScreen은 사용자별(HKCU) 설정이라 다루지 않음.
+- 서버 `UiApi.NeedsAgent`: 정책에 1.6.4 기능이 있으면 그보다 낮은 에이전트에 "에이전트 1.6.4 필요".
