@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.9.2";
+        public const string Version = "1.9.3";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -1744,7 +1744,9 @@ namespace PolicyDrop.Agent
             string exe = Process.GetCurrentProcess().MainModule.FileName;
             if (!Environment.UserInteractive && exe.StartsWith(AgentInstaller.InstallDir, StringComparison.OrdinalIgnoreCase))
             {
-                string cmd = "/c ping -n 3 127.0.0.1 >nul & \"" + Shell.Sys("sc.exe") + "\" stop " + ServiceName +
+                // 자기보호 잠금을 먼저 풂 (SYSTEM도 관리자 그룹이라 중지·삭제가 거부됨)
+                string cmd = "/c ping -n 3 127.0.0.1 >nul & \"" + Shell.Sys("sc.exe") + "\" sdset " + ServiceName + " \"" + ServiceTool.SddlOpen + "\"" +
+                             " & \"" + Shell.Sys("sc.exe") + "\" stop " + ServiceName +
                              " & ping -n 6 127.0.0.1 >nul & \"" + Shell.Sys("sc.exe") + "\" delete " + ServiceName +
                              " & rmdir /s /q \"" + AgentInstaller.InstallDir + "\"";
                 Process.Start(new ProcessStartInfo(Shell.Sys("cmd.exe"), cmd) { UseShellExecute = false, CreateNoWindow = true });

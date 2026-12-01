@@ -268,13 +268,32 @@ namespace PolicyDrop
             return Shell.Run(Shell.Sys("sc.exe"), "query \"" + name + "\"") == 0;
         }
 
+        // 자기보호용 서비스 보안 기술자(SDDL).
+        //  Locked: 관리자(BA)에게 중지(WP)·일시중지(DT)·삭제(SD)를 거부. 시작(RP)·조회·WRITE_DAC(WD)는 남겨,
+        //          우리 도구가 되돌릴 수 있고 작정한 관리자는 풀 수 있는 '문턱' 수준. SYSTEM은 그대로.
+        //  Open:   기본값(관리자 전체). StopAndWait·Delete가 작업 전에 이걸로 되돌림.
+        //  SYSTEM 토큰도 Administrators 그룹이라 거부가 함께 걸림 → SYSTEM에서 멈출 때도 먼저 Unlock (WD는 BA로 받음)
+        const string SddlLocked = "D:(D;;WPDTSD;;;BA)(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPLOCRRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)";
+        public const string SddlOpen = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)";
+
+        public static void Harden(string name) { Shell.Run(Shell.Sys("sc.exe"), "sdset \"" + name + "\" \"" + SddlLocked + "\""); }
+        // 에이전트 자기보호: 죽으면 5초 뒤 다시 시작 + 관리자 중지·삭제 거부. 에이전트 서비스가 시작될 때마다 부름
+        // (업데이트·재설치 때 StopAndWait가 푼 잠금을 되돌리고, 예전에 설치한 PC에도 자동 업데이트로 적용)
+        public static void Protect(string name)
+        {
+            Shell.Run(Shell.Sys("sc.exe"), "failure \"" + name + "\" reset= 86400 actions= restart/5000/restart/5000/restart/5000");
+            Harden(name);
+        }
+
+        public static void Unlock(string name) { Shell.Run(Shell.Sys("sc.exe"), "sdset \"" + name + "\" \"" + SddlOpen + "\""); }
+
         public static void Create(string name, string display, string description, string binPath)
         {
             string o;
             int rc = Shell.Run(Shell.Sys("sc.exe"), "create \"" + name + "\" binPath= \"\\\"" + binPath + "\\\"\" start= auto obj= LocalSystem DisplayName= \"" + display + "\"", out o);
             if (rc != 0) throw new Exception("sc create: " + o);
             Shell.Run(Shell.Sys("sc.exe"), "description \"" + name + "\" \"" + description + "\"");
-            // 비정상 종료 시 1분 뒤 다시 시작
+            // 비정상 종료 시 1분 뒤 다시 시작 (에이전트는 시작할 때 Protect로 5초 + 잠금)
             Shell.Run(Shell.Sys("sc.exe"), "failure \"" + name + "\" reset= 86400 actions= restart/60000/restart/60000/restart/300000");
         }
 
@@ -300,6 +319,7 @@ namespace PolicyDrop
 
         public static bool StopAndWait(string name, int seconds = 15)
         {
+            Unlock(name);   // 자기보호 잠금을 풀어야 중지가 먹힘
             Shell.Run(Shell.Sys("sc.exe"), "stop \"" + name + "\"");
             for (int i = 0; i < seconds * 2; i++)
             {
@@ -309,7 +329,7 @@ namespace PolicyDrop
             return IsStopped(name);
         }
 
-        public static void Delete(string name) { Shell.Run(Shell.Sys("sc.exe"), "delete \"" + name + "\""); }
+        public static void Delete(string name) { Unlock(name); Shell.Run(Shell.Sys("sc.exe"), "delete \"" + name + "\""); }
 
         // 실행 파일 경로가 target인 다른 프로세스를 끝냄 (서비스가 멈추지 않을 때)
         public static void KillByPath(string target)

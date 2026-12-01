@@ -36,6 +36,7 @@ namespace PolicyDrop.Agent
         {
             core = new AgentCore();
             core.Start();
+            ThreadPool.QueueUserWorkItem(_ => { try { ServiceTool.Protect(ServiceName); } catch { } });   // 자기보호 (README)
         }
 
         protected override void OnStop() { if (core != null) core.Stop(); }
