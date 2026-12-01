@@ -143,8 +143,10 @@ namespace PolicyDrop.Agent
             if (exclForm != null && !exclForm.IsDisposed && !unlocked) exclForm.Close();
             if (protForm != null && !protForm.IsDisposed && !unlocked) protForm.Close();
 
-            string state = !ok ? "gray" : unlocked ? "orange" : r.Rtp == "off" ? "red" : "green";
-            icon.Icon = Icon(state);
+            // DefenderTray 방패에 자물쇠: 닫힘=잠김, 열림=관리자 로그인, 몸통 안 ✗=실시간 보호 꺼짐
+            Color fill = !ok ? Color.FromArgb(128, 128, 128) : unlocked ? Color.FromArgb(202, 80, 16)
+                       : r.Rtp == "off" ? Color.FromArgb(218, 54, 51) : Color.FromArgb(46, 160, 67);
+            icon.Icon = Icon(fill, !ok ? 0 : unlocked ? 2 : 1, ok && r.Rtp == "off");
             string tip = "PolicyDrop — " + (!ok ? Tr.T("연결 안 됨", "not connected")
                 : Tr.T("보호 ", "protection ") + rtp + " · " + (unlocked ? Tr.T("관리자 로그인 중", "admin signed in") : Tr.T("잠김", "locked")));
             icon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
@@ -223,28 +225,89 @@ namespace PolicyDrop.Agent
             }
         }
 
-        Icon Icon(string state)
+        Icon Icon(Color fill, int lockState, bool rtpOff)
         {
+            string key = fill.ToArgb() + "/" + lockState + "/" + rtpOff;
             Icon ic;
-            if (icons.TryGetValue(state, out ic)) return ic;
-            Color c = state == "green" ? Color.FromArgb(16, 124, 16) : state == "red" ? Color.FromArgb(196, 43, 28)
-                    : state == "orange" ? Color.FromArgb(202, 80, 16) : Color.FromArgb(118, 118, 118);
+            if (icons.TryGetValue(key, out ic)) return ic;
             int size = SystemInformation.SmallIconSize.Width;
-            using (var b = new Bitmap(size, size))
-            using (var g = Graphics.FromImage(b))
+            using (var b = Render(size, fill, lockState, rtpOff))
             {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                float k = size / 32f;
-                var pts = new[] { new PointF(16, 2), new PointF(29, 7), new PointF(27, 19), new PointF(16, 30), new PointF(5, 19), new PointF(3, 7) };
-                for (int i = 0; i < pts.Length; i++) pts[i] = new PointF(pts[i].X * k, pts[i].Y * k);
-                using (var br = new SolidBrush(c)) g.FillPolygon(br, pts);
-                using (var pen = new Pen(Color.White, 1.5f * k)) g.DrawPolygon(pen, pts);
                 IntPtr h = b.GetHicon();
                 ic = (Icon)System.Drawing.Icon.FromHandle(h).Clone();
                 DestroyIcon(h);
             }
-            icons[state] = ic;
+            icons[key] = ic;
             return ic;
+        }
+
+        // 방패는 DefenderTray IconFactory.Render와 같은 좌표(32px 기준). 체크 자리에 흰 자물쇠
+        // lockState: 0 연결 안 됨(물음표), 1 잠김(닫힌 자물쇠), 2 관리자 로그인(열린 자물쇠). rtpOff면 열쇠 구멍 대신 작은 ✗
+        internal static Bitmap Render(int size, Color fill, int lockState, bool rtpOff)
+        {
+            var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.Transparent);
+                float s = size / 32f;
+                g.ScaleTransform(s, s);
+                bool small = size <= 20;
+
+                using (var path = new GraphicsPath())
+                {
+                    path.AddLine(16, 1, 29, 5.5f);
+                    path.AddLine(29, 5.5f, 29, 15);
+                    path.AddBezier(29, 15, 29, 23, 23, 28, 16, 31);
+                    path.AddBezier(16, 31, 9, 28, 3, 23, 3, 15);
+                    path.AddLine(3, 15, 3, 5.5f);
+                    path.CloseFigure();
+                    using (var br = new SolidBrush(fill)) g.FillPath(br, path);
+                    using (var p = new Pen(Color.FromArgb(220, 255, 255, 255), small ? 1.8f : 1.4f) { LineJoin = LineJoin.Round }) g.DrawPath(p, path);
+                }
+
+                if (lockState == 0)
+                {
+                    const float cx = 16f, cy = 15f, k = 0.92f;
+                    using (var pen = new Pen(Color.White, small ? 3.8f : 3.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                    using (var q = new GraphicsPath())
+                    {
+                        q.AddArc(cx - 4.5f * k, cy - 8 * k, 9 * k, 8 * k, 200, 250);
+                        q.AddLine(cx + 0.5f * k, cy + 0.2f * k, cx, cy + 2.6f * k);
+                        g.DrawPath(pen, q);
+                    }
+                    using (var br = new SolidBrush(Color.White)) g.FillEllipse(br, cx - 1.9f * k, cy + 5 * k, 3.8f * k, 3.8f * k);
+                    return bmp;
+                }
+
+                // 고리: 열림이면 위로 띄우고 오른쪽 다리를 뺌
+                bool open = lockState == 2;
+                float up = open ? 3.15f : 0f;
+                using (var pen = new Pen(Color.White, small ? 3.4f : 3f))
+                using (var sh = new GraphicsPath())
+                {
+                    sh.AddLine(11.5f, 15f, 11.5f, 11f - up);
+                    sh.AddArc(11.5f, 6.5f - up, 9f, 9f, 180, 180);
+                    if (!open) sh.AddLine(20.5f, 11f, 20.5f, 15f);
+                    g.DrawPath(pen, sh);
+                }
+                using (var body = new GraphicsPath())
+                {
+                    const float x = 8.5f, y = 14f, w = 15f, h = 11f, r = 1.8f;
+                    body.AddArc(x, y, 2 * r, 2 * r, 180, 90);
+                    body.AddArc(x + w - 2 * r, y, 2 * r, 2 * r, 270, 90);
+                    body.AddArc(x + w - 2 * r, y + h - 2 * r, 2 * r, 2 * r, 0, 90);
+                    body.AddArc(x, y + h - 2 * r, 2 * r, 2 * r, 90, 90);
+                    body.CloseFigure();
+                    using (var br = new SolidBrush(Color.White)) g.FillPath(br, body);
+                }
+                if (rtpOff)
+                    using (var p = new Pen(fill, small ? 2.6f : 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    { g.DrawLine(p, 13.3f, 16.8f, 18.7f, 22.2f); g.DrawLine(p, 18.7f, 16.8f, 13.3f, 22.2f); }
+                else
+                    using (var br = new SolidBrush(fill)) { g.FillEllipse(br, 14.1f, 16.6f, 3.8f, 3.8f); g.FillRectangle(br, 15.1f, 19f, 1.8f, 3.6f); }
+            }
+            return bmp;
         }
     }
 
