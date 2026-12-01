@@ -187,6 +187,23 @@ namespace PolicyDrop.Agent
     {
         public const string SysKey = @"Software\Policies\Microsoft\Windows\System";
         public const string EdgeKey = @"Software\Policies\Microsoft\Edge";
+        public const string VirusUiKey = @"Software\Policies\Microsoft\Windows Defender Security Center\Virus and threat protection";
+
+        public static bool IsVirusUi(RegEntry e)
+        {
+            return string.Equals(e.Key, VirusUiKey, StringComparison.OrdinalIgnoreCase) && string.Equals(e.Name, "UILockdown", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // 트레이에서 SmartScreen 바꾸기: 그 값의 항목을 지우고 (value != null이면) 새로 넣은 Registry.pol 목록
+        public static List<RegEntry> WithSmartScreen(List<RegEntry> file, bool edge, int? value)
+        {
+            string key = edge ? EdgeKey : SysKey;
+            string[] names = edge ? new[] { "SmartScreenEnabled" } : new[] { "EnableSmartScreen", "ShellSmartScreenLevel" };
+            var next = file.FindAll(e => !(string.Equals(e.Key, key, StringComparison.OrdinalIgnoreCase) &&
+                                           Array.Exists(names, n => string.Equals(n, e.Name, StringComparison.OrdinalIgnoreCase))));
+            if (value.HasValue) next.AddRange(Entries(edge ? new Policy { EdgeSmartScreen = value } : new Policy { SmartScreen = value }));
+            return next;
+        }
 
         public static List<RegEntry> Entries(Policy p)
         {
@@ -201,6 +218,7 @@ namespace PolicyDrop.Agent
             }
             if (p.EdgeSmartScreen.HasValue)
                 l.Add(new RegEntry { Key = EdgeKey, Name = "SmartScreenEnabled", Kind = "dword", Value = p.EdgeSmartScreen.Value != 0 ? "1" : "0" });
+            if (p.HideVirusUi) l.Add(new RegEntry { Key = VirusUiKey, Name = "UILockdown", Kind = "dword", Value = "1" });
             return l;
         }
     }
@@ -360,6 +378,49 @@ namespace PolicyDrop.Agent
     // ===== 트레이 관리자 로그인 =====
     static class MaintPlan
     {
+        // 트레이에서 바꿀 수 있는 값인지 (보호 설정 이름 → 허용 범위)
+        public static bool ValidPref(string name, long v)
+        {
+            switch (name)
+            {
+                case "PUAProtection":
+                case "EnableControlledFolderAccess":
+                case "EnableNetworkProtection": return v >= 0 && v <= 2;
+                case "DisableRemovableDriveScanning": return v == 0 || v == 1;
+                default: return false;
+            }
+        }
+
+        public static bool ValidAsr(string id, string action)
+        {
+            Guid g;
+            if (!Guid.TryParse(id ?? "", out g)) return false;
+            return string.IsNullOrEmpty(action) || action == "0" || action == "1" || action == "2" || action == "6";
+        }
+
+        // 로그인할 때 저장한 ASR 규칙으로 되돌릴 것: id → 원래 동작 (null = 규칙 지움)
+        public static Dictionary<string, int?> RestoreAsr(Dictionary<string, int> saved, Dictionary<string, int> current)
+        {
+            var r = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
+            if (saved == null || current == null) return r;
+            var s = new Dictionary<string, int>(saved, StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in current)
+            {
+                int was;
+                if (!s.TryGetValue(kv.Key, out was)) r[kv.Key] = null;
+                else if (was != kv.Value) r[kv.Key] = was;
+            }
+            foreach (var kv in s)
+                if (!current.ContainsKey(kv.Key) && !ContainsIgnoreCase(current, kv.Key)) r[kv.Key] = kv.Value;
+            return r;
+        }
+
+        static bool ContainsIgnoreCase(Dictionary<string, int> d, string k)
+        {
+            foreach (string x in d.Keys) if (string.Equals(x, k, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
         public const int Minutes = 30;              // 로그인 유지 시간
         public const long HeartbeatMs = 60000;      // 트레이가 이만큼 묻지 않으면(종료·강제 종료) 잠금
 

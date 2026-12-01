@@ -28,6 +28,15 @@ namespace PolicyDrop.Agent
         public bool OtherSession;        // 다른 세션이 관리자 로그인 중
         public long? UnlockedUntil, WaitUntil;
         public Dictionary<string, string[]> Exclusions;   // Op = "excl"일 때. null = 읽을 수 없음
+        public LocalProt Prot;                             // Op = "prot"일 때
+    }
+
+    class LocalProt
+    {
+        public Dictionary<string, long?> Prefs;     // PUAProtection, EnableControlledFolderAccess, EnableNetworkProtection, DisableRemovableDriveScanning
+        public Dictionary<string, int> Asr;         // 설정된 ASR 규칙 id → 동작
+        public bool DefenderInactive;               // 다른 백신 때문에 ASR을 쓸 수 없음
+        public int? SmartScreen, EdgeSmartScreen;   // 실제 정책 값 (null = 정책 없음)
     }
 
     // 명명된 파이프 한 연결 = 한 줄 JSON 요청 → 한 줄 JSON 응답
@@ -79,7 +88,7 @@ namespace PolicyDrop.Agent
             catch { return null; }
         }
 
-        [DllImport("wtsapi32.dll", SetLastError = true)]
+        [DllImport("wtsapi32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "WTSQuerySessionInformationW")]   // 결과를 유니코드로 읽음
         static extern bool WTSQuerySessionInformation(IntPtr server, int sessionId, int infoClass, out IntPtr buffer, out int bytes);
 
         [DllImport("wtsapi32.dll")]
@@ -144,7 +153,8 @@ namespace PolicyDrop.Agent
         const int WTSActive = 0;
         const uint CREATE_UNICODE_ENVIRONMENT = 0x400, CREATE_NO_WINDOW = 0x08000000;   // 콘솔 창 없이
 
-        public static int StartInSessions(string exe, string args, Action<string> log)
+        // skip(세션)이 true인 세션은 건너뜀 (이미 트레이가 떠 있음)
+        public static int StartInSessions(string exe, string args, Func<int, bool> skip, Action<string> log)
         {
             IntPtr list;
             int count, started = 0;
@@ -155,7 +165,7 @@ namespace PolicyDrop.Agent
                 for (int i = 0; i < count; i++)
                 {
                     var s = (WTS_SESSION_INFO)Marshal.PtrToStructure(new IntPtr(list.ToInt64() + i * size), typeof(WTS_SESSION_INFO));
-                    if (s.State != WTSActive || s.SessionId == 0) continue;
+                    if (s.State != WTSActive || s.SessionId == 0 || skip(s.SessionId)) continue;
                     string err = StartIn(s.SessionId, exe, args);
                     if (err == null) started++;
                     else log("tray start in session " + s.SessionId + ": " + err);

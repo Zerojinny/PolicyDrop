@@ -279,6 +279,7 @@ namespace PolicyDrop
         public bool? RemovableScan;                     // 전체 검사 때 이동식 드라이브 검사
         public bool UsbScan;                            // USB(이동식 드라이브)를 꽂으면 바로 그 드라이브를 검사
         public int? SmartScreen;                        // SmartScreen 앱 및 파일 확인: 1 켜기 / 0 끄기 (로컬 그룹 정책으로 고정)
+        public bool HideVirusUi;                        // Windows 보안의 "바이러스 및 위협 방지" 화면 숨기기 (로컬 그룹 정책 UILockdown). 트레이 관리자 로그인 중에는 보임
         public int? EdgeSmartScreen;                    // Microsoft Edge SmartScreen: 1 켜기 / 0 끄기 (로컬 그룹 정책, Edge 다시 시작하면 반영)
 
         // 로컬 그룹 정책 (관리 템플릿, 컴퓨터 구성). 서버가 ADMX로 레지스트리 항목을 만들어 보냄

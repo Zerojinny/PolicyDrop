@@ -286,6 +286,7 @@ namespace PolicyDrop.Tests
             Eq("pol.ss", UiApi.ValidatePolicy(new Policy { Name = "p", SmartScreen = 2 }), "smartscreen bad");
             Eq("pol.ss", UiApi.ValidatePolicy(new Policy { Name = "p", EdgeSmartScreen = -1 }), "edge smartscreen bad");
             Eq("1.6.4", UiApi.NeedsAgent(new Policy { UsbScan = true }, "1.6.3"), "needs agent: usb");
+            Eq("1.9.0", UiApi.NeedsAgent(new Policy { HideVirusUi = true }, "1.8.1"), "needs agent: hide virus ui");
             Eq("1.6.4", UiApi.NeedsAgent(new Policy { SmartScreen = 0, Gpo = new List<GpoSetting> { new GpoSetting() } }, "1.4.0"), "needs agent: newest feature wins");
             Eq("1.5.0", UiApi.NeedsAgent(new Policy { Gpo = new List<GpoSetting> { new GpoSetting() } }, "1.4.0"), "needs agent: gpo");
             Eq<string>(null, UiApi.NeedsAgent(new Policy { UsbScan = true }, "1.6.4"), "needs agent: up to date");
@@ -832,6 +833,7 @@ namespace PolicyDrop.Tests
                 }
                 // 이 시험은 사용자 세션에서 도는 파이프 → 트레이는 서비스(세션 0)가 아니라 거부해야 함 (비밀번호 가로채기 방지)
                 Eq(true, LocalPipe.Call(new LocalReq { Op = "status" }, 3000) == null, "pipe: tray refuses non-service server");
+                Eq(Environment.UserDomainName + "\\" + Environment.UserName, LocalPipe.SessionUser(System.Diagnostics.Process.GetCurrentProcess().SessionId), "pipe: session user name (unicode)");
             }
             finally { srv.Stop(); }
         }
@@ -852,6 +854,31 @@ namespace PolicyDrop.Tests
             Eq(@"C:\B", p.Add[0].Value, "restore: removed path");
             Eq(0, MaintPlan.Restore(null, now).Add.Count + MaintPlan.Restore(null, now).Remove.Count, "restore: nothing saved = nothing");
             Eq(0, MaintPlan.Restore(saved, null).Remove.Count, "restore: unreadable now = nothing");
+
+            var asrSaved = new Dictionary<string, int> { { "aaaa", 1 }, { "bbbb", 2 } };
+            var asrNow = new Dictionary<string, int> { { "AAAA", 2 }, { "cccc", 1 } };
+            Dictionary<string, int?> ra = MaintPlan.RestoreAsr(asrSaved, asrNow);
+            Eq(3, ra.Count, "asr restore: three changes");
+            Eq((int?)1, ra["aaaa"], "asr restore: action back (case-insensitive id)");
+            Eq((int?)null, ra["cccc"], "asr restore: new rule removed");
+            Eq((int?)2, ra["bbbb"], "asr restore: removed rule re-added");
+            Eq(0, MaintPlan.RestoreAsr(asrSaved, new Dictionary<string, int>(asrSaved)).Count, "asr restore: unchanged = nothing");
+            Eq(true, MaintPlan.ValidPref("PUAProtection", 2), "pref ok");
+            Eq(false, MaintPlan.ValidPref("PUAProtection", 3), "pref range");
+            Eq(false, MaintPlan.ValidPref("ScanAvgCPULoadFactor", 50), "pref not offered in tray");
+            Eq(true, MaintPlan.ValidAsr("56a863a9-875e-4185-98a7-b882c64b5ce5", "6"), "asr ok");
+            Eq(false, MaintPlan.ValidAsr("x", "1"), "asr bad id");
+            Eq(false, MaintPlan.ValidAsr("56a863a9-875e-4185-98a7-b882c64b5ce5", "3"), "asr bad action");
+
+            var pol = new List<RegEntry> { new RegEntry { Key = SmartScreenPlan.SysKey, Name = "EnableSmartScreen", Kind = "dword", Value = "1" },
+                                           new RegEntry { Key = SmartScreenPlan.SysKey, Name = "ShellSmartScreenLevel", Kind = "sz", Value = "Warn" },
+                                           new RegEntry { Key = @"Software\Other", Name = "X", Kind = "dword", Value = "1" } };
+            List<RegEntry> off = SmartScreenPlan.WithSmartScreen(pol, false, 0);
+            Eq(true, off.Exists(e => e.Name == "EnableSmartScreen" && e.Value == "0"), "ss off: value 0");
+            Eq(true, off.Exists(e => e.Name == "ShellSmartScreenLevel" && e.Kind == "del"), "ss off: level deleted");
+            Eq(true, off.Exists(e => e.Name == "X"), "ss: other entries kept");
+            Eq(1, SmartScreenPlan.WithSmartScreen(pol, false, null).Count, "ss none: both removed");
+            Eq(true, SmartScreenPlan.Entries(new Policy { HideVirusUi = true }).Exists(SmartScreenPlan.IsVirusUi), "hide virus ui entry");
         }
 
         static void SetupBundleTests()

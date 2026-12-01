@@ -62,6 +62,9 @@ namespace PolicyDrop.Agent
         public string MaintUser;
         public string MaintRtp;                               // 로그인할 때의 실시간 보호 "on"/"off"/"unknown"
         public Dictionary<string, List<string>> MaintExcl;    // 로그인할 때의 제외 목록 (null = 읽을 수 없었음)
+        public Dictionary<string, long?> MaintPrefs;          // 로그인할 때의 보호 설정 (PrefPlan.Names)
+        public Dictionary<string, int> MaintAsr;              // 로그인할 때의 ASR 규칙 (null = 읽지 않음: 디펜더가 꺼져 있음)
+        public List<RegEntry> MaintPol;                       // 로그인할 때의 Registry.pol (null = 읽을 수 없었음)
 
         // 기록
         public long LastEventRecord = -1;

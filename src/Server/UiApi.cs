@@ -321,7 +321,7 @@ namespace PolicyDrop.Server
         public static string NeedsAgent(Policy p, string agentVersion)
         {
             if (p == null) return null;
-            string need = p.UsbScan || p.SmartScreen.HasValue || p.EdgeSmartScreen.HasValue ? "1.6.4" : p.Gpo != null && p.Gpo.Count > 0 ? "1.5.0" : null;
+            string need = p.HideVirusUi ? "1.9.0" : p.UsbScan || p.SmartScreen.HasValue || p.EdgeSmartScreen.HasValue ? "1.6.4" : p.Gpo != null && p.Gpo.Count > 0 ? "1.5.0" : null;
             return need != null && Updates.IsNewer(need, agentVersion) ? need : null;
         }
 

@@ -185,3 +185,10 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 - 로그인(`BeginMaint`): 실시간 보호 상태·제외 목록을 `AgentState.MaintRtp/MaintExcl`에 저장 후 즉시 저장, `MaintUntil` = 30분 뒤. 그동안 `Tick`이 `ApplyPolicy`를 건너뜀. 트레이 명령은 `LocalCommand` (서버 기록용 상태 ServerExcl·TimedExcl을 건드리지 않음).
 - 끝(`EndMaint`): 실시간 보호를 저장 값으로, 제외는 `MaintPlan.Restore` 차이대로(글자 그대로) 되돌린 뒤 `policyDue`. 계기: 트레이 잠그기, `OnSessionChange`(로그오프·잠금·연결 끊김), 시간 초과, 트레이 하트비트 1분 없음, 서비스 시작 때 `MaintUntil`이 남아 있음.
 - 업데이트: `ServiceTool.UpdateFiles`가 덮어쓰기 대신 기존 exe를 `.old`로 이름 바꿈(실행 중인 트레이가 잡고 있어도 됨). 트레이는 서비스 버전이 자기와 다르면 새 exe로 다시 뜸(뮤텍스 `Local\PolicyDropTray`를 10초 기다림).
+
+### 2단계 (1.9.0)
+
+- 로그인할 때 더 저장: 보호 설정(`ReadPrefValues`) → `MaintPrefs`, ASR(`Defender.GetAsr`, 디펜더가 꺼져 있으면 null) → `MaintAsr`, Registry.pol 전체 → `MaintPol`.
+- 트레이 Op `prot`(현재 값 `LocalProt`), 명령 `pref.set`(PUA·CFA·네트워크 보호 0~2, 이동식 드라이브 0/1 — `MaintPlan.ValidPref`), `asr.set`(GUID, ""=지움/0/1/2/6), `ss.set`(win/edge, ""/0/1 → `SmartScreenPlan.WithSmartScreen`으로 Registry.pol 고쳐 씀). gpupdate는 뒤에서(`WritePol`).
+- 잠글 때: 보호 설정은 저장 값과 다른 것만, ASR은 `MaintPlan.RestoreAsr`, Registry.pol은 저장한 목록과 다르면 통째로 되돌려 씀.
+- 정책 `HideVirusUi` → `SmartScreenPlan.Entries`에 `...\Windows Defender Security Center\Virus and threat protection\UILockdown=1`. 로그인하면 Registry.pol에서 이 항목만 빼고 씀 (잠글 때 저장 목록으로 되돌아가며 다시 숨김). 에이전트 1.9.0 필요.

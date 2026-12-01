@@ -172,6 +172,8 @@ const L = {
     'prot.usb': 'USB 꽂으면 검사', 'pol.usb.help': 'USB 메모리 같은 이동식 드라이브를 꽂으면 바로 그 드라이브를 검사합니다. 결과는 기록과 위협 목록에 나옵니다. USB 외장 하드는 보통 고정 드라이브로 보여 검사하지 않습니다.',
     'prot.ss': 'SmartScreen (앱 및 파일 확인)', 'pol.ss.help': '인터넷에서 받은 앱·파일을 실행할 때 확인합니다. 로컬 그룹 정책으로 고정하므로 사용자가 Windows 보안에서 바꿀 수 없습니다.',
     'prot.edge': 'SmartScreen (Microsoft Edge)', 'pol.edge.help': 'Edge의 피싱·악성 사이트 차단입니다. Edge를 다시 시작하면 반영됩니다.',
+    'prot.hideui': 'Windows 보안의 바이러스 및 위협 방지 화면 숨기기', 'pol.hideui.help': '사용자가 Windows 보안 앱에서 Defender 설정 화면을 열 수 없게 합니다 (로컬 그룹 정책). 트레이에서 PC 관리자로 로그인한 동안에는 보이고, 잠그면 다시 숨겨집니다. 로컬 관리자의 PowerShell 변경은 막지 못합니다.',
+    'ev.ss.set': 'SmartScreen ({0}) → {1}', 'ss.win': 'Windows', 'ss.edge': 'Edge', 'ss.none': '정책 없음',
     'err.pol.ss': 'SmartScreen 값이 올바르지 않습니다.', 'by.usb': 'USB 연결', 'ev.usb.scan': 'USB {0} 연결 — 검사 시작',
     'pol.asr': 'ASR 규칙 (공격 표면 감소)', 'pol.asr.help': '정책에서 정한 규칙만 관리합니다. 처음에는 감사로 켜서 기록을 확인한 뒤 차단으로 바꾸세요. 실시간 보호가 켜져 있어야 동작하고, 일부 규칙은 Windows 버전·라이선스에 따라 동작하지 않을 수 있습니다.',
     'pol.asr.custom': '다른 규칙 (GUID)', 'pol.asr.add': 'GUID로 규칙 추가',
@@ -458,6 +460,8 @@ const L = {
     'prot.usb': 'Scan USB on insert', 'pol.usb.help': 'Scans a removable drive such as a USB stick as soon as it is plugged in. Results show in the log and the threat list. USB hard disks usually show as fixed drives and are not scanned.',
     'prot.ss': 'SmartScreen (check apps and files)', 'pol.ss.help': 'Checks apps and files downloaded from the internet when they run. Set through Local Group Policy, so users cannot change it in Windows Security.',
     'prot.edge': 'SmartScreen (Microsoft Edge)', 'pol.edge.help': 'Phishing and malicious site blocking in Edge. Takes effect when Edge restarts.',
+    'prot.hideui': 'Hide Virus & threat protection in Windows Security', 'pol.hideui.help': 'Users cannot open the Defender settings page in the Windows Security app (Local Group Policy). It shows while someone is signed in as PC admin from the tray and hides again on lock. It does not stop a local administrator using PowerShell.',
+    'ev.ss.set': 'SmartScreen ({0}) → {1}', 'ss.win': 'Windows', 'ss.edge': 'Edge', 'ss.none': 'no policy',
     'err.pol.ss': 'Invalid SmartScreen value.', 'by.usb': 'USB inserted', 'ev.usb.scan': 'USB {0} inserted — scan started',
     'pol.asr': 'ASR rules (attack surface reduction)', 'pol.asr.help': 'Only the rules set here are managed. Start with Audit, check the events, then switch to Block. Requires real-time protection; some rules may not work on every Windows edition or license.',
     'pol.asr.custom': 'Other rule (GUID)', 'pol.asr.add': 'Add rule by GUID',
@@ -900,6 +904,7 @@ function eventText(e) {
       return t('ev.threat.clean', p[0], p[1]);
     }
     case 'gpo.applied': return t('ev.gpo.applied', e.Value || '0');
+    case 'ss.set': return t('ev.ss.set', t('ss.' + (e.Kind || 'win')), e.Value === '1' ? t('prot.on') : e.Value === '0' ? t('prot.off') : t('ss.none'));
     case 'local.unlock': return t('ev.local.unlock', e.Value || '?', e.Detail || '30');
     case 'local.lock': return t('ev.local.lock', t('lk.' + (e.Detail || 'user')));
     case 'local.fail': return t('ev.local.fail', e.Value || '?', e.Detail || '1');
@@ -1867,7 +1872,7 @@ async function showPolicies() {
     '<p class="muted">' + esc(t('pol.help')) + '</p><div class="split"><nav class="list-nav" id="pol-list"></nav><div id="pol-edit"></div></div>';
   $('#pol-new').addEventListener('click', async () => {
     if (S.editDirty && !(await ask(t('pol.discard'), t('ask.discard'), true))) return;
-    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, StrictExclusions: false, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null, UsbScan: false, SmartScreen: null, EdgeSmartScreen: null, Gpo: [] });
+    editPolicy({ Id: null, Name: '', EnforceRealtime: true, Exclusions: [], Schedule: null, SigMaxAgeDays: 0, StrictExclusions: false, Pua: null, Cfa: null, CfaApps: [], NetProtect: null, Asr: [], CpuLoad: null, RemovableScan: null, UsbScan: false, SmartScreen: null, EdgeSmartScreen: null, HideVirusUi: false, Gpo: [] });
   });
   $('#pol-list').addEventListener('click', async e => {
     const b = e.target.closest('[data-pol]');
@@ -2031,6 +2036,7 @@ function protEditorHtml(p) {
     field('prot.usb', usb, 'pol.usb.help') +
     field('prot.ss', onOffSel('p-ss', p.SmartScreen), 'pol.ss.help') +
     field('prot.edge', onOffSel('p-edge', p.EdgeSmartScreen), 'pol.edge.help') +
+    '<p><label class="check"><input type="checkbox" id="p-hideui"' + (p.HideVirusUi ? ' checked' : '') + '>' + esc(t('prot.hideui')) + '</label></p><p class="small muted">' + esc(t('pol.hideui.help')) + '</p>' +
     '<h3>' + esc(t('pol.asr')) + '</h3><p class="small muted">' + esc(t('pol.asr.help')) + '</p>' +
     '<div class="note"><strong>' + esc(t('pol.preset')) + '</strong><p class="small">' + esc(t('pol.preset.help')) + '</p>' +
     '<p class="small"><strong>' + esc(t('pol.preset.state')) + '</strong></p><div id="p-preset-state" class="small"></div>' +
@@ -2092,6 +2098,7 @@ function readPolicyProt(p) {
   p.RemovableScan = rem === '' ? null : rem === 'true';
   p.UsbScan = $('#p-usb').value === '1';
   p.SmartScreen = num('p-ss'); p.EdgeSmartScreen = num('p-edge');
+  p.HideVirusUi = $('#p-hideui').checked;
   readPolicyApps();
   p.CfaApps = S.edit.CfaApps.filter(Boolean);
   readPolicyAsrCustom();

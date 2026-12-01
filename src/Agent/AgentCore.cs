@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.8.1";
+        public const string Version = "1.9.2";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -86,8 +86,8 @@ namespace PolicyDrop.Agent
             new Thread(StartTrays) { IsBackground = true, Name = "tray" }.Start();
         }
 
-        // 자동 업데이트·설치 뒤 서비스가 시작될 때: 로그온할 때 뜨도록 Run 키를 넣고, 지금 로그온한 사용자에게도 트레이를 띄움
-        // (설치 폴더의 exe로 서비스가 돌 때만. --run 시험 실행에서는 하지 않음)
+        // 로그온할 때 뜨도록 Run 키를 넣고, 30초마다 로그온한 세션에 트레이가 없으면 띄움
+        // (자동 업데이트 뒤, 또는 사용자가 작업 관리자로 끈 경우. 설치 폴더의 exe로 서비스가 돌 때만 — --run 시험 실행에서는 하지 않음)
         void StartTrays()
         {
             if (stopEv.WaitOne(5000)) return;
@@ -96,10 +96,32 @@ namespace PolicyDrop.Agent
                 string self = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
                 if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(AgentInstaller.InstalledExe), StringComparison.OrdinalIgnoreCase)) return;
                 AgentInstaller.SetTrayAutostart(true);
-                int n = TrayLauncher.StartInSessions(AgentInstaller.InstalledExe, "--tray", m => log.Write(m));
-                if (n > 0) log.Write("tray started in " + n + " session(s)");
             }
-            catch (Exception ex) { log.Write("tray start: " + ex.Message); }
+            catch (Exception ex) { log.Write("tray autostart: " + ex.Message); }
+            var logged = new HashSet<string>();   // 같은 실패는 한 번만 기록
+            do
+            {
+                try
+                {
+                    HashSet<int> have = TraySessions();
+                    int n = TrayLauncher.StartInSessions(AgentInstaller.InstalledExe, "--tray", have.Contains, m => { if (logged.Add(m)) log.Write(m); });
+                    if (n > 0) log.Write("tray started in " + n + " session(s)");
+                }
+                catch (Exception ex) { if (logged.Add(ex.Message)) log.Write("tray start: " + ex.Message); }
+            } while (!stopEv.WaitOne(30000));
+        }
+
+        // 트레이(이 exe 이름의 프로세스)가 떠 있는 사용자 세션
+        static HashSet<int> TraySessions()
+        {
+            var r = new HashSet<int>();
+            foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AgentInstaller.InstalledExe)))
+            {
+                try { if (p.SessionId != 0) r.Add(p.SessionId); }
+                catch { }
+                finally { p.Dispose(); }
+            }
+            return r;
         }
 
         // 제외 변경(5007)·위협(1116/1117)을 10초 점검을 기다리지 않고 바로 처리 (바이러스가 넣은 제외를 빨리 지우려고)
@@ -804,6 +826,11 @@ namespace PolicyDrop.Agent
                     r = LocalStatus(session);
                     r.Exclusions = ReadExclusions();
                     return r;
+                case "prot":
+                    if (!mine) return LocalError(session, "E_LOCKED");
+                    r = LocalStatus(session);
+                    r.Prot = ReadProt();
+                    return r;
                 case "unlock": return Unlock(q.Password, session, who);
                 case "lock":
                     if (mine) EndMaint("user");
@@ -880,6 +907,9 @@ namespace PolicyDrop.Agent
                 lock (gate) already = st.MaintUntil != null;
                 string rtp = null;
                 Dictionary<string, List<string>> excl = null;
+                Dictionary<string, long?> prefs = null;
+                Dictionary<string, int> asr = null;
+                List<RegEntry> pol = null;
                 if (!already)
                 {
                     rtp = Defender.GetRtp();
@@ -889,11 +919,16 @@ namespace PolicyDrop.Agent
                         excl = new Dictionary<string, List<string>>();
                         foreach (var kv in cur) excl[kv.Key] = new List<string>(kv.Value);
                     }
+                    prefs = ReadPrefValues();
+                    string mode; List<string> other; bool off;
+                    Defender.ActiveState(out mode, out other, out off);
+                    if (!off) asr = Defender.GetAsr();
+                    try { pol = LocalGpo.Read(); } catch (Exception ex) { log.Write("maint: Registry.pol unreadable: " + ex.Message); }
                 }
                 long now = Time.NowMs();
                 lock (gate)
                 {
-                    if (!already) { st.MaintRtp = rtp; st.MaintExcl = excl; }
+                    if (!already) { st.MaintRtp = rtp; st.MaintExcl = excl; st.MaintPrefs = prefs; st.MaintAsr = asr; st.MaintPol = pol; }
                     st.MaintUntil = now + MaintPlan.Minutes * 60000L;
                     st.MaintSession = session;
                     st.MaintUser = who;
@@ -902,7 +937,43 @@ namespace PolicyDrop.Agent
                     SaveLocked();   // 저장해 둔 값은 바로 기록 (곧 재부팅돼도 되돌리도록)
                 }
                 if (!already) Emit("local.unlock", null, who, MaintPlan.Minutes.ToString(), "local");
+
+                // 정책이 Windows 보안의 바이러스 방지 화면을 숨겼으면 로그인 중에는 보이게 (잠글 때 Registry.pol을 되돌리며 다시 숨김)
+                if (!already && pol != null && pol.Exists(SmartScreenPlan.IsVirusUi))
+                    WritePol(pol.FindAll(e => !SmartScreenPlan.IsVirusUi(e)));
             }
+        }
+
+        // Registry.pol을 쓰고 gpupdate는 뒤에서 (오래 걸려 트레이 요청이 시간 초과되지 않게)
+        void WritePol(List<RegEntry> list)
+        {
+            LocalGpo.Write(list);
+            ThreadPool.QueueUserWorkItem(_ => { string err = LocalGpo.Refresh(); if (err != null) log.Write("gpupdate: " + err); });
+        }
+
+        static int? ReadPolicyDword(string key, string name)
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64).OpenSubKey(key))
+                {
+                    object v = k == null ? null : k.GetValue(name);
+                    return v is int ? (int?)(int)v : null;
+                }
+            }
+            catch { return null; }
+        }
+
+        static LocalProt ReadProt()
+        {
+            var r = new LocalProt { Prefs = ReadPrefValues() };
+            string mode; List<string> other; bool off;
+            Defender.ActiveState(out mode, out other, out off);
+            r.DefenderInactive = off;
+            r.Asr = off ? new Dictionary<string, int>() : Defender.GetAsr();
+            r.SmartScreen = ReadPolicyDword(SmartScreenPlan.SysKey, "EnableSmartScreen");
+            r.EdgeSmartScreen = ReadPolicyDword(SmartScreenPlan.EdgeKey, "SmartScreenEnabled");
+            return r;
         }
 
         // 관리자 로그인 끝: 로그인 중에 바뀐 실시간 보호·제외를 로그인할 때 값으로 되돌리고, 정책을 다시 적용
@@ -912,10 +983,14 @@ namespace PolicyDrop.Agent
             {
                 string rtp, who;
                 Dictionary<string, List<string>> saved;
+                Dictionary<string, long?> prefs;
+                Dictionary<string, int> asr;
+                List<RegEntry> pol;
                 lock (gate)
                 {
                     if (st.MaintUntil == null) return;
                     rtp = st.MaintRtp; saved = st.MaintExcl; who = st.MaintUser;
+                    prefs = st.MaintPrefs; asr = st.MaintAsr; pol = st.MaintPol;
                 }
                 try
                 {
@@ -933,9 +1008,46 @@ namespace PolicyDrop.Agent
                 foreach (OwnedExclusion x in plan.Remove) RestoreExclusion(x, false);
                 foreach (OwnedExclusion x in plan.Add) RestoreExclusion(x, true);
 
+                // 보호 설정
+                if (prefs != null)
+                {
+                    Dictionary<string, long?> now = ReadPrefValues();
+                    foreach (var kv in prefs)
+                    {
+                        long? cur;
+                        if (!kv.Value.HasValue || !now.TryGetValue(kv.Key, out cur) || cur == kv.Value) continue;
+                        try
+                        {
+                            Defender.SetPreferences(new Dictionary<string, object> { { kv.Key, PrefValue(kv.Key, kv.Value.Value) } });
+                            Emit("pref.set", kv.Key, kv.Value.Value.ToString(), "restore", "local");
+                        }
+                        catch (Exception ex) { Emit("agent.error", "pref.set", kv.Key, ex.Message, "local"); }
+                    }
+                }
+                // ASR 규칙
+                if (asr != null)
+                {
+                    foreach (var kv in MaintPlan.RestoreAsr(asr, Defender.GetAsr()))
+                    {
+                        try
+                        {
+                            Defender.SetAsr(kv.Key, kv.Value);
+                            Emit("asr.set", kv.Key, kv.Value.HasValue ? kv.Value.Value.ToString() : null, "restore", "local");
+                        }
+                        catch (Exception ex) { Emit("agent.error", "asr.set", kv.Key, ex.Message, "local"); }
+                    }
+                }
+                // 로컬 그룹 정책 (SmartScreen, 바이러스 방지 화면 숨기기)
+                if (pol != null)
+                {
+                    try { if (!PolPlan.SameList(LocalGpo.Read(), pol)) WritePol(pol); }
+                    catch (Exception ex) { Emit("agent.error", "gpo", null, ex.Message, "local"); }
+                }
+
                 lock (gate)
                 {
                     st.MaintUntil = null; st.MaintSession = 0; st.MaintUser = null; st.MaintRtp = null; st.MaintExcl = null;
+                    st.MaintPrefs = null; st.MaintAsr = null; st.MaintPol = null;
                     policyDue = true;
                     stateDirty = true;
                     SaveLocked();
@@ -997,6 +1109,35 @@ namespace PolicyDrop.Agent
                         }
                         catch (Exception ex) { return Defender.IsTamperProtected() ? "E_TAMPER" : ex.Message; }
                         Emit(c.Type, c.Kind, v, null, "local");
+                        break;
+                    }
+                case "pref.set":
+                    {
+                        long v;
+                        if (!long.TryParse(c.Value, out v) || !MaintPlan.ValidPref(c.Kind, v)) return "E_VALUE";
+                        object val = PrefValue(c.Kind, v);
+                        PolicyValue block = ManagedPolicy.Blocks(c.Kind, val);
+                        if (block != null) return "E_POLICY|" + block.Source;
+                        Defender.SetPreferences(new Dictionary<string, object> { { c.Kind, val } });
+                        Emit("pref.set", c.Kind, v.ToString(), null, "local");
+                        break;
+                    }
+                case "asr.set":
+                    {
+                        if (!MaintPlan.ValidAsr(c.Kind, c.Value)) return "E_VALUE";
+                        string lockedBy = ManagedPolicy.AsrLockedBy(c.Kind);
+                        if (lockedBy != null) return "E_POLICY|" + lockedBy;
+                        int? action = string.IsNullOrEmpty(c.Value) ? (int?)null : int.Parse(c.Value);
+                        Defender.SetAsr(c.Kind.ToLowerInvariant(), action);
+                        Emit("asr.set", c.Kind.ToLowerInvariant(), c.Value, null, "local");
+                        break;
+                    }
+                case "ss.set":
+                    {
+                        if ((c.Kind != "win" && c.Kind != "edge") || (c.Value != null && c.Value != "" && c.Value != "0" && c.Value != "1")) return "E_VALUE";
+                        int? v = string.IsNullOrEmpty(c.Value) ? (int?)null : int.Parse(c.Value);
+                        WritePol(SmartScreenPlan.WithSmartScreen(LocalGpo.Read(), c.Kind == "edge", v));
+                        Emit("ss.set", c.Kind, c.Value, null, "local");
                         break;
                     }
                 case "scan":
