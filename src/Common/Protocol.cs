@@ -122,6 +122,7 @@ namespace PolicyDrop
         public string ServersTag;
         public AgentPackage Update;             // 설치할 새 에이전트 (자동 업데이트·업데이트 요청일 때만)
         public bool Pending;                    // 관리자 승인 대기 중 (명령·정책·업데이트 없음)
+        public string LocalAdmin;               // PC 관리 비밀번호 해시 (Crypto.HashPassword). null = 정하지 않음 → 트레이 로그인 불가
     }
 
     // 새 에이전트 exe. 서명된 응답으로 받은 해시와 맞을 때만 설치 (내려받기 자체는 평문 HTTP)

@@ -312,7 +312,7 @@ namespace PolicyDrop
         public static void Delete(string name) { Shell.Run(Shell.Sys("sc.exe"), "delete \"" + name + "\""); }
 
         // 실행 파일 경로가 target인 다른 프로세스를 끝냄 (서비스가 멈추지 않을 때)
-        static void KillByPath(string target)
+        public static void KillByPath(string target)
         {
             string full = Path.GetFullPath(target);
             int me = Process.GetCurrentProcess().Id;
@@ -327,6 +327,31 @@ namespace PolicyDrop
                 }
                 catch { }
                 finally { p.Dispose(); }
+            }
+        }
+
+        // 실행 중인 exe는 덮어쓸 수 없지만 이름은 바꿀 수 있음 (예: 사용자 세션의 트레이 아이콘) → 옆으로 옮긴 뒤 새 파일을 씀.
+        // 예전 .old가 아직 실행 중이면 지우지 못하므로 .old.<시각>으로 비켜 둠 (다음 업데이트 때 지움)
+        static bool MoveAside(string path, string old)
+        {
+            string dir = Path.GetDirectoryName(path);
+            foreach (string f in Directory.GetFiles(dir, Path.GetFileName(old) + ".*")) { try { File.Delete(f); } catch { } }
+            for (int i = 0; ; i++)
+            {
+                try
+                {
+                    if (File.Exists(old))
+                    {
+                        try { File.Delete(old); }
+                        catch (UnauthorizedAccessException) { File.Move(old, old + "." + DateTime.Now.Ticks); }
+                        catch (IOException) { File.Move(old, old + "." + DateTime.Now.Ticks); }
+                    }
+                    File.Move(path, old);
+                    return true;
+                }
+                catch (IOException) { if (i >= 20) return false; }
+                catch (UnauthorizedAccessException) { if (i >= 20) return false; }
+                System.Threading.Thread.Sleep(500);
             }
         }
 
@@ -417,7 +442,7 @@ namespace PolicyDrop
             foreach (var p in pairs)
             {
                 string old = p.Value + ".old";
-                if (File.Exists(p.Value) && !CopyRetry(p.Value, old)) { error = Tr.T("백업 실패: ", "Backup failed: ") + p.Value; break; }
+                if (File.Exists(p.Value) && !MoveAside(p.Value, old)) { error = Tr.T("백업 실패: ", "Backup failed: ") + p.Value; break; }
                 if (!CopyRetry(p.Key, p.Value)) { error = Tr.T("파일을 바꿀 수 없습니다 (사용 중): ", "Cannot replace the file (in use): ") + p.Value; break; }
                 done.Add(p);
                 say(Tr.T("바꿈: ", "Replaced: ") + p.Value);

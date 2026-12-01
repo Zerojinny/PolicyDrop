@@ -16,6 +16,20 @@ namespace PolicyDrop.Agent
             ServiceName = AgentCore.ServiceName;
             CanStop = true;
             CanShutdown = true;
+            CanHandleSessionChangeEvent = true;
+        }
+
+        // 로그오프·화면 잠금·원격 연결 끊김 → 그 세션의 관리자 로그인을 끝냄
+        protected override void OnSessionChange(SessionChangeDescription d)
+        {
+            if (core == null) return;
+            switch (d.Reason)
+            {
+                case SessionChangeReason.SessionLogoff: core.SessionEnded(d.SessionId, "logoff"); break;
+                case SessionChangeReason.SessionLock: core.SessionEnded(d.SessionId, "screenlock"); break;
+                case SessionChangeReason.ConsoleDisconnect:
+                case SessionChangeReason.RemoteDisconnect: core.SessionEnded(d.SessionId, "disconnect"); break;
+            }
         }
 
         protected override void OnStart(string[] args)
@@ -36,6 +50,25 @@ namespace PolicyDrop.Agent
         }
 
         public static string InstalledExe { get { return Path.Combine(InstallDir, "PolicyDrop.Agent.exe"); } }
+
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunValue = "PolicyDrop Tray";
+
+        // 모든 사용자가 로그온할 때 트레이 아이콘을 띄움
+        public static void SetTrayAutostart(bool on)
+        {
+            using (var k = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64).CreateSubKey(RunKey))
+            {
+                if (on) k.SetValue(RunValue, "\"" + InstalledExe + "\" --tray");
+                else k.DeleteValue(RunValue, false);
+            }
+        }
+
+        // 실행 중인 트레이(설치 폴더의 exe·업데이트 전 .old)를 끝냄
+        static void StopTrays()
+        {
+            ServiceTool.KillByPath(InstalledExe);
+            ServiceTool.KillByPath(InstalledExe + ".old");
+        }
 
         // 관리자 권한 폴더(Program Files)에 복사해 서비스로 등록. 일반 사용자가 실행 파일을 바꿔치기하지 못하게
         // image = true: 이미지를 만들 PC에서 실행. 이 PC 이름에서는 등록하지 않고, 복제한 PC(이름이 다름)에서 등록
@@ -61,6 +94,7 @@ namespace PolicyDrop.Agent
             Directory.CreateDirectory(InstallDir);
             if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase))
             {
+                StopTrays();   // 실행 중인 트레이가 exe를 잡고 있으면 덮어쓸 수 없음
                 // 설치 파일이면 붙은 설정(등록 코드)은 빼고 복사 → 설치된 exe는 서버의 에이전트와 같음
                 byte[] exe = File.ReadAllBytes(self);
                 int len;
@@ -88,6 +122,12 @@ namespace PolicyDrop.Agent
                 InstalledExe);
             ServiceTool.Start(AgentCore.ServiceName);
             Console.WriteLine(Tr.T("설치했습니다: ", "Installed: ") + InstalledExe);
+            try
+            {
+                SetTrayAutostart(true);
+                Process.Start(InstalledExe, "--tray");   // 지금 로그온한 사용자에게도 바로
+            }
+            catch (Exception ex) { Console.WriteLine(Tr.T("트레이 아이콘을 등록하지 못했습니다: ", "Could not register the tray icon: ") + ex.Message); }
             if (image)
             {
                 Console.WriteLine(Tr.T("이미지 모드: 이 PC(" + Environment.MachineName + ")에서는 등록하지 않습니다.",
@@ -228,6 +268,8 @@ namespace PolicyDrop.Agent
             AgentCore.Revert(st, log);
             AgentState.Delete();
             FirewallRemove();
+            try { SetTrayAutostart(false); } catch { }
+            StopTrays();
             Console.WriteLine(Tr.T("에이전트를 제거했습니다. 이 에이전트가 끈 실시간 보호를 켜고, 정책으로 넣은 제외를 지웠습니다.",
                                    "Agent removed. Real-time protection turned off by the agent was turned back on, and policy exclusions were removed."));
             Console.WriteLine(Tr.T("서버 대시보드에서도 이 PC를 삭제하세요.", "Also delete this PC in the server dashboard."));
@@ -279,6 +321,7 @@ namespace PolicyDrop.Agent
                                    "    --image: on the PC you capture an image from. Does not enroll here; clones enroll on first start under a new name"));
             Console.WriteLine("  PolicyDrop.Agent.exe --update [--force] " + Tr.T("(설치된 에이전트를 이 버전으로 바꿈, 등록 유지. 같거나 오래된 버전이면 --force 필요)", "(replace the installed agent with this version, stays enrolled; --force for same/older)"));
             Console.WriteLine("  PolicyDrop.Agent-Setup-....exe [--setup] " + Tr.T("(대시보드에서 받은 설치 파일: 더블클릭하거나 배포 도구에서 관리자로 --setup)", "(setup file from the dashboard: double-click, or --setup as admin from a deployment tool)"));
+            Console.WriteLine("  PolicyDrop.Agent.exe --tray       " + Tr.T("(트레이 아이콘, 로그온할 때 자동 실행)", "(tray icon, starts at sign-in)"));
             Console.WriteLine("  PolicyDrop.Agent.exe --uninstall");
             Console.WriteLine("  PolicyDrop.Agent.exe --status");
             Console.WriteLine("  PolicyDrop.Agent.exe --run        " + Tr.T("(서비스 없이 콘솔에서 실행, 시험용)", "(run in this console without the service, for testing)"));
@@ -304,6 +347,7 @@ namespace PolicyDrop.Agent
         {
             // 서비스가 내려받은 새 exe로 자기를 바꿀 때 (서비스에서 띄우므로 대화형이 아님 → 서비스 실행보다 먼저 봄)
             if (args.Length == 1 && args[0] == "--self-update") return AgentInstaller.SelfUpdate();
+            if (args.Length == 1 && args[0] == "--tray") return TrayProgram.Run();
             if (!Environment.UserInteractive)
             {
                 ServiceBase.Run(new AgentService());

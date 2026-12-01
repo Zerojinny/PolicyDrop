@@ -63,6 +63,14 @@ const L = {
     'cmd.refresh': '상태 새로 고침', 'cmd.rtp.on': '실시간 보호 켜기', 'cmd.rtp.off': '실시간 보호 끄기 ({0})', 'cmd.excl.add': '제외 추가: {0}', 'cmd.excl.remove': '제외 제거: {0}',
     'cmd.scan': '{0}', 'cmd.sigupdate': '보호 업데이트', 'cmd.unenroll': '에이전트 해제',
 
+    'by.local': 'PC 관리자', 'evt.local': 'PC 관리자 로그인',
+    'ev.local.unlock': '{0}이(가) PC 관리자로 로그인 ({1}분)', 'ev.local.lock': 'PC 관리자 로그인 끝 ({0}) — 바꾼 설정을 되돌림', 'ev.local.fail': '{0}의 PC 관리 비밀번호가 틀림 ({1}번째)',
+    'lk.user': '잠그기', 'lk.logoff': '로그오프', 'lk.screenlock': '화면 잠금', 'lk.disconnect': '연결 끊김', 'lk.timeout': '시간 지남', 'lk.tray': '트레이 종료', 'lk.restart': '서비스 다시 시작',
+    'set.la': 'PC 관리 비밀번호', 'set.la.help': '각 PC의 트레이 아이콘에서 이 비밀번호로 로그인하면 {0}분 동안 그 PC의 실시간 보호·제외를 바꾸고 검사할 수 있습니다. 로그오프·화면 잠금·시간이 지나면 바꾼 설정은 원래대로 돌아가고 정책을 다시 따릅니다. 정하지 않으면 트레이에서 로그인할 수 없습니다.',
+    'set.la.on': '설정됨', 'set.la.off': '정하지 않음', 'set.la.new': '새 PC 관리 비밀번호 (8자 이상)', 'set.la.save': '저장', 'set.la.clear': '지우기',
+    'set.la.saved': 'PC 관리 비밀번호를 저장했습니다. 각 PC가 다음 연결 때 받습니다.', 'set.la.cleared': 'PC 관리 비밀번호를 지웠습니다.',
+    'set.la.warn': '비밀번호 해시가 모든 PC에 저장됩니다. 대시보드 비밀번호와 다른 값을 쓰세요.', 'err.localadmin.short': '8자 이상으로 정하세요.',
+    'audit.localadmin.set': 'PC 관리 비밀번호 정함', 'audit.localadmin.clear': 'PC 관리 비밀번호 지움',
     'by.server': '대시보드', 'by.policy': '정책', 'by.timer': '예약 시각', 'by.external': '외부', 'by.gpo': '그룹 정책', 'by.agent': '에이전트',
     'ev.agent.start': '에이전트 시작 ({0})', 'ev.agent.enrolled': '서버에 등록됨', 'ev.agent.error': '오류: {0}',
     'ev.rtp.on': '실시간 보호 켜짐', 'ev.rtp.off': '실시간 보호 꺼짐', 'ev.rtp.off.min': '실시간 보호 꺼짐 ({0})',
@@ -343,6 +351,14 @@ const L = {
     'cmd.refresh': 'Refresh status', 'cmd.rtp.on': 'Turn on real-time protection', 'cmd.rtp.off': 'Turn off real-time protection ({0})', 'cmd.excl.add': 'Add exclusion: {0}', 'cmd.excl.remove': 'Remove exclusion: {0}',
     'cmd.scan': '{0}', 'cmd.sigupdate': 'Update protection', 'cmd.unenroll': 'Unenroll agent',
 
+    'by.local': 'PC admin', 'evt.local': 'PC admin sign-in',
+    'ev.local.unlock': '{0} signed in as PC admin ({1} min)', 'ev.local.lock': 'PC admin sign-in ended ({0}) — changed settings put back', 'ev.local.fail': 'Wrong PC admin password from {0} (attempt {1})',
+    'lk.user': 'locked', 'lk.logoff': 'signed out', 'lk.screenlock': 'screen locked', 'lk.disconnect': 'disconnected', 'lk.timeout': 'timed out', 'lk.tray': 'tray closed', 'lk.restart': 'service restarted',
+    'set.la': 'PC admin password', 'set.la.help': 'Signing in with this password from the tray icon on a PC allows changing that PC\'s real-time protection and exclusions and running scans for {0} minutes. Signing out, locking the screen or timing out puts changed settings back and the policy applies again. Without it, nobody can sign in from the tray.',
+    'set.la.on': 'Set', 'set.la.off': 'Not set', 'set.la.new': 'New PC admin password (8+ characters)', 'set.la.save': 'Save', 'set.la.clear': 'Clear',
+    'set.la.saved': 'PC admin password saved. Each PC receives it on its next connection.', 'set.la.cleared': 'PC admin password cleared.',
+    'set.la.warn': 'The password hash is stored on every PC. Use a different value from the dashboard password.', 'err.localadmin.short': 'Use at least 8 characters.',
+    'audit.localadmin.set': 'PC admin password set', 'audit.localadmin.clear': 'PC admin password cleared',
     'by.server': 'Dashboard', 'by.policy': 'Policy', 'by.timer': 'Timer', 'by.external': 'External', 'by.gpo': 'Group Policy', 'by.agent': 'Agent',
     'ev.agent.start': 'Agent started ({0})', 'ev.agent.enrolled': 'Enrolled with the server', 'ev.agent.error': 'Error: {0}',
     'ev.rtp.on': 'Real-time protection on', 'ev.rtp.off': 'Real-time protection off', 'ev.rtp.off.min': 'Real-time protection off ({0})',
@@ -884,6 +900,9 @@ function eventText(e) {
       return t('ev.threat.clean', p[0], p[1]);
     }
     case 'gpo.applied': return t('ev.gpo.applied', e.Value || '0');
+    case 'local.unlock': return t('ev.local.unlock', e.Value || '?', e.Detail || '30');
+    case 'local.lock': return t('ev.local.lock', t('lk.' + (e.Detail || 'user')));
+    case 'local.fail': return t('ev.local.fail', e.Value || '?', e.Detail || '1');
     case 'asr.block': case 'asr.audit': return t('ev.' + e.Type, asrName(e.Kind), e.Value || '—') + (e.Detail ? ' · ' + t('ev.net.proc', e.Detail) : '');
     case 'net.block': case 'net.audit': return t('ev.' + e.Type, e.Value || '—') + (e.Detail ? ' · ' + t('ev.net.proc', e.Detail) : '') + (e.Kind ? ' · ' + e.Kind : '');
     case 'usb.scan': return t('ev.usb.scan', e.Value || '');
@@ -919,7 +938,7 @@ function eventClass(e) {
   if (e.Type === 'threat.clean' && e.Detail) return 'bad';
   if (e.Type === 'excl.guard') return 'bad';
   if (e.Type === 'agent.update.fail') return 'bad';
-  if (e.Type === 'threat.restore' || e.Type === 'scan.offline' || e.Type === 'net.block' || e.Type === 'asr.block') return 'warn';
+  if (e.Type === 'threat.restore' || e.Type === 'scan.offline' || e.Type === 'net.block' || e.Type === 'asr.block' || e.Type === 'local.fail') return 'warn';
   if (e.Type === 'rtp.off' || (e.By === 'external' && (e.Type.startsWith('excl.') || e.Type.startsWith('rtp.')))) return 'warn';
   return '';
 }
@@ -2345,7 +2364,7 @@ function showEvents() {
   $('#main').innerHTML = '<h1>' + esc(t('ev.title')) + '</h1><p></p><div class="toolbar">' +
     '<select id="ev-pc" aria-label="' + esc(t('col.pc')) + '"><option value="">' + esc(t('ev.filter.pc')) + '</option></select>' +
     '<select id="ev-type" aria-label="' + esc(t('lbl.ev.type')) + '"><option value="">' + esc(t('ev.filter.type')) + '</option>' +
-    ['threat', 'asr', 'net', 'rtp', 'excl', 'scan', 'sig', 'policy', 'agent'].map(k => '<option value="' + k + '">' + esc(t('evt.' + k)) + '</option>').join('') + '</select>' +
+    ['threat', 'asr', 'net', 'rtp', 'excl', 'scan', 'sig', 'policy', 'local', 'agent'].map(k => '<option value="' + k + '">' + esc(t('evt.' + k)) + '</option>').join('') + '</select>' +
     '<input type="search" id="ev-q" placeholder="' + esc(t('ev.search')) + '" aria-label="' + esc(t('ev.search')) + '">' +
     '</div><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.pc')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="ev-body"></tbody></table></div>';
   let q;
@@ -2549,6 +2568,13 @@ async function showSettings() {
       '<label class="field"><span>' + esc(t('set.pw.new')) + '</span><input type="password" id="pw-new" autocomplete="new-password" required minlength="8"></label>' +
       '<label class="field"><span>' + esc(t('setup.pw2')) + '</span><input type="password" id="pw-new2" autocomplete="new-password" required minlength="8"></label>' +
       '<p class="error" id="pw-err" role="alert"></p><button type="submit">' + esc(t('set.pw.go')) + '</button></form><p class="small muted">' + esc(t('set.pw.reset')) + '</p></div></div>' +
+      '<p></p><div class="card"><h2>' + esc(t('set.la')) + ' <span class="badge ' + (s.LocalAdminSet ? 'ok' : '') + '">' + esc(t(s.LocalAdminSet ? 'set.la.on' : 'set.la.off')) + '</span></h2>' +
+      '<p class="small muted">' + esc(t('set.la.help', 30)) + '</p><form id="la-form">' +
+      '<label class="field"><span>' + esc(t('set.la.new')) + '</span><input type="password" id="la-new" autocomplete="new-password" minlength="8"></label>' +
+      '<label class="field"><span>' + esc(t('setup.pw2')) + '</span><input type="password" id="la-new2" autocomplete="new-password" minlength="8"></label>' +
+      '<p class="error" id="la-err" role="alert"></p><p class="note small">' + esc(t('set.la.warn')) + '</p>' +
+      '<div class="row"><button type="submit" class="primary">' + esc(t('set.la.save')) + '</button>' +
+      (s.LocalAdminSet ? '<button type="button" class="danger" id="la-clear">' + esc(t('set.la.clear')) + '</button>' : '') + '</div></form></div>' +
       '<p></p><div class="grid2">' +
       // 서버 주소 알리기
       '<div class="card"><h2>' + esc(t('set.addrs')) + '</h2><form id="addr-form">' +
@@ -2594,6 +2620,21 @@ async function showSettings() {
       });
     };
     ['#set-form', '#addr-form', '#upd-form'].forEach(f => $(f).addEventListener('submit', saveAll));
+    $('#la-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const box = $('#la-err'), a = $('#la-new'), b = $('#la-new2');
+      box.textContent = '';
+      [a, b].forEach(i => { i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby'); });
+      const fail = (msg, input) => { box.textContent = msg; input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'la-err'); input.focus(); };
+      if (a.value.length < 8) { fail(t('err.localadmin.short'), a); return; }
+      if (a.value !== b.value) { fail(t('setup.mismatch'), b); return; }
+      try { await api('localadmin', { Password: a.value }); toast(t('set.la.saved')); await showSettings(); }
+      catch (x) { if (x.code !== 'login') fail(errMsg(x), a); }
+    });
+    if ($('#la-clear')) $('#la-clear').addEventListener('click', async () => {
+      if (!(await ask(t('set.la.clear') + '?', t('set.la.clear'), true))) return;
+      await guarded(async () => { await api('localadmin', { Password: '' }); toast(t('set.la.cleared')); await showSettings(); });
+    });
     $('#pw-form').addEventListener('submit', async e => {
       e.preventDefault();
       const box = $('#pw-err');

@@ -55,6 +55,14 @@ namespace PolicyDrop.Agent
         // 시간 제한 제외 (서버 명령). 시각이 지나면 지움
         public List<TimedExclusion> TimedExcl = new List<TimedExclusion>();
 
+        // 트레이 관리자 로그인 (PC 관리 비밀번호). 로그인 중에는 정책을 강제하지 않고, 끝나면 아래 값으로 되돌림
+        public string LocalAdminHash;
+        public long? MaintUntil;                              // 로그인이 끝나는 시각 (null = 잠김)
+        public int MaintSession;                              // 로그인한 Windows 세션
+        public string MaintUser;
+        public string MaintRtp;                               // 로그인할 때의 실시간 보호 "on"/"off"/"unknown"
+        public Dictionary<string, List<string>> MaintExcl;    // 로그인할 때의 제외 목록 (null = 읽을 수 없었음)
+
         // 기록
         public long LastEventRecord = -1;
         public List<string> DoneCommands = new List<string>();

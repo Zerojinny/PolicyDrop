@@ -13,7 +13,7 @@ namespace PolicyDrop.Agent
     //   명령: 빠른 명령은 작업 스레드 하나에서 차례로, 검사·업데이트는 따로
     class AgentCore
     {
-        public const string Version = "1.7.1";
+        public const string Version = "1.8.1";
         public const string ServiceName = "PolicyDropAgent";
 
         readonly object gate = new object();
@@ -51,6 +51,13 @@ namespace PolicyDrop.Agent
         long lastPolicyRun;
         long nextEventRead;
 
+        // 트레이 관리자 로그인
+        LocalServer local;
+        readonly object maintGate = new object();   // 로그인 시작·끝을 한 번에 하나씩
+        long maintBeat;                             // 로그인한 세션의 트레이가 마지막으로 물은 시각
+        int pwFails;
+        long pwWaitUntil;
+
         public AgentCore()
         {
             Files.EnsureSecureDir(AgentState.Dir);
@@ -66,10 +73,33 @@ namespace PolicyDrop.Agent
             syncThread = new Thread(SyncLoop) { IsBackground = true, Name = "sync" };
             tickThread = new Thread(TickLoop) { IsBackground = true, Name = "tick" };
             workThread = new Thread(WorkLoop) { IsBackground = true, Name = "work" };
+            // 관리자 로그인 중에 서비스가 멈췄으면(재부팅 등) 원래대로 돌림
+            bool wasMaint;
+            lock (gate) wasMaint = st.MaintUntil != null;
+            if (wasMaint) EndMaint("restart");
             tickThread.Start();
             workThread.Start();
             syncThread.Start();
             StartWatcher();
+            local = new LocalServer(HandleLocal, m => log.Write(m));
+            local.Start();
+            new Thread(StartTrays) { IsBackground = true, Name = "tray" }.Start();
+        }
+
+        // 자동 업데이트·설치 뒤 서비스가 시작될 때: 로그온할 때 뜨도록 Run 키를 넣고, 지금 로그온한 사용자에게도 트레이를 띄움
+        // (설치 폴더의 exe로 서비스가 돌 때만. --run 시험 실행에서는 하지 않음)
+        void StartTrays()
+        {
+            if (stopEv.WaitOne(5000)) return;
+            try
+            {
+                string self = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(AgentInstaller.InstalledExe), StringComparison.OrdinalIgnoreCase)) return;
+                AgentInstaller.SetTrayAutostart(true);
+                int n = TrayLauncher.StartInSessions(AgentInstaller.InstalledExe, "--tray", m => log.Write(m));
+                if (n > 0) log.Write("tray started in " + n + " session(s)");
+            }
+            catch (Exception ex) { log.Write("tray start: " + ex.Message); }
         }
 
         // 제외 변경(5007)·위협(1116/1117)을 10초 점검을 기다리지 않고 바로 처리 (바이러스가 넣은 제외를 빨리 지우려고)
@@ -93,6 +123,7 @@ namespace PolicyDrop.Agent
 
         public void Stop()
         {
+            if (local != null) local.Stop();
             try { if (watcher != null) { watcher.Enabled = false; watcher.Dispose(); } } catch { }
             stopEv.Set();
             tx.AbortWait();
@@ -382,6 +413,12 @@ namespace PolicyDrop.Agent
             // 관리자 승인 대기 → 승인됨
             lock (gate)
             {
+                if (st.LocalAdminHash != resp.LocalAdmin)
+                {
+                    st.LocalAdminHash = resp.LocalAdmin;
+                    stateDirty = true;
+                    log.Write(resp.LocalAdmin == null ? "PC admin password cleared" : "PC admin password received");
+                }
                 if (st.ApprovalPending != resp.Pending)
                 {
                     st.ApprovalPending = resp.Pending;
@@ -466,6 +503,12 @@ namespace PolicyDrop.Agent
         {
             long now = Time.NowMs();
 
+            // 0) 관리자 로그인: 시간이 지났거나 트레이가 1분 동안 묻지 않으면(트레이 종료) 잠금
+            long? mu;
+            long beat;
+            lock (gate) { mu = st.MaintUntil; beat = maintBeat; }
+            if (mu != null && (now >= mu.Value || now - beat > MaintPlan.HeartbeatMs)) EndMaint(now >= mu.Value ? "timeout" : "tray");
+
             // 1) 시간 지정 끄기가 끝났으면 다시 켬
             long? until;
             lock (gate) until = st.TimedOffUntil;
@@ -513,7 +556,7 @@ namespace PolicyDrop.Agent
 
             // 3) 정책 (받았을 때 바로, 그 뒤 5분마다)
             bool due;
-            lock (gate) due = policyDue || now - lastPolicyRun > 5 * 60 * 1000;
+            lock (gate) due = (policyDue || now - lastPolicyRun > 5 * 60 * 1000) && st.MaintUntil == null;   // 관리자 로그인 중에는 강제하지 않음
             if (due)
             {
                 lock (gate) { policyDue = false; lastPolicyRun = now; }
@@ -607,14 +650,7 @@ namespace PolicyDrop.Agent
 
             // 제외
             List<OwnedExclusion> desired = PolicyPlan.Desired(p);
-            Dictionary<string, string[]> current = null;
-            if (!ManagedPolicy.ExclusionsHidden())
-            {
-                current = new Dictionary<string, string[]>();
-                foreach (string k in PolicyPlan.Kinds) current[k] = Defender.GetExclusions(k);
-                foreach (var kv in current)
-                    if (kv.Value.Length == 1 && kv.Value[0].StartsWith("N/A", StringComparison.OrdinalIgnoreCase)) { current = null; break; }
-            }
+            Dictionary<string, string[]> current = ReadExclusions();
             ExclusionPlan plan = PolicyPlan.Diff(desired, current, owned);
             var newOwned = new List<OwnedExclusion>(plan.KeepOwned);
             bool tamper = false;
@@ -731,6 +767,247 @@ namespace PolicyDrop.Agent
                 if (issues.Count == 0) Emit("policy.applied", null, p.Name, "v" + p.Version, "policy");
                 else Emit("policy.issue", null, p.Name, string.Join("\n", issues.ToArray()), "policy");
             }
+        }
+
+        // 지금 Defender 제외 목록. 그룹 정책이 숨겨 읽을 수 없으면 null
+        static Dictionary<string, string[]> ReadExclusions()
+        {
+            if (ManagedPolicy.ExclusionsHidden()) return null;
+            var current = new Dictionary<string, string[]>();
+            foreach (string k in PolicyPlan.Kinds)
+            {
+                string[] v = Defender.GetExclusions(k);
+                if (v.Length == 1 && v[0].StartsWith("N/A", StringComparison.OrdinalIgnoreCase)) return null;
+                current[k] = v;
+            }
+            return current;
+        }
+
+        // ===== 트레이 (LocalServer가 연결마다 부름) =====
+        LocalReply HandleLocal(LocalReq q, int session, string user)
+        {
+            if (q == null) return new LocalReply { Error = "E_BAD" };
+            string who = user ?? ("session " + session);
+            long now = Time.NowMs();
+            bool mine;
+            lock (gate)
+            {
+                mine = st.MaintUntil != null && st.MaintSession == session;
+                if (mine) maintBeat = now;
+            }
+            LocalReply r;
+            switch (q.Op)
+            {
+                case "status": return LocalStatus(session);
+                case "excl":
+                    if (!mine) return LocalError(session, "E_LOCKED");
+                    r = LocalStatus(session);
+                    r.Exclusions = ReadExclusions();
+                    return r;
+                case "unlock": return Unlock(q.Password, session, who);
+                case "lock":
+                    if (mine) EndMaint("user");
+                    return LocalStatus(session);
+                case "cmd":
+                    if (!mine) return LocalError(session, "E_LOCKED");
+                    string err;
+                    try { err = LocalCommand(q.Cmd); }
+                    catch (Exception ex) { err = ex.Message; }
+                    return err == null ? LocalStatus(session) : LocalError(session, err);
+                default: return LocalError(session, "E_BAD");
+            }
+        }
+
+        LocalReply LocalError(int session, string err)
+        {
+            LocalReply r = LocalStatus(session);
+            r.Ok = false;
+            r.Error = err;
+            return r;
+        }
+
+        LocalReply LocalStatus(int session)
+        {
+            long now = Time.NowMs();
+            var r = new LocalReply { Ok = true, Version = Version };
+            lock (gate)
+            {
+                r.Enrolled = st.Enrolled;
+                r.Policy = st.Policy == null ? null : st.Policy.Name;
+                r.Compliant = st.PolicyCompliant;
+                r.Server = st.LastGoodServer;
+                r.Busy = busy;
+                r.Rtp = status != null ? status.Rtp : null;
+                r.PasswordSet = !string.IsNullOrEmpty(st.LocalAdminHash);
+                r.Unlocked = st.MaintUntil != null && st.MaintSession == session;
+                r.OtherSession = st.MaintUntil != null && !r.Unlocked;
+                r.UnlockedUntil = r.Unlocked ? st.MaintUntil : null;
+                r.WaitUntil = pwWaitUntil > now ? (long?)pwWaitUntil : null;
+            }
+            return r;
+        }
+
+        LocalReply Unlock(string password, int session, string who)
+        {
+            long now = Time.NowMs();
+            string hash;
+            lock (gate)
+            {
+                if (pwWaitUntil > now) return LocalError(session, "E_WAIT");
+                if (st.MaintUntil != null && st.MaintSession != session) return LocalError(session, "E_OTHER");
+                hash = st.LocalAdminHash;
+            }
+            if (string.IsNullOrEmpty(hash)) return LocalError(session, "E_NOPASSWORD");
+            if (session <= 0) return LocalError(session, "E_SESSION");   // 세션 0(서비스)·알 수 없음
+            if (!Crypto.VerifyPassword(password ?? "", hash))
+            {
+                int n;
+                lock (gate) { n = ++pwFails; pwWaitUntil = Time.NowMs() + MaintPlan.WaitMs(n); }
+                Emit("local.fail", null, who, n.ToString(), "local");
+                return LocalError(session, "E_PASSWORD");
+            }
+            lock (gate) { pwFails = 0; pwWaitUntil = 0; }
+            BeginMaint(session, who);
+            return LocalStatus(session);
+        }
+
+        // 관리자 로그인 시작: 지금 실시간 보호·제외를 저장해 두고 (끝날 때 되돌림) 정책 강제를 멈춤. 이미 로그인 중이면 시간만 늘림
+        void BeginMaint(int session, string who)
+        {
+            lock (maintGate)
+            {
+                bool already;
+                lock (gate) already = st.MaintUntil != null;
+                string rtp = null;
+                Dictionary<string, List<string>> excl = null;
+                if (!already)
+                {
+                    rtp = Defender.GetRtp();
+                    Dictionary<string, string[]> cur = ReadExclusions();
+                    if (cur != null)
+                    {
+                        excl = new Dictionary<string, List<string>>();
+                        foreach (var kv in cur) excl[kv.Key] = new List<string>(kv.Value);
+                    }
+                }
+                long now = Time.NowMs();
+                lock (gate)
+                {
+                    if (!already) { st.MaintRtp = rtp; st.MaintExcl = excl; }
+                    st.MaintUntil = now + MaintPlan.Minutes * 60000L;
+                    st.MaintSession = session;
+                    st.MaintUser = who;
+                    maintBeat = now;
+                    stateDirty = true;
+                    SaveLocked();   // 저장해 둔 값은 바로 기록 (곧 재부팅돼도 되돌리도록)
+                }
+                if (!already) Emit("local.unlock", null, who, MaintPlan.Minutes.ToString(), "local");
+            }
+        }
+
+        // 관리자 로그인 끝: 로그인 중에 바뀐 실시간 보호·제외를 로그인할 때 값으로 되돌리고, 정책을 다시 적용
+        void EndMaint(string reason)
+        {
+            lock (maintGate)
+            {
+                string rtp, who;
+                Dictionary<string, List<string>> saved;
+                lock (gate)
+                {
+                    if (st.MaintUntil == null) return;
+                    rtp = st.MaintRtp; saved = st.MaintExcl; who = st.MaintUser;
+                }
+                try
+                {
+                    string nowRtp = Defender.GetRtp();
+                    if ((rtp == "on" || rtp == "off") && (nowRtp == "on" || nowRtp == "off") && nowRtp != rtp)
+                    {
+                        self.Record(rtp, null, null, Time.NowMs());
+                        Defender.SetRealtime(rtp == "on");
+                        Emit("rtp." + rtp, null, null, null, "local");
+                    }
+                }
+                catch (Exception ex) { Emit("agent.error", "rtp." + rtp, null, ex.Message, "local"); }
+
+                ExclusionPlan plan = MaintPlan.Restore(saved, saved == null ? null : ReadExclusions());
+                foreach (OwnedExclusion x in plan.Remove) RestoreExclusion(x, false);
+                foreach (OwnedExclusion x in plan.Add) RestoreExclusion(x, true);
+
+                lock (gate)
+                {
+                    st.MaintUntil = null; st.MaintSession = 0; st.MaintUser = null; st.MaintRtp = null; st.MaintExcl = null;
+                    policyDue = true;
+                    stateDirty = true;
+                    SaveLocked();
+                }
+                Emit("local.lock", null, who, reason, "local");
+                tickEv.Set();
+            }
+        }
+
+        void RestoreExclusion(OwnedExclusion x, bool add)
+        {
+            try
+            {
+                self.Record(add ? "add" : "remove", x.Kind, x.Value, Time.NowMs());
+                Defender.SetExclusion(x.Kind, x.Value, add);
+                Emit(add ? "excl.add" : "excl.remove", x.Kind, x.Value, null, "local");
+            }
+            catch (Exception ex) { Emit("agent.error", add ? "excl.add" : "excl.remove", x.Value, ex.Message, "local"); }
+        }
+
+        // 서비스가 알려 준 세션 끝 (로그오프·화면 잠금·연결 끊김)
+        public void SessionEnded(int session, string reason)
+        {
+            bool mine;
+            lock (gate) mine = st != null && st.MaintUntil != null && st.MaintSession == session;
+            if (mine) ThreadPool.QueueUserWorkItem(_ => { try { EndMaint(reason); } catch (Exception ex) { log.Write("lock error: " + ex.Message); } });
+        }
+
+        // 트레이에서 바꾸기 (관리자 로그인 중에만). 여기서 바꾼 실시간 보호·제외는 잠글 때 원래대로 돌아감. 성공이면 null
+        string LocalCommand(AgentCommand c)
+        {
+            if (c == null) return "E_BAD";
+            long now = Time.NowMs();
+            switch (c.Type)
+            {
+                case "rtp.on":
+                case "rtp.off":
+                    {
+                        bool on = c.Type == "rtp.on";
+                        PolicyValue pol = ManagedPolicy.Get("DisableRealtimeMonitoring");
+                        if (pol != null && pol.Value is bool && (bool)pol.Value == on) return "E_POLICY|" + pol.Source;
+                        if (!on && Defender.IsTamperProtected()) return "E_TAMPER";
+                        self.Record(on ? "on" : "off", null, null, now);
+                        Defender.SetRealtime(on);
+                        Emit(c.Type, null, null, null, "local");
+                        break;
+                    }
+                case "excl.add":
+                case "excl.remove":
+                    {
+                        string err = CheckValue(c);
+                        if (err != null) return err;
+                        bool add = c.Type == "excl.add";
+                        string v = add ? ExclusionScope.Effective(c.Kind, c.Value.Trim(), false) : c.Value;   // 지울 때는 글자 그대로
+                        try
+                        {
+                            self.Record(add ? "add" : "remove", c.Kind, v, now);
+                            Defender.SetExclusion(c.Kind, v, add);
+                        }
+                        catch (Exception ex) { return Defender.IsTamperProtected() ? "E_TAMPER" : ex.Message; }
+                        Emit(c.Type, c.Kind, v, null, "local");
+                        break;
+                    }
+                case "scan":
+                case "sigupdate":
+                    lock (gate) if (busy != null) return "E_BUSY|" + busy;
+                    Submit(new AgentCommand { Id = "local-" + now, Type = c.Type, ScanType = c.ScanType == "full" ? "full" : "quick" }, "local");
+                    break;
+                default: return "E_BAD";
+            }
+            CollectStatusSoon();
+            return null;
         }
 
         // 허용: 정책 항목, 정책이 넣은 것, 시간 제한 제외, 대시보드에서 넣은 것, 조직 정책이 넣은 것

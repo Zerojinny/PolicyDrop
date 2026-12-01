@@ -357,6 +357,38 @@ namespace PolicyDrop.Agent
         }
     }
 
+    // ===== 트레이 관리자 로그인 =====
+    static class MaintPlan
+    {
+        public const int Minutes = 30;              // 로그인 유지 시간
+        public const long HeartbeatMs = 60000;      // 트레이가 이만큼 묻지 않으면(종료·강제 종료) 잠금
+
+        // 틀린 횟수 → 다음 시도까지 기다릴 시간. 4번까지는 바로, 5번째부터 1분·2분·4분… 최대 1시간
+        public static long WaitMs(int fails)
+        {
+            if (fails < 5) return 0;
+            return Math.Min(3600000L, 60000L << Math.Min(6, fails - 5));
+        }
+
+        // 로그인할 때 저장한 제외 목록으로 되돌릴 차이 (값은 글자 그대로 비교: Defender에 있는 그대로 지우고 넣음)
+        //   shortcut: 로그인 중에 대시보드가 넣고 뺀 제외도 되돌림, 드문 일이라 그대로 둠
+        public static ExclusionPlan Restore(Dictionary<string, List<string>> saved, Dictionary<string, string[]> current)
+        {
+            var p = new ExclusionPlan();
+            if (saved == null || current == null) return p;
+            foreach (var kv in saved)
+            {
+                string[] now;
+                if (kv.Value == null || !current.TryGetValue(kv.Key, out now)) continue;
+                foreach (string v in now)
+                    if (!kv.Value.Exists(x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase))) p.Remove.Add(new OwnedExclusion { Kind = kv.Key, Value = v });
+                foreach (string v in kv.Value)
+                    if (Array.FindIndex(now, x => string.Equals(x, v, StringComparison.OrdinalIgnoreCase)) < 0) p.Add.Add(new OwnedExclusion { Kind = kv.Key, Value = v });
+            }
+            return p;
+        }
+    }
+
     // ===== 시간 제한 제외 =====
     static class TimedPlan
     {

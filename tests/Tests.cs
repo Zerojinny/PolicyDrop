@@ -49,6 +49,8 @@ namespace PolicyDrop.Tests
             Run("validation", ValidationTests);
             Run("json", JsonTests);
             Run("setup bundle", SetupBundleTests);
+            Run("tray sign-in", MaintTests);
+            Run("tray pipe", LocalPipeTests);
             Run("integration", IntegrationTests);
             Console.WriteLine();
             Console.WriteLine(failed == 0 ? "ALL PASSED (" + passed + ")" : failed + " FAILED, " + passed + " passed");
@@ -811,6 +813,45 @@ namespace PolicyDrop.Tests
                     True(rr.Exists(e => e.Name == "NoDriveTypeAutoRun" && e.Kind == "dword"), "real admx: writes NoDriveTypeAutoRun");
                 }
             }
+        }
+
+        static void LocalPipeTests()
+        {
+            var srv = new LocalServer((q, session, user) => new LocalReply { Ok = q != null && q.Op == "status", Version = "t", Unlocked = session > 0 }, m => { });
+            srv.Start();
+            try
+            {
+                using (var c = new System.IO.Pipes.NamedPipeClientStream(".", LocalPipe.Name, System.IO.Pipes.PipeDirection.InOut))
+                {
+                    c.Connect(3000);
+                    LocalPipe.WriteLine(c, Json.Write(new LocalReq { Op = "status" }));
+                    LocalReply r = Json.Read<LocalReply>(LocalPipe.ReadLine(c, 65536));
+                    Eq(true, r.Ok, "pipe: round trip");
+                    Eq("t", r.Version, "pipe: reply");
+                    Eq(true, r.Unlocked, "pipe: client session seen");
+                }
+                // 이 시험은 사용자 세션에서 도는 파이프 → 트레이는 서비스(세션 0)가 아니라 거부해야 함 (비밀번호 가로채기 방지)
+                Eq(true, LocalPipe.Call(new LocalReq { Op = "status" }, 3000) == null, "pipe: tray refuses non-service server");
+            }
+            finally { srv.Stop(); }
+        }
+
+        static void MaintTests()
+        {
+            Eq(0L, MaintPlan.WaitMs(4), "wait: first four free");
+            Eq(60000L, MaintPlan.WaitMs(5), "wait: 5th = 1 min");
+            Eq(120000L, MaintPlan.WaitMs(6), "wait: doubles");
+            Eq(3600000L, MaintPlan.WaitMs(40), "wait: capped at 1 h");
+            var saved = new Dictionary<string, List<string>> { { "Paths", new List<string> { @"C:\A", @"C:\B" } }, { "Processes", new List<string>() } };
+            var now = new Dictionary<string, string[]> { { "Paths", new[] { @"c:\a", @"C:\New" } }, { "Processes", new[] { "x.exe" } } };
+            ExclusionPlan p = MaintPlan.Restore(saved, now);
+            Eq(2, p.Remove.Count, "restore: removes added");
+            Eq(@"C:\New", p.Remove[0].Value, "restore: added path");
+            Eq("x.exe", p.Remove[1].Value, "restore: added process");
+            Eq(1, p.Add.Count, "restore: re-adds removed");
+            Eq(@"C:\B", p.Add[0].Value, "restore: removed path");
+            Eq(0, MaintPlan.Restore(null, now).Add.Count + MaintPlan.Restore(null, now).Remove.Count, "restore: nothing saved = nothing");
+            Eq(0, MaintPlan.Restore(saved, null).Remove.Count, "restore: unreadable now = nothing");
         }
 
         static void SetupBundleTests()

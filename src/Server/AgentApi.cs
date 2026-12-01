@@ -336,6 +336,7 @@ namespace PolicyDrop.Server
             var r = new SyncResponse { ServerTime = now, Commands = new List<AgentCommand>() };
             lock (store.Gate)
             {
+                r.LocalAdmin = store.Config.LocalAdminHash;
                 // 승인 대기: 명령·정책·업데이트 없이 대기만 (정책은 지금 것 그대로 두라고 "same")
                 if (a.Pending)
                 {

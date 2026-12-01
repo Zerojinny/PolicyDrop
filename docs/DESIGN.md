@@ -175,3 +175,13 @@ MAC = HMAC(macKey, label, context, 앞부분 전체)
 - 에이전트를 인자 없이 실행하면(더블클릭) 붙은 설정을 읽어, 관리자가 아니면 `runas`로 `--setup --pause` 재실행 → `Install(server, code, image)`. 배포 도구는 관리자로 `--setup`.
 - 설치할 때는 붙은 설정을 뺀 원래 exe만 Program Files에 복사 → 설치된 exe가 서버 패키지와 같아 자동 업데이트 비교에 영향 없음.
 - 파일에 코드가 평문으로 들어 있으므로 받은 사람은 누구나 등록 가능. 대시보드가 승인 필요·횟수 제한을 권함. Authenticode 서명된 exe라면 뒤에 붙이면 서명이 깨짐(현재 서명 안 함).
+
+## 트레이 아이콘·PC 관리자 로그인 (1.8.0)
+
+- 트레이 = 같은 exe `--tray` (사용자 권한, HKLM Run 키 "PolicyDrop Tray"). 권한 없음: 서비스에 명명된 파이프 `PolicyDropAgent`로 요청만 함 (`LocalControl.cs`, 연결당 한 줄 JSON).
+  - 파이프 ACL: Authenticated Users 읽기·쓰기(새 인스턴스 만들기 없음), SYSTEM 전체. 트레이는 `GetNamedPipeServerSessionId == 0`(서비스)인지 확인한 뒤에만 보냄 → 서비스가 멈춘 사이 사용자가 만든 가짜 파이프에 비밀번호를 넘기지 않음.
+  - 서비스는 `GetNamedPipeClientSessionId`로 요청한 세션을 알고, 기록용 사용자 이름은 `WTSQuerySessionInformation`.
+- PC 관리 비밀번호: 서버 `Config.LocalAdminHash` (Crypto.HashPassword, PBKDF2-SHA256 20만 회) → `SyncResponse.LocalAdmin`으로 매 동기화 → `AgentState.LocalAdminHash`. 틀린 횟수는 메모리에만 (`MaintPlan.WaitMs`).
+- 로그인(`BeginMaint`): 실시간 보호 상태·제외 목록을 `AgentState.MaintRtp/MaintExcl`에 저장 후 즉시 저장, `MaintUntil` = 30분 뒤. 그동안 `Tick`이 `ApplyPolicy`를 건너뜀. 트레이 명령은 `LocalCommand` (서버 기록용 상태 ServerExcl·TimedExcl을 건드리지 않음).
+- 끝(`EndMaint`): 실시간 보호를 저장 값으로, 제외는 `MaintPlan.Restore` 차이대로(글자 그대로) 되돌린 뒤 `policyDue`. 계기: 트레이 잠그기, `OnSessionChange`(로그오프·잠금·연결 끊김), 시간 초과, 트레이 하트비트 1분 없음, 서비스 시작 때 `MaintUntil`이 남아 있음.
+- 업데이트: `ServiceTool.UpdateFiles`가 덮어쓰기 대신 기존 exe를 `.old`로 이름 바꿈(실행 중인 트레이가 잡고 있어도 됨). 트레이는 서비스 버전이 자기와 다르면 새 exe로 다시 뜸(뮤텍스 `Local\PolicyDropTray`를 10초 기다림).

@@ -47,6 +47,7 @@ namespace PolicyDrop.Server
         public List<string> ExtraAddrs = new List<string>();   // 에이전트에 알릴 추가 주소 (서버 IP를 바꾸기 전에 새 IP를 넣어 둠)
         public bool AutoAddrs = true;                           // 이 PC 이름과 지금 IP도 알림
         public string AgentIp;                                  // 에이전트와 통신할 IP 하나 (null = 모든 IP)
+        public string LocalAdminHash;                           // PC 관리 비밀번호 (트레이 관리자 로그인). 모든 에이전트에 해시로 내려감
         public bool AutoUpdate;                                 // 에이전트 자동 업데이트 (기본 꺼짐)
     }
 

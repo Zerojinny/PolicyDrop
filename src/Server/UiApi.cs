@@ -187,6 +187,7 @@ namespace PolicyDrop.Server
                     case "GET settings": Settings(ctx); return;
                     case "POST settings": SettingsSave(ctx, Json.Read<SettingsReq>(json), Ip(ctx)); return;
                     case "POST password": PasswordChange(ctx, Json.Read<PasswordReq>(json), s, Ip(ctx)); return;
+                    case "POST localadmin": LocalAdmin(ctx, Json.Read<PasswordReq>(json), Ip(ctx)); return;
                     case "GET audit": lock (store.Gate) Web.SendJson(ctx, Enumerable.Reverse(store.Audit).Take(300).ToList()); return;
                 }
             }
@@ -285,6 +286,19 @@ namespace PolicyDrop.Server
             lock (loginFails) loginFails.Remove(ip);
             store.AddAudit(ip, "login", null);
             StartSession(ctx);
+        }
+
+        // PC 관리 비밀번호: Password가 비었으면 지움 (트레이 로그인 불가). 해시는 다음 동기화 때 모든 에이전트로 감
+        void LocalAdmin(HttpListenerContext ctx, PasswordReq r, string ip)
+        {
+            string pw = r == null ? null : r.Password;
+            if (!string.IsNullOrEmpty(pw) && pw.Length < 8) { Web.Error(ctx, 400, "localadmin.short"); return; }
+            string hash = string.IsNullOrEmpty(pw) ? null : Crypto.HashPassword(pw);
+            lock (store.Gate) store.Config.LocalAdminHash = hash;
+            store.SaveNow();
+            agents.SignalAll();
+            store.AddAudit(ip, hash == null ? "localadmin.clear" : "localadmin.set", null);
+            Web.SendJson(ctx, new { Ok = true });
         }
 
         void PasswordChange(HttpListenerContext ctx, PasswordReq r, Session s, string ip)
@@ -1005,6 +1019,7 @@ namespace PolicyDrop.Server
                     Host = Environment.MachineName,
                     // 서버 주소 알리기
                     store.Config.ExtraAddrs, store.Config.AutoAddrs, store.Config.AgentIp,
+                    LocalAdminSet = !string.IsNullOrEmpty(store.Config.LocalAdminHash),
                     Advertised = adv,
                     AgentsTotal = store.Agents.Count,
                     AgentsWithAddrs = store.Agents.Values.Count(a => a.HaveServersTag == tag),
