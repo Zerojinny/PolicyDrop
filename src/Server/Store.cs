@@ -171,8 +171,14 @@ namespace PolicyDrop.Server
                 Files.WriteAtomic(P("commands.json"), co);
                 Files.WriteAtomic(P("groups.json"), gr);
             }
-            catch (Exception ex) { ServerProgram.Log("save failed: " + ex.Message); }
+            catch (Exception ex)
+            {
+                lock (Gate) dirty = true;   // 타이머가 다시 저장하게
+                ServerProgram.Log("save failed: " + ex.Message);
+            }
         }
+
+        internal bool Dirty { get { lock (Gate) return dirty; } }
 
         public void Close()
         {
@@ -210,7 +216,7 @@ namespace PolicyDrop.Server
                     }
                     File.AppendAllText(path, line + "\n", new UTF8Encoding(false));
                 }
-                catch { }
+                catch (Exception ex) { ServerProgram.Log("append " + file + " failed: " + ex.Message); }
             }
         }
 

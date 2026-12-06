@@ -543,7 +543,12 @@ namespace PolicyDrop.Agent
                     Defender.SetRealtime(true);
                     Emit("rtp.on", null, null, null, "timer");
                 }
-                catch (Exception ex) { Emit("agent.error", "rtp.on", null, ex.Message, "timer"); }
+                catch (Exception ex)
+                {
+                    // 켜지 못하면 1분 뒤 다시 시도 (계속 실패해도 오류가 10초마다 쏟아지지 않게)
+                    lock (gate) { st.TimedOffUntil = now + 60000; stateDirty = true; }
+                    Emit("agent.error", "rtp.on", null, ex.Message, "timer");
+                }
             }
 
             // 1b) 시간 제한 제외가 끝났으면 지움

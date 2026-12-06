@@ -1327,6 +1327,15 @@ namespace PolicyDrop.Tests
                 True(again.Audit.Count > 0, "audit persisted");
                 again.Close();
 
+                // 저장 실패 → 다시 저장하도록 dirty 유지
+                using (new FileStream(Path.Combine(dir, "config.json.tmp"), FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    store.SaveNow();
+                    True(store.Dirty, "failed save stays dirty");
+                }
+                store.SaveNow();
+                True(!store.Dirty, "retry clears dirty");
+
                 // 로그아웃
                 u.Json("POST", "/api/ui/logout", null, out status);
                 Eq(401, u.Call("GET", "/api/ui/overview", null, out text), "logged out");
