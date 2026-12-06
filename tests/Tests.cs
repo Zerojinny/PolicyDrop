@@ -1336,6 +1336,31 @@ namespace PolicyDrop.Tests
                 store.SaveNow();
                 True(!store.Dirty, "retry clears dirty");
 
+                // 백업 (실행 중) → 다른 데이터 폴더로 되돌림, 이전 데이터는 따로 남음
+                string bdir = dir + "-bk", target = dir + "-restore";
+                try
+                {
+                    store.AddAudit("local", "before.backup", null);   // events/audit .jsonl이 있어야 복사 확인이 됨
+                    string bk = ServerProgram.Backup(dir, bdir);
+                    Eq(File.ReadAllText(Path.Combine(dir, "config.json")), File.ReadAllText(Path.Combine(bk, "config.json")), "backup has config");
+                    True(File.Exists(Path.Combine(bk, "audit.jsonl")), "backup has audit");
+                    Directory.CreateDirectory(target);
+                    File.WriteAllText(Path.Combine(target, "config.json"), "{}");
+                    string kept = ServerProgram.Restore(bk, target);
+                    Eq("{}", File.ReadAllText(Path.Combine(kept, "config.json")), "old data kept aside");
+                    var restored = new Store(target);
+                    restored.Open();
+                    True(restored.Policies.ContainsKey(pid), "restored policy loads");
+                    restored.Close();
+                    Throws<IOException>(() => ServerProgram.Restore(bdir, target), "non-backup folder refused");
+                    True(File.Exists(Path.Combine(target, "config.json")), "refused restore leaves data");
+                }
+                finally
+                {
+                    foreach (string d in Directory.GetDirectories(Path.GetDirectoryName(dir), Path.GetFileName(dir) + "-*"))
+                        try { Directory.Delete(d, true); } catch { }
+                }
+
                 // 로그아웃
                 u.Json("POST", "/api/ui/logout", null, out status);
                 Eq(401, u.Call("GET", "/api/ui/overview", null, out text), "logged out");

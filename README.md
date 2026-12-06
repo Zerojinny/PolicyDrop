@@ -295,6 +295,21 @@ PolicyDrop.Agent.exe --update          각 PC (바꾸기 전·후 버전을 보�
 | 서버 데이터 (설정, PC, 정책, 명령, 기록, 관리 기록, `server.log`) | `%ProgramData%\PolicyDrop\Server` — 관리자·SYSTEM만 접근 |
 | 에이전트 상태 (키, 정책, 끄기 예약, 정책이 넣은 제외) · `agent.log` | `%ProgramData%\PolicyDrop\Agent` — 관리자·SYSTEM만 접근 |
 
+### 서버 백업·복원
+
+서버 데이터에는 서버 키가 들어 있어, 잃으면 모든 PC를 다시 등록해야 합니다. 다른 디스크나 NAS에 정기적으로 백업하세요.
+
+```
+PolicyDrop.Server.exe --backup D:\Backup        D:\Backup\PolicyDrop-Server-<날짜-시각> 에 복사 (서비스 실행 중에도 됨)
+PolicyDrop.Server.exe --restore D:\Backup\PolicyDrop-Server-20261206-220000
+```
+
+- 백업 폴더는 관리자·SYSTEM만 열 수 있게 잠급니다. FAT32·exFAT USB처럼 권한을 둘 수 없는 곳이면 경고만 하고 복사합니다. 키가 들어 있으니 안전한 곳에 두세요.
+- 복원은 서비스를 멈추고, 지금 데이터를 `Server-before-restore-<날짜-시각>`으로 옮겨 둔 뒤 백업을 넣고 다시 시작합니다.
+- 새 서버 PC로 옮길 때: 새 PC에서 `--install` → `--restore`. 서버 IP가 바뀌면 에이전트는 LAN 검색으로 다시 찾습니다.
+- 백업 뒤에 등록한 PC는 복원하면 다시 등록해야 합니다.
+- 매일 백업: `schtasks /create /tn "PolicyDrop backup" /sc daily /st 03:00 /ru SYSTEM /tr "\"C:\Program Files\PolicyDrop\Server\PolicyDrop.Server.exe\" --backup D:\Backup"` (오래된 백업은 직접 지우세요)
+
 ## 명령줄
 
 ```
@@ -303,6 +318,8 @@ PolicyDrop.Server.exe --install [--port N] 서비스 설치·시작, 방화벽 �
 PolicyDrop.Server.exe --update            설치된 서버를 이 버전으로 바꿈 (데이터·설정 유지)
 PolicyDrop.Server.exe --uninstall
 PolicyDrop.Server.exe --reset-password
+PolicyDrop.Server.exe --backup <폴더>      데이터를 <폴더>\PolicyDrop-Server-<날짜-시각>으로 복사
+PolicyDrop.Server.exe --restore <백업 폴더> 백업으로 되돌림 (지금 데이터는 따로 남김)
 
 PolicyDrop.Agent.exe --install --code XXXX-XXXX-XXXX [--server 호스트[:포트] | --server auto]
 PolicyDrop.Agent-Setup-XXXX.exe [--setup]  대시보드에서 받은 설치 파일 (더블클릭, 배포 도구는 관리자로 --setup)

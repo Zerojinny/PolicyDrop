@@ -133,6 +133,8 @@ namespace PolicyDrop.Server
             Console.WriteLine("  PolicyDrop.Server.exe --update [--force] " + Tr.T("설치된 서버를 이 버전으로 바꿈 (데이터·설정 유지. 같거나 오래된 버전이면 --force 필요)", "replace the installed server with this version (keeps data and settings; --force for same/older)"));
             Console.WriteLine("  PolicyDrop.Server.exe --uninstall     " +Tr.T("서비스·방화벽 규칙 제거 (데이터는 남김)", "remove the service and firewall rules (keeps data)"));
             Console.WriteLine("  PolicyDrop.Server.exe --reset-password " + Tr.T("대시보드 비밀번호 지우기 → 서버 PC에서 새로 정함", "clear the dashboard password → set a new one on the server PC"));
+            Console.WriteLine("  PolicyDrop.Server.exe --backup <" + Tr.T("폴더", "folder") + ">   " + Tr.T("데이터를 그 폴더 안 날짜 이름 폴더로 복사 (서비스 실행 중에도 됨)", "copy the data into a dated folder inside it (works while running)"));
+            Console.WriteLine("  PolicyDrop.Server.exe --restore <" + Tr.T("백업 폴더", "backup folder") + ">   " + Tr.T("백업으로 데이터 되돌림 (지금 데이터는 따로 남김)", "put a backup back (current data is kept aside)"));
             Console.WriteLine();
             Console.WriteLine(Tr.T("데이터: ", "Data: ") + Store.Dir);
         }
@@ -152,7 +154,8 @@ namespace PolicyDrop.Server
 
         static int Main(string[] args)
         {
-            if (!Environment.UserInteractive)
+            // 서비스는 인자 없이 시작됨. SYSTEM 예약 작업(--backup)도 UserInteractive가 false라 인자로 구분
+            if (!Environment.UserInteractive && args.Length == 0)
             {
                 ServiceBase.Run(new ServerService());
                 return 0;
@@ -180,6 +183,12 @@ namespace PolicyDrop.Server
                 if (Has(args, "--install")) return Install(port);
                 if (Has(args, "--uninstall")) return Uninstall();
                 if (Has(args, "--reset-password")) return ResetPassword();
+                if (Has(args, "--backup") || Has(args, "--restore"))
+                {
+                    string b = Arg(args, "--backup"), r = Arg(args, "--restore");
+                    if (b == null && r == null) { Usage(); return 2; }
+                    return b != null ? BackupCmd(b) : RestoreCmd(r);
+                }
                 return RunConsole(port);
             }
             catch (HttpListenerException ex)
@@ -286,6 +295,72 @@ namespace PolicyDrop.Server
                 try { Directory.Delete(InstallDir, true); } catch { }
             }
             return 0;
+        }
+
+        static int BackupCmd(string destRoot)
+        {
+            string to = Backup(Store.Dir, destRoot);
+            Console.WriteLine(Tr.T("백업했습니다: ", "Backed up: ") + to);
+            return 0;
+        }
+
+        static int RestoreCmd(string from)
+        {
+            bool svc = ServiceTool.Exists(ServiceName);
+            if (svc) ServiceTool.StopAndWait(ServiceName);
+            try
+            {
+                string kept = Restore(from, Store.Dir);
+                Console.WriteLine(Tr.T("되돌렸습니다. 이전 데이터: ", "Restored. Previous data: ") + kept);
+                Console.WriteLine(Tr.T("백업 뒤에 등록한 PC는 다시 등록해야 합니다.", "PCs enrolled after the backup must enroll again."));
+            }
+            finally { if (svc) ServiceTool.Start(ServiceName); }
+            return 0;
+        }
+
+        // 데이터 폴더의 파일을 destRoot\PolicyDrop-Server-<시각> 으로 복사하고 그 경로를 돌려줌
+        internal static string Backup(string dataDir, string destRoot)
+        {
+            if (!File.Exists(Path.Combine(dataDir, "config.json"))) throw new IOException("No server data in " + dataDir);
+            string to = Path.Combine(destRoot, "PolicyDrop-Server-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            if (Directory.Exists(to)) throw new IOException(to + " already exists");
+            // 키·비밀번호 해시가 들어 있으므로 관리자·SYSTEM만. FAT32·exFAT(USB)처럼 권한이 없는 곳이면 경고만
+            try { Files.EnsureSecureDir(to); }
+            catch (Exception ex)
+            {
+                Directory.CreateDirectory(to);
+                Console.WriteLine(Tr.T("주의: 백업 폴더를 잠그지 못했습니다 (", "Warning: could not lock the backup folder (") + ex.Message + Tr.T("). 서버 키가 들어 있으니 안전한 곳에 두세요.", "). It holds the server keys; keep it somewhere safe."));
+            }
+            foreach (string f in Directory.GetFiles(dataDir)) CopyShared(f, Path.Combine(to, Path.GetFileName(f)));
+            return to;
+        }
+
+        // 지금 데이터를 <dataDir>-before-restore-<시각> 으로 옮겨 두고 백업 파일로 바꿈. 옮겨 둔 경로를 돌려줌
+        internal static string Restore(string from, string dataDir)
+        {
+            if (!File.Exists(Path.Combine(from, "config.json"))) throw new IOException("Not a PolicyDrop server backup: " + from);
+            string kept = dataDir.TrimEnd('\\') + "-before-restore-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            if (Directory.Exists(dataDir)) Directory.Move(dataDir, kept);
+            try
+            {
+                Files.EnsureSecureDir(dataDir);
+                foreach (string f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(dataDir, Path.GetFileName(f)));
+                if (Files.SecureAcl) Files.ResetTree(dataDir);   // 복사한 파일이 백업 위치의 권한을 갖지 않게
+            }
+            catch
+            {
+                // 반쯤 복사된 상태로 두지 않고 원래 데이터를 되돌림
+                if (Directory.Exists(kept)) { try { Directory.Delete(dataDir, true); } catch { } Directory.Move(kept, dataDir); }
+                throw;
+            }
+            return kept;
+        }
+
+        // 서버가 덧붙이는 중인 .jsonl도 읽을 수 있게 (File.Copy는 쓰기 중인 파일에서 실패)
+        static void CopyShared(string src, string dst)
+        {
+            using (var i = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var o = new FileStream(dst, FileMode.CreateNew)) i.CopyTo(o);
         }
 
         static int ResetPassword()
