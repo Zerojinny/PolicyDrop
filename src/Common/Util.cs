@@ -192,6 +192,44 @@ namespace PolicyDrop
             catch { }
             return lines;
         }
+
+        // 끝 줄부터 거꾸로. 앞에서부터 다 읽지 않아 "최근 N건"이 빠름. 덧붙이는 중인 파일도 읽음 (연 시점의 길이까지)
+        public static IEnumerable<string> ReadLinesReverse(string path, int block = 65536)
+        {
+            FileStream fs = OpenShared(path);
+            if (fs == null) yield break;
+            using (fs)
+            {
+                long pos = fs.Length;
+                byte[] carry = new byte[0];   // 앞 블록으로 이어지는 줄의 뒷부분
+                while (pos > 0)
+                {
+                    int n = (int)Math.Min(block, pos);
+                    pos -= n;
+                    var data = new byte[n + carry.Length];
+                    fs.Position = pos;
+                    int got = 0;
+                    while (got < n) { int r = fs.Read(data, got, n - got); if (r <= 0) break; got += r; }
+                    Buffer.BlockCopy(carry, 0, data, n, carry.Length);
+                    int end = data.Length;
+                    for (int i = end - 1; i >= 0; i--)
+                    {
+                        if (data[i] != (byte)'\n') continue;
+                        if (end - i - 1 > 0) yield return Encoding.UTF8.GetString(data, i + 1, end - i - 1).TrimEnd('\r');
+                        end = i;
+                    }
+                    carry = new byte[end];
+                    Buffer.BlockCopy(data, 0, carry, 0, end);
+                }
+                if (carry.Length > 0) yield return Encoding.UTF8.GetString(carry).TrimEnd('\r');
+            }
+        }
+
+        static FileStream OpenShared(string path)
+        {
+            try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); }
+            catch { return null; }
+        }
     }
 
     // 간단한 파일 기록 (1MB 넘으면 .old 로 돌림)

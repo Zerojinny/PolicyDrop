@@ -71,6 +71,12 @@ const L = {
     'set.la.saved': 'PC 관리 비밀번호를 저장했습니다. 각 PC가 다음 연결 때 받습니다.', 'set.la.cleared': 'PC 관리 비밀번호를 지웠습니다.',
     'set.la.warn': '비밀번호 해시가 모든 PC에 저장됩니다. 대시보드 비밀번호와 다른 값을 쓰세요.', 'err.localadmin.short': '8자 이상으로 정하세요.',
     'audit.localadmin.set': 'PC 관리 비밀번호 정함', 'audit.localadmin.clear': 'PC 관리 비밀번호 지움',
+    'set.bk': '백업', 'set.bk.dir': '백업할 폴더 (서버 PC)', 'set.bk.go': '지금 백업', 'set.bk.done': '백업했습니다: {0}',
+    'set.bk.help': '설정, PC 목록, 정책, 그룹, 기록과 서버 키를 이 폴더 안의 날짜 이름 폴더로 복사합니다. 서버 PC가 망가질 때를 대비해 다른 디스크에 두세요. 되돌리기와 매일 자동 백업은 README의 "서버 백업·복원"을 보세요.',
+    'set.bk.warn': '백업에는 서버 키가 들어 있어 관리자만 열 수 있게 잠급니다. 잠글 수 없는 곳(FAT32·exFAT USB, 네트워크 폴더)에는 저장하지 않습니다.',
+    'set.bk.remote': '백업에는 서버 키가 들어 있어 서버 PC에서 대시보드를 열었을 때만 할 수 있습니다.',
+    'err.backup.local': '서버 PC에서 연 대시보드에서만 백업할 수 있습니다.', 'err.backup.path': 'D:\\Backup 처럼 서버 PC의 드라이브 경로를 넣으세요.', 'err.backup.failed': '백업하지 못했습니다.',
+    'audit.backup': '서버 데이터 백업',
     'by.server': '대시보드', 'by.policy': '정책', 'by.timer': '예약 시각', 'by.external': '외부', 'by.gpo': '그룹 정책', 'by.agent': '에이전트',
     'ev.agent.start': '에이전트 시작 ({0})', 'ev.agent.enrolled': '서버에 등록됨', 'ev.agent.error': '오류: {0}',
     'ev.rtp.on': '실시간 보호 켜짐', 'ev.rtp.off': '실시간 보호 꺼짐', 'ev.rtp.off.min': '실시간 보호 꺼짐 ({0})',
@@ -108,6 +114,13 @@ const L = {
     'stype.1': '빠른 검사', 'stype.2': '전체 검사',
 
     'ev.title': '기록', 'ev.filter.pc': '모든 PC', 'ev.filter.type': '모든 종류', 'ev.search': '검색', 'ev.empty': '기록이 없습니다.',
+    'ev.day': '끝 날짜', 'ev.span': '기간', 'ev.span.1': '그날 하루', 'ev.span.7': '7일', 'ev.span.30': '30일', 'ev.span.all': '보관 기간 전체',
+    'ev.more': '최근 {0}건만 표시했습니다. PC·종류·검색어나 기간으로 좁히세요.', 'ev.keep': '기록 보관 {0}일 · 가장 오래된 기록 {1}', 'ev.auto': '오늘 하루를 볼 때만 자동으로 새로 고칩니다.',
+    'd.events.all': '전체 기록 보기',
+    'set.keep': '기록 보관 일수', 'set.keep.help': 'PC 기록은 날짜별 파일에 저장하고, 보관 일수가 지난 날의 파일을 지웁니다. 지금 기록 {0}.',
+    'set.keep.cut': '보관 일수를 {0}일로 줄이면 그보다 오래된 기록이 바로 지워집니다. 계속할까요?', 'err.set.keep': '기록 보관 일수는 1~3650일로 정하세요.',
+    'set.cap': '기록 최대 용량 (GB, 0 = 제한 없음)', 'set.cap.help': '넘으면 보관 일수가 남았어도 가장 오래된 날부터 지우고 관리 기록에 남깁니다. 기록이 폭주해 디스크가 가득 차는 것을 막습니다.',
+    'set.cap.cut': '최대 용량을 {0} GB로 줄이면 넘는 만큼 오래된 기록이 바로 지워집니다. 계속할까요?', 'err.set.cap': '기록 최대 용량은 0~100000 GB로 정하세요.', 'audit.events.cap': '용량 상한으로 기록 삭제',
     'evt.threat': '위협', 'evt.rtp': '실시간 보호', 'evt.excl': '검사 제외', 'evt.scan': '검사', 'evt.sig': '보호 업데이트', 'evt.policy': '정책', 'evt.agent': '에이전트', 'evt.net': '네트워크 보호', 'evt.asr': 'ASR 규칙',
     'ev.asr.block': 'ASR "{0}"이(가) 막음: {1}', 'ev.asr.audit': 'ASR "{0}"(감사): {1} — 차단 모드였다면 막았음',
     'ev.net.block': '네트워크 보호가 {0} 연결을 차단함', 'ev.net.audit': '네트워크 보호(감사): {0} 연결 — 차단 모드였다면 막았음', 'ev.net.proc': '프로그램: {0}',
@@ -361,6 +374,12 @@ const L = {
     'set.la.saved': 'PC admin password saved. Each PC receives it on its next connection.', 'set.la.cleared': 'PC admin password cleared.',
     'set.la.warn': 'The password hash is stored on every PC. Use a different value from the dashboard password.', 'err.localadmin.short': 'Use at least 8 characters.',
     'audit.localadmin.set': 'PC admin password set', 'audit.localadmin.clear': 'PC admin password cleared',
+    'set.bk': 'Backup', 'set.bk.dir': 'Backup folder (on the server PC)', 'set.bk.go': 'Back up now', 'set.bk.done': 'Backed up: {0}',
+    'set.bk.help': 'Copies settings, PCs, policies, groups, logs and the server keys into a dated folder inside this folder. Use another disk in case the server PC fails. For restoring and daily backups see "Server backup and restore" in the README.',
+    'set.bk.warn': 'The backup holds the server keys, so it is locked to administrators. Places that cannot be locked (FAT32/exFAT USB, network folders) are refused.',
+    'set.bk.remote': 'The backup holds the server keys, so it can only be made from the dashboard opened on the server PC.',
+    'err.backup.local': 'Backups can only be made from the dashboard on the server PC.', 'err.backup.path': 'Enter a drive path on the server PC, such as D:\\Backup.', 'err.backup.failed': 'Backup failed.',
+    'audit.backup': 'Server data backed up',
     'by.server': 'Dashboard', 'by.policy': 'Policy', 'by.timer': 'Timer', 'by.external': 'External', 'by.gpo': 'Group Policy', 'by.agent': 'Agent',
     'ev.agent.start': 'Agent started ({0})', 'ev.agent.enrolled': 'Enrolled with the server', 'ev.agent.error': 'Error: {0}',
     'ev.rtp.on': 'Real-time protection on', 'ev.rtp.off': 'Real-time protection off', 'ev.rtp.off.min': 'Real-time protection off ({0})',
@@ -398,6 +417,13 @@ const L = {
     'stype.1': 'Quick scan', 'stype.2': 'Full scan',
 
     'ev.title': 'Events', 'ev.filter.pc': 'All PCs', 'ev.filter.type': 'All types', 'ev.search': 'Search', 'ev.empty': 'No events.',
+    'ev.day': 'End date', 'ev.span': 'Range', 'ev.span.1': 'That day', 'ev.span.7': '7 days', 'ev.span.30': '30 days', 'ev.span.all': 'Whole retention',
+    'ev.more': 'Showing only the latest {0}. Narrow by PC, type, search or range.', 'ev.keep': 'Logs kept {0} days · oldest {1}', 'ev.auto': 'Refreshes automatically only when showing today alone.',
+    'd.events.all': 'All events',
+    'set.keep': 'Keep PC logs (days)', 'set.keep.help': 'PC events are stored in one file per day; days older than this are deleted. Logs now use {0}.',
+    'set.keep.cut': 'Reducing to {0} days deletes older events right away. Continue?', 'err.set.keep': 'Keep PC logs for 1 to 3650 days.',
+    'set.cap': 'Max PC log size (GB, 0 = no limit)', 'set.cap.help': 'When exceeded, the oldest days are deleted even within the retention period and the audit log notes it. Stops a flood of events from filling the disk.',
+    'set.cap.cut': 'Lowering to {0} GB deletes the oldest events over it right away. Continue?', 'err.set.cap': 'Max PC log size must be 0 to 100000 GB.', 'audit.events.cap': 'Events deleted by size cap',
     'evt.threat': 'Threats', 'evt.rtp': 'Real-time protection', 'evt.excl': 'Exclusions', 'evt.scan': 'Scans', 'evt.sig': 'Protection updates', 'evt.policy': 'Policy', 'evt.agent': 'Agent', 'evt.net': 'Network protection', 'evt.asr': 'ASR rules',
     'ev.asr.block': 'ASR "{0}" blocked: {1}', 'ev.asr.audit': 'ASR "{0}" (audit): {1} — would have been blocked',
     'ev.net.block': 'Network protection blocked a connection to {0}', 'ev.net.audit': 'Network protection (audit): connection to {0} — would have been blocked', 'ev.net.proc': 'program: {0}',
@@ -1697,7 +1723,7 @@ function openDrawer(id) {
     '<section><h3>' + esc(t('d.threats')) + '</h3><div id="d-threats"></div></section>' +
     '<section><h3>' + esc(t('d.prot')) + '</h3><dl class="kv" id="d-prot"></dl></section>' +
     '<section><h3>' + esc(t('d.cmds')) + '</h3><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.cmd')) + '</th><th>' + esc(t('col.state')) + '</th><th>' + esc(t('col.result')) + '</th></tr></thead><tbody id="d-cmds"></tbody></table></div></section>' +
-    '<section><h3>' + esc(t('d.events')) + '</h3><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="d-events"></tbody></table></div></section>' +
+    '<section><h3>' + esc(t('d.events')) + ' <button type="button" class="linkish small" id="d-ev-all">' + esc(t('d.events.all')) + '</button></h3><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="d-events"></tbody></table></div></section>' +
     '<section><h3>' + esc(t('d.danger')) + '</h3>' +
     '<p><button type="button" class="danger" data-d="unenroll">' + esc(t('d.unenroll')) + '</button><br><span class="small muted">' + esc(t('d.unenroll.help')) + '</span></p>' +
     '<p><button type="button" class="danger" data-d="forget">' + esc(t('d.forget')) + '</button><br><span class="small muted">' + esc(t('d.forget.help')) + '</span></p></section>';
@@ -1709,6 +1735,7 @@ function openDrawer(id) {
     if (!p) { toast(t('err.cmd.path'), true); return; }
     sendCmd([S.detailId], { Type: 'scan', ScanType: 'custom', Path: p });
   });
+  $('#d-ev-all', d).addEventListener('click', () => { S.evPreset = { agent: S.detailId, span: '30' }; setTab('events'); });
   const kindSel = $('#d-excl-kind', d);
   kindSel.addEventListener('change', () => { $('#d-excl-rt-wrap').hidden = kindSel.value !== 'Paths'; });
   $('#d-excl-add', d).addEventListener('submit', async e => {
@@ -2373,26 +2400,47 @@ function showEvents() {
     '<select id="ev-type" aria-label="' + esc(t('lbl.ev.type')) + '"><option value="">' + esc(t('ev.filter.type')) + '</option>' +
     ['threat', 'asr', 'net', 'rtp', 'excl', 'scan', 'sig', 'policy', 'local', 'agent'].map(k => '<option value="' + k + '">' + esc(t('evt.' + k)) + '</option>').join('') + '</select>' +
     '<input type="search" id="ev-q" placeholder="' + esc(t('ev.search')) + '" aria-label="' + esc(t('ev.search')) + '">' +
-    '</div><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.pc')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="ev-body"></tbody></table></div>';
+    '<input type="date" id="ev-day" aria-label="' + esc(t('ev.day')) + '" title="' + esc(t('ev.day')) + '">' +
+    '<select id="ev-span" aria-label="' + esc(t('ev.span')) + '">' + ['1', '7', '30', 'all'].map(k => '<option value="' + k + '">' + esc(t('ev.span.' + k)) + '</option>').join('') + '</select>' +
+    '</div><p class="small muted" id="ev-note" aria-live="polite"></p><div class="table-wrap"><table><thead><tr><th>' + esc(t('col.time')) + '</th><th>' + esc(t('col.pc')) + '</th><th>' + esc(t('col.event')) + '</th><th>' + esc(t('col.by')) + '</th></tr></thead><tbody id="ev-body"></tbody></table></div>';
   let q;
-  const reload = () => refreshEvents();
+  const reload = () => refreshEvents(true);
+  const pre = S.evPreset || {};
+  S.evPreset = null;
+  if (pre.span) $('#ev-span').value = pre.span;
   $('#ev-pc').addEventListener('change', reload);
   $('#ev-type').addEventListener('change', reload);
-  $('#ev-q').addEventListener('input', () => { clearTimeout(q); q = setTimeout(reload, 300); });
+  $('#ev-day').addEventListener('change', reload);
+  $('#ev-span').addEventListener('change', reload);
+  // 하루치는 입력하면서, 여러 날은 파일을 많이 읽으므로 Enter(또는 칸을 벗어날 때)에 검색
+  $('#ev-q').addEventListener('input', () => { clearTimeout(q); if ($('#ev-span').value === '1') q = setTimeout(reload, 300); });
+  $('#ev-q').addEventListener('change', () => { if ($('#ev-span').value !== '1') reload(); });
   $('#ev-body').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openDrawer(b.dataset.open); });
   guarded(async () => {
     S.ov = await api('overview');
     $('#ev-pc').innerHTML = '<option value="">' + esc(t('ev.filter.pc')) + '</option>' + S.ov.Agents.map(a => '<option value="' + esc(a.Id) + '">' + esc(a.Name) + '</option>').join('');
-    refreshEvents();
+    if (pre.agent) $('#ev-pc').value = pre.agent;
+    refreshEvents(true);
   });
   startTimer(refreshEvents, 5000);
 }
 
-async function refreshEvents() {
+// force: 고른 조건이 바뀜. 타이머(5초)는 오늘 하루를 볼 때만 (지난 날·긴 기간은 파일을 다시 읽어야 해서)
+async function refreshEvents(force) {
   if (!$('#ev-body')) return;
-  const qs = new URLSearchParams({ agent: $('#ev-pc').value, type: $('#ev-type').value, q: $('#ev-q').value.trim(), limit: '500' });
-  let list;
-  try { list = await api('events?' + qs.toString()); } catch (e) { return; }
+  const day = $('#ev-day').value, span = $('#ev-span').value;
+  if (force !== true && (span !== '1' || (day && day !== S.evToday))) return;
+  const qs = new URLSearchParams({ agent: $('#ev-pc').value, type: $('#ev-type').value, q: $('#ev-q').value.trim(), day: day, days: span, limit: '500' });
+  let r;
+  try { r = await api('events?' + qs.toString()); } catch (e) { return; }
+  if (!$('#ev-body')) return;
+  const list = r.Events;
+  S.evToday = r.Today;
+  const dayIn = $('#ev-day');
+  dayIn.max = r.Today;
+  if (r.Oldest) dayIn.min = r.Oldest;
+  if (!dayIn.value) dayIn.value = r.Today;
+  $('#ev-note').textContent = t('ev.keep', r.RetentionDays, r.Oldest || '—') + ' · ' + (r.Truncated ? t('ev.more', list.length) : t('ev.auto'));
   const names = {};
   ((S.ov && S.ov.Agents) || []).forEach(a => { names[a.Id] = a.Name; });
   renderKeep($('#ev-body'), list.length ? list.map(e =>
@@ -2557,6 +2605,8 @@ async function loadEnroll() {
   renderKeep($('#en-inst'), h);
 }
 
+function fmtMB(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : (n / 1048576).toFixed(1) + ' MB'; }
+
 // ===== 설정 =====
 async function showSettings() {
   await guarded(async () => {
@@ -2569,6 +2619,10 @@ async function showSettings() {
       '<p><label class="check"><input type="checkbox" id="set-remote"' + (s.AllowRemoteDashboard ? ' checked' : '') + '>' + esc(t('set.remote')) + '</label></p>' +
       '<p class="note small">' + esc(t('set.remote.warn')) + '</p>' +
       '<p><label class="check"><input type="checkbox" id="set-disc"' + (s.Discovery ? ' checked' : '') + '>' + esc(t('set.disc')) + '</label></p>' +
+      '<label class="field"><span>' + esc(t('set.keep')) + '</span><input type="number" id="set-keep" min="1" max="3650" step="1" required value="' + esc(s.EventRetentionDays) + '"></label>' +
+      '<p class="small muted">' + esc(t('set.keep.help', fmtMB(s.EventBytes))) + '</p>' +
+      '<label class="field"><span>' + esc(t('set.cap')) + '</span><input type="number" id="set-cap" min="0" max="100000" step="1" required value="' + esc(s.EventMaxGB) + '"></label>' +
+      '<p class="small muted">' + esc(t('set.cap.help')) + '</p>' +
       '<button type="submit" class="primary">' + esc(t('set.save.all')) + '</button></form></div>' +
       '<div class="card"><h2>' + esc(t('set.pw')) + '</h2><form id="pw-form">' +
       '<label class="field"><span>' + esc(t('set.pw.old')) + '</span><input type="password" id="pw-old" autocomplete="current-password" required></label>' +
@@ -2582,6 +2636,13 @@ async function showSettings() {
       '<p class="error" id="la-err" role="alert"></p><p class="note small">' + esc(t('set.la.warn')) + '</p>' +
       '<div class="row"><button type="submit" class="primary">' + esc(t('set.la.save')) + '</button>' +
       (s.LocalAdminSet ? '<button type="button" class="danger" id="la-clear">' + esc(t('set.la.clear')) + '</button>' : '') + '</div></form></div>' +
+      // 백업 (서버 PC에서만)
+      '<p></p><div class="card"><h2>' + esc(t('set.bk')) + '</h2><p class="small muted">' + esc(t('set.bk.help')) + '</p>' +
+      (s.Local
+        ? '<form id="bk-form"><label class="field"><span>' + esc(t('set.bk.dir')) + '</span><input type="text" id="bk-dir" class="mono" placeholder="D:\\Backup" required value="' + esc(localStorage.getItem('pd.backupDir') || '') + '"></label>' +
+          '<p class="error" id="bk-err" role="alert"></p><p class="note small">' + esc(t('set.bk.warn')) + '</p>' +
+          '<button type="submit" class="primary">' + esc(t('set.bk.go')) + '</button></form>'
+        : '<p class="note small">' + esc(t('set.bk.remote')) + '</p>') + '</div>' +
       '<p></p><div class="grid2">' +
       // 서버 주소 알리기
       '<div class="card"><h2>' + esc(t('set.addrs')) + '</h2><form id="addr-form">' +
@@ -2614,11 +2675,17 @@ async function showSettings() {
     const saveAll = async e => {
       e.preventDefault();
       const formId = e.currentTarget.id;
+      const keep = parseInt($('#set-keep').value, 10);
+      if (!(keep >= 1 && keep <= 3650)) { toast(t('err.set.keep'), true); $('#set-keep').focus(); return; }
+      if (keep < s.EventRetentionDays && !(await ask(t('set.keep.cut', keep), t('set.save.all'), true))) return;
+      const cap = parseInt($('#set-cap').value, 10);
+      if (!(cap >= 0 && cap <= 100000)) { toast(t('err.set.cap'), true); $('#set-cap').focus(); return; }
+      if (cap > 0 && (s.EventMaxGB === 0 || cap < s.EventMaxGB) && cap * 1073741824 < s.EventBytes && !(await ask(t('set.cap.cut', cap), t('set.save.all'), true))) return;
       await guarded(async () => {
         await api('settings', {
           AllowRemoteDashboard: $('#set-remote').checked, Discovery: $('#set-disc').checked,
           ExtraAddrs: $('#set-addrs').value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean), AutoAddrs: $('#set-autoaddr').checked,
-          AutoUpdate: $('#set-autoupd').checked, AgentIp: $('#set-agentip').value,
+          AutoUpdate: $('#set-autoupd').checked, AgentIp: $('#set-agentip').value, EventRetentionDays: keep, EventMaxGB: cap,
         });
         toast(t('saved'));
         await showSettings();
@@ -2637,6 +2704,25 @@ async function showSettings() {
       if (a.value !== b.value) { fail(t('setup.mismatch'), b); return; }
       try { await api('localadmin', { Password: a.value }); toast(t('set.la.saved')); await showSettings(); }
       catch (x) { if (x.code !== 'login') fail(errMsg(x), a); }
+    });
+    if ($('#bk-form')) $('#bk-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const box = $('#bk-err'), dir = $('#bk-dir'), btn = $('#bk-form [type=submit]');
+      box.textContent = '';
+      dir.removeAttribute('aria-invalid'); dir.removeAttribute('aria-describedby');
+      btn.disabled = true;
+      try {
+        const r = await api('backup', { Folder: dir.value.trim() });
+        localStorage.setItem('pd.backupDir', dir.value.trim());
+        toast(t('set.bk.done', r.Path));
+        await showSettings();
+      } catch (x) {
+        if (x.code === 'login') return;
+        const detail = x.code && x.code.indexOf('|') > 0 ? ' (' + x.code.slice(x.code.indexOf('|') + 1) + ')' : '';
+        box.textContent = errMsg(x) + detail;
+        dir.setAttribute('aria-invalid', 'true'); dir.setAttribute('aria-describedby', 'bk-err'); dir.focus();
+        btn.disabled = false;
+      }
     });
     if ($('#la-clear')) $('#la-clear').addEventListener('click', async () => {
       if (!(await ask(t('set.la.clear') + '?', t('set.la.clear'), true))) return;

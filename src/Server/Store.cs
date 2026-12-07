@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -49,6 +50,8 @@ namespace PolicyDrop.Server
         public string AgentIp;                                  // 에이전트와 통신할 IP 하나 (null = 모든 IP)
         public string LocalAdminHash;                           // PC 관리 비밀번호 (트레이 관리자 로그인). 모든 에이전트에 해시로 내려감
         public bool AutoUpdate;                                 // 에이전트 자동 업데이트 (기본 꺼짐)
+        public int EventRetentionDays = 90;                     // 기록 보관 일수 (지난 날의 파일을 지움)
+        public int EventMaxGB = 10;                             // 기록 최대 용량 (넘으면 오래된 날부터 지움, 0 = 제한 없음)
     }
 
     class CommandRecord : AgentCommand
@@ -73,7 +76,8 @@ namespace PolicyDrop.Server
 
     // 서버 데이터. %ProgramData%\PolicyDrop\Server (관리자·SYSTEM만 접근)
     //   config.json, agents.json, policies.json, commands.json : 바뀌면 2초 안에 저장
-    //   events.jsonl, audit.jsonl : 줄 단위로 덧붙임 (10MB 넘으면 .old)
+    //   events\yyyy-MM-dd.jsonl : PC 기록. 받은 날(이 PC 시간대)별 파일, 보관 일수가 지나면 파일째 지움
+    //   audit.jsonl : 관리 기록. 줄 단위로 덧붙임 (10MB 넘으면 .old)
     class Store
     {
         public static string Dir
@@ -87,11 +91,16 @@ namespace PolicyDrop.Server
         public Dictionary<string, Policy> Policies = new Dictionary<string, Policy>();
         public Dictionary<string, GroupRecord> Groups = new Dictionary<string, GroupRecord>();
         public List<CommandRecord> Commands = new List<CommandRecord>();
-        public List<StoredEvent> Events = new List<StoredEvent>();     // 최근 것만 메모리에
         public List<AuditEntry> Audit = new List<AuditEntry>();
         readonly Dictionary<string, ReplayGuard> guards = new Dictionary<string, ReplayGuard>();
 
-        const int MaxEventsInMemory = 5000;
+        public const int RecentPerAgent = 50;   // PC 자세히(3초마다 새로 고침)는 파일 대신 메모리에서
+        readonly Dictionary<string, List<StoredEvent>> recent = new Dictionary<string, List<StoredEvent>>();
+        internal Func<long> Clock = Time.NowMs;   // 시험에서 바꿈
+        string purgedFor;
+        long sizeCheckedAt = long.MinValue;
+        int sizeCheckedFor = -1;
+        internal long CapUnit = 1L << 30;   // GB. 시험에서 바꿈
         const int MaxCommands = 2000;
         bool dirty;
         Timer saveTimer;
@@ -103,6 +112,7 @@ namespace PolicyDrop.Server
         }
 
         string P(string name) { return Path.Combine(dir, name); }
+        public string Folder { get { return dir; } }
 
         static T Load<T>(string path) where T : class
         {
@@ -131,16 +141,16 @@ namespace PolicyDrop.Server
             foreach (GroupRecord g in Groups.Values) if (g.ParentId != null && !Groups.ContainsKey(g.ParentId)) g.ParentId = null;
             foreach (AgentRecord a in Agents.Values) if (a.GroupId != null && !Groups.ContainsKey(a.GroupId)) a.GroupId = null;
             Commands = Load<List<CommandRecord>>(P("commands.json")) ?? new List<CommandRecord>();
-            foreach (string line in Files.TailLines(P("events.jsonl"), MaxEventsInMemory))
-            {
-                try { Events.Add(Json.Read<StoredEvent>(line)); } catch { }
-            }
+            Directory.CreateDirectory(EventsDir);
+            MigrateLegacyEvents();
+            PurgeEvents();
+            LoadRecent();
             foreach (string line in Files.TailLines(P("audit.jsonl"), 1000))
             {
                 try { Audit.Add(Json.Read<AuditEntry>(line)); } catch { }
             }
             SaveNow();
-            saveTimer = new Timer(_ => { bool d; lock (Gate) d = dirty; if (d) SaveNow(); }, null, 2000, 2000);
+            saveTimer = new Timer(_ => { bool d; lock (Gate) d = dirty; if (d) SaveNow(); PurgeEvents(); }, null, 2000, 2000);
         }
 
         public void MarkDirty() { lock (Gate) dirty = true; }
@@ -196,19 +206,18 @@ namespace PolicyDrop.Server
             }
         }
 
-        public void ForgetGuard(string id) { lock (Gate) guards.Remove(id); }
+        public void ForgetGuard(string id) { lock (Gate) { guards.Remove(id); recent.Remove(id); } }
 
         readonly object appendGate = new object();
 
-        void AppendLine(string file, string line)
+        void AppendLine(string path, string line, bool rotate)
         {
             lock (appendGate)
             {
                 try
                 {
-                    string path = P(file);
                     var fi = new FileInfo(path);
-                    if (fi.Exists && fi.Length > 10 * 1024 * 1024)
+                    if (rotate && fi.Exists && fi.Length > 10 * 1024 * 1024)
                     {
                         string old = Path.ChangeExtension(path, ".old.jsonl");
                         if (File.Exists(old)) File.Delete(old);
@@ -216,14 +225,14 @@ namespace PolicyDrop.Server
                     }
                     File.AppendAllText(path, line + "\n", new UTF8Encoding(false));
                 }
-                catch (Exception ex) { ServerProgram.Log("append " + file + " failed: " + ex.Message); }
+                catch (Exception ex) { ServerProgram.Log("append " + Path.GetFileName(path) + " failed: " + ex.Message); }
             }
         }
 
         public void AddEvents(AgentRecord a, List<AgentEvent> evs)
         {
             if (evs == null || evs.Count == 0) return;
-            long now = Time.NowMs();
+            long now = Clock();
             var sb = new StringBuilder();
             lock (Gate)
             {
@@ -237,12 +246,11 @@ namespace PolicyDrop.Server
                         AgentId = a.Id, Received = now,
                         Time = e.Time, Type = Clip(e.Type, 40), Kind = Clip(e.Kind, 200), Value = Clip(e.Value, 2000), Detail = Clip(e.Detail, 4000), By = Clip(e.By, 20),
                     };
-                    Events.Add(se);
+                    Remember(se, false);
                     sb.Append(Json.Write(se)).Append('\n');
                 }
-                if (Events.Count > MaxEventsInMemory) Events.RemoveRange(0, Events.Count - MaxEventsInMemory);
             }
-            if (sb.Length > 0) AppendLine("events.jsonl", sb.ToString().TrimEnd('\n'));
+            if (sb.Length > 0) AppendLine(DayFile(DayKey(now)), sb.ToString().TrimEnd('\n'), false);
         }
 
         public void AddAudit(string ip, string action, string detail)
@@ -253,8 +261,200 @@ namespace PolicyDrop.Server
                 Audit.Add(e);
                 if (Audit.Count > 1000) Audit.RemoveRange(0, Audit.Count - 1000);
             }
-            AppendLine("audit.jsonl", Json.Write(e));
+            AppendLine(P("audit.jsonl"), Json.Write(e), true);
             ServerProgram.Log("audit " + action + " " + (detail ?? "") + " (" + ip + ")");
+        }
+
+        // ===== PC 기록 =====
+        string EventsDir { get { return P("events"); } }
+        string DayFile(string day) { return Path.Combine(EventsDir, day + ".jsonl"); }
+        public static string DayKey(long ms) { return Time.FromMs(ms).ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); }
+        public string Today { get { return DayKey(Clock()); } }
+
+        static bool IsDay(string s)
+        {
+            DateTime d;
+            return s != null && DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d);
+        }
+
+        static string AddDays(string day, int n)
+        {
+            return DateTime.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(n).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+
+        // 기록이 있는 날, 최근 날부터
+        public List<string> EventDays()
+        {
+            var r = new List<string>();
+            try
+            {
+                foreach (string f in Directory.GetFiles(EventsDir, "*.jsonl"))
+                {
+                    string d = Path.GetFileNameWithoutExtension(f);
+                    if (IsDay(d)) r.Add(d);
+                }
+            }
+            catch { }
+            r.Sort(StringComparer.Ordinal);
+            r.Reverse();
+            return r;
+        }
+
+        public long EventBytes()
+        {
+            long n = 0;
+            foreach (string d in EventDays()) try { n += new FileInfo(DayFile(d)).Length; } catch { }
+            return n;
+        }
+
+        // 보관 일수가 지난 날의 파일을 지움. 날이 바뀌거나 보관 일수를 바꿨을 때만 실제로 살핌
+        public void PurgeEvents()
+        {
+            int days, maxGb;
+            lock (Gate) { days = Math.Max(1, Config.EventRetentionDays); maxGb = Config.EventMaxGB; }
+            string today = Today, key = today + "|" + days;
+            if (key != purgedFor)
+            {
+                string keepFrom = AddDays(today, -(days - 1));   // 오늘 포함 days일
+                bool ok = true;
+                foreach (string d in EventDays())
+                {
+                    if (string.CompareOrdinal(d, keepFrom) >= 0) continue;
+                    try { File.Delete(DayFile(d)); }
+                    catch (Exception ex) { ServerProgram.Log("purge " + d + " failed: " + ex.Message); ok = false; break; }   // 다음에 다시
+                }
+                if (ok) purgedFor = key;
+            }
+            PurgeOverCap(today, maxGb);
+        }
+
+        // 기록이 폭주해 디스크를 채우면 설정 저장까지 실패하므로 용량 상한. 1분마다 (상한을 바꾸면 바로)
+        //   오래된 날부터 지우되 오늘(쓰는 중)은 지우지 않음
+        void PurgeOverCap(string today, int maxGb)
+        {
+            long now = Clock();
+            if (maxGb == sizeCheckedFor && now - sizeCheckedAt < 60000) return;
+            sizeCheckedAt = now;
+            sizeCheckedFor = maxGb;
+            if (maxGb <= 0) return;
+            long cap = maxGb * CapUnit, total = 0;
+            List<string> ds = EventDays();
+            var size = new Dictionary<string, long>();
+            foreach (string d in ds) { long n = 0; try { n = new FileInfo(DayFile(d)).Length; } catch { } size[d] = n; total += n; }
+            for (int i = ds.Count - 1; i >= 0 && total > cap; i--)
+            {
+                if (ds[i] == today) { ServerProgram.Log("events: today's log alone is over the " + maxGb + " GB cap"); break; }
+                try { File.Delete(DayFile(ds[i])); }
+                catch (Exception ex) { ServerProgram.Log("cap purge " + ds[i] + " failed: " + ex.Message); break; }
+                total -= size[ds[i]];
+                AddAudit("server", "events.cap", ds[i] + " (" + maxGb + " GB)");
+            }
+        }
+
+        void Remember(StoredEvent e, bool oldest)
+        {
+            List<StoredEvent> l;
+            if (!recent.TryGetValue(e.AgentId, out l)) recent[e.AgentId] = l = new List<StoredEvent>();
+            if (oldest) { if (l.Count < RecentPerAgent) l.Insert(0, e); return; }
+            l.Add(e);
+            if (l.Count > RecentPerAgent) l.RemoveAt(0);
+        }
+
+        // 시작할 때 최근 이틀 치로 PC별 최근 기록을 채움 (서비스 시작이 늦어지지 않게 줄 수도 제한)
+        void LoadRecent()
+        {
+            int lines = 0;
+            foreach (string d in EventDays().Take(2))
+                foreach (string line in Files.ReadLinesReverse(DayFile(d)))
+                {
+                    if (++lines > 100000) return;
+                    StoredEvent e;
+                    try { e = Json.Read<StoredEvent>(line); } catch { continue; }
+                    if (e != null && e.AgentId != null) lock (Gate) Remember(e, true);
+                }
+        }
+
+        // PC 자세히: 그 PC의 최근 기록, 최근 것부터
+        public List<StoredEvent> RecentEvents(string agentId)
+        {
+            lock (Gate)
+            {
+                List<StoredEvent> l;
+                if (!recent.TryGetValue(agentId, out l)) return new List<StoredEvent>();
+                var r = new List<StoredEvent>(l);
+                r.Reverse();
+                return r;
+            }
+        }
+
+        // toDay부터 days일 거슬러 올라가며 최근 것부터 limit건. 더 있을 수 있으면 truncated
+        //   파일 줄을 JSON으로 읽기 전에 문자열로 먼저 걸러 빠르게 (Json.Write는 공백 없이 "이름":"값")
+        public List<StoredEvent> QueryEvents(string agent, string type, string text, string toDay, int days, int limit, out bool truncated)
+        {
+            truncated = false;
+            var result = new List<StoredEvent>();
+            text = (text ?? "").Trim();
+            if (string.IsNullOrEmpty(agent)) agent = null;
+            if (string.IsNullOrEmpty(type)) type = null;
+            if (!IsDay(toDay)) toDay = Today;
+            string fromDay = AddDays(toDay, -(Math.Max(1, days) - 1));
+            List<string> nameIds = new List<string>();
+            if (text.Length > 0) lock (Gate) nameIds = Agents.Values.Where(a => Has(a.Name, text)).Select(a => a.Id).ToList();
+            // JSON이 이스케이프하는 글자가 있거나 이름이 맞는 PC가 많으면 문자열로 거르지 않음
+            bool textRaw = text.Length > 0 && text.IndexOfAny("\"\\<>&'".ToCharArray()) < 0 && !text.Any(char.IsControl) && nameIds.Count <= 50;
+            string agentRaw = agent == null ? null : "\"AgentId\":\"" + agent + "\"";
+            string typeRaw = type == null ? null : "\"Type\":\"" + type;
+            foreach (string d in EventDays())
+            {
+                if (string.CompareOrdinal(d, toDay) > 0) continue;
+                if (string.CompareOrdinal(d, fromDay) < 0) break;
+                foreach (string line in Files.ReadLinesReverse(DayFile(d)))
+                {
+                    if (agentRaw != null && line.IndexOf(agentRaw, StringComparison.Ordinal) < 0) continue;
+                    if (typeRaw != null && line.IndexOf(typeRaw, StringComparison.Ordinal) < 0) continue;
+                    if (textRaw && !Has(line, text) && !nameIds.Any(id => line.IndexOf(id, StringComparison.Ordinal) >= 0)) continue;
+                    StoredEvent x;
+                    try { x = Json.Read<StoredEvent>(line); } catch { continue; }
+                    if (x == null || x.Type == null) continue;
+                    if (agent != null && x.AgentId != agent) continue;
+                    if (type != null && x.Type != type && !x.Type.StartsWith(type + ".", StringComparison.Ordinal)) continue;
+                    if (text.Length > 0 && !nameIds.Contains(x.AgentId) && !Has(x.Value, text) && !Has(x.Detail, text) && !Has(x.Kind, text) && !Has(x.Type, text)) continue;
+                    result.Add(x);
+                    if (result.Count >= limit) { truncated = true; return result; }
+                }
+            }
+            return result;
+        }
+
+        static bool Has(string s, string q) { return s != null && s.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0; }   // 문화권 비교는 줄마다 몇 배 느림
+
+        // 1.10 이전의 events.jsonl(.old)을 날짜별 파일로 한 번 옮김.
+        //   shortcut: 옮기는 도중 꺼지면 다음 시작 때 일부가 두 번 들어감, 한 번뿐인 이전이라 그대로 둠
+        void MigrateLegacyEvents()
+        {
+            foreach (string name in new[] { "events.old.jsonl", "events.jsonl" })
+            {
+                string path = P(name);
+                if (!File.Exists(path)) continue;
+                try
+                {
+                    var byDay = new SortedDictionary<string, StringBuilder>(StringComparer.Ordinal);
+                    foreach (string line in File.ReadLines(path))
+                    {
+                        if (line.Length == 0) continue;
+                        StoredEvent e;
+                        try { e = Json.Read<StoredEvent>(line); } catch { continue; }
+                        if (e == null) continue;
+                        string day = DayKey(e.Received > 0 ? e.Received : e.Time);
+                        StringBuilder sb;
+                        if (!byDay.TryGetValue(day, out sb)) byDay[day] = sb = new StringBuilder();
+                        sb.Append(line).Append('\n');
+                    }
+                    foreach (var kv in byDay) File.AppendAllText(DayFile(kv.Key), kv.Value.ToString(), new UTF8Encoding(false));
+                    File.Delete(path);
+                }
+                catch (Exception ex) { ServerProgram.Log("migrate " + name + " failed: " + ex.Message); }
+            }
         }
 
         public static string Clip(string s, int max)

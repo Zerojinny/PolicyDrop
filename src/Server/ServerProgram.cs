@@ -319,7 +319,8 @@ namespace PolicyDrop.Server
         }
 
         // 데이터 폴더의 파일을 destRoot\PolicyDrop-Server-<시각> 으로 복사하고 그 경로를 돌려줌
-        internal static string Backup(string dataDir, string destRoot)
+        //   mustLock: 잠글 수 없는 곳이면 거부 (대시보드에서). 명령줄은 경고만
+        internal static string Backup(string dataDir, string destRoot, bool mustLock = false)
         {
             if (!File.Exists(Path.Combine(dataDir, "config.json"))) throw new IOException("No server data in " + dataDir);
             string to = Path.Combine(destRoot, "PolicyDrop-Server-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
@@ -328,6 +329,11 @@ namespace PolicyDrop.Server
             try { Files.EnsureSecureDir(to); }
             catch (Exception ex)
             {
+                if (mustLock)
+                {
+                    try { Directory.Delete(to); } catch { }
+                    throw new IOException("Cannot lock " + to + " (" + ex.Message + ")");
+                }
                 Directory.CreateDirectory(to);
                 Console.WriteLine(Tr.T("주의: 백업 폴더를 잠그지 못했습니다 (", "Warning: could not lock the backup folder (") + ex.Message + Tr.T("). 서버 키가 들어 있으니 안전한 곳에 두세요.", "). It holds the server keys; keep it somewhere safe."));
             }

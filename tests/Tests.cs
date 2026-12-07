@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -51,10 +52,93 @@ namespace PolicyDrop.Tests
             Run("setup bundle", SetupBundleTests);
             Run("tray sign-in", MaintTests);
             Run("tray pipe", LocalPipeTests);
+            Run("event log", EventLogTests);
             Run("integration", IntegrationTests);
             Console.WriteLine();
             Console.WriteLine(failed == 0 ? "ALL PASSED (" + passed + ")" : failed + " FAILED, " + passed + " passed");
             return failed == 0 ? 0 : 1;
+        }
+
+        static void EventLogTests()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "PolicyDropEv-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+            Directory.CreateDirectory(dir);
+            ServerProgram.LogDir = dir;
+            try
+            {
+                // 거꾸로 읽기: 블록 경계에 걸린 한글, 빈 줄, 끝 줄바꿈 없음
+                string f = Path.Combine(dir, "r.txt");
+                File.WriteAllText(f, "첫째 줄\n\n둘째 한글 줄\r\nthird", new UTF8Encoding(false));
+                var rev = Files.ReadLinesReverse(f, 5).ToList();
+                Eq("third|둘째 한글 줄|첫째 줄", string.Join("|", rev.ToArray()), "reverse lines across small blocks");
+                Eq(0, Files.ReadLinesReverse(Path.Combine(dir, "none.txt")).Count(), "reverse lines: missing file");
+
+                // 예전 events.jsonl → 날짜별 파일
+                long day = 86400000L, t0 = Time.NowMs();
+                var old = new StoredEvent { AgentId = "a1", Received = t0 - 2 * day, Time = t0 - 2 * day, Type = "scan.done", Detail = "옛 기록" };
+                File.WriteAllText(Path.Combine(dir, "events.jsonl"), Json.Write(old) + "\n", new UTF8Encoding(false));
+
+                var store = new Store(dir);
+                long now = t0;
+                store.Clock = () => now;
+                store.Open();
+                True(!File.Exists(Path.Combine(dir, "events.jsonl")), "legacy events.jsonl migrated");
+                Eq(Store.DayKey(t0 - 2 * day), store.EventDays()[0], "migrated into its day file");
+                Eq(1, store.RecentEvents("a1").Count, "recent cache filled from files");
+
+                var a1 = new AgentRecord { Id = "a1", Name = "실습실-01" };
+                var a2 = new AgentRecord { Id = "a2", Name = "교무실-PC" };
+                lock (store.Gate) { store.Agents["a1"] = a1; store.Agents["a2"] = a2; }
+                now = t0 - day;
+                store.AddEvents(a2, new List<AgentEvent> { new AgentEvent { Time = now, Type = "threat.found", Value = @"C:\Windows \x.dll" } });
+                now = t0;
+                store.AddEvents(a1, new List<AgentEvent> { new AgentEvent { Time = now, Type = "rtp.off", Detail = "30" }, new AgentEvent { Time = now, Type = "rtp.on" } });
+                Eq(3, store.EventDays().Count, "one file per day");
+
+                bool more;
+                Eq(2, store.QueryEvents(null, null, null, null, 1, 500, out more).Count, "today only by default");
+                Eq("rtp.on", store.QueryEvents(null, null, null, null, 1, 500, out more)[0].Type, "newest first");
+                Eq(4, store.QueryEvents(null, null, null, null, 3, 500, out more).Count, "three days");
+                True(!more, "not truncated");
+                Eq(1, store.QueryEvents(null, null, null, null, 3, 1, out more).Count, "limit");
+                True(more, "truncated at limit");
+                Eq(2, store.QueryEvents(null, "rtp", null, null, 3, 500, out more).Count, "type prefix");
+                Eq(1, store.QueryEvents("a2", null, null, null, 3, 500, out more).Count, "agent filter");
+                Eq(1, store.QueryEvents(null, null, "교무실", null, 3, 500, out more).Count, "search by PC name");
+                Eq(1, store.QueryEvents(null, null, "옛 기록", null, 3, 500, out more).Count, "search Korean detail");
+                Eq(1, store.QueryEvents(null, null, @"Windows \x", null, 3, 500, out more).Count, "search text JSON escapes");
+                Eq(1, store.QueryEvents(null, null, null, Store.DayKey(t0 - day), 1, 500, out more).Count, "past day");
+                Eq(3, store.RecentEvents("a1").Count, "recent cache gets new events");
+                Eq("rtp.on", store.RecentEvents("a1")[0].Type, "recent newest first");
+
+                // 용량 상한 (시험에서는 단위 = 바이트): 오래된 날부터, 오늘은 남김
+                var daysNow = store.EventDays();
+                long keepTwo = new FileInfo(Path.Combine(dir, "events", daysNow[0] + ".jsonl")).Length + new FileInfo(Path.Combine(dir, "events", daysNow[1] + ".jsonl")).Length;
+                store.CapUnit = 1;
+                lock (store.Gate) store.Config.EventMaxGB = (int)keepTwo;
+                store.PurgeEvents();
+                Eq(daysNow[1], store.EventDays().Last(), "cap deletes the oldest day first");
+                lock (store.Gate) store.Config.EventMaxGB = 1;
+                store.PurgeEvents();
+                Eq(daysNow[0], string.Join(",", store.EventDays().ToArray()), "cap never deletes today");
+                True(store.Audit.Exists(x => x.Action == "events.cap"), "cap deletion audited");
+                lock (store.Gate) store.Config.EventMaxGB = 0;
+                now = t0 - day;
+                store.AddEvents(a2, new List<AgentEvent> { new AgentEvent { Time = now, Type = "scan.done" } });
+                now = t0;
+
+                // 보관 일수
+                lock (store.Gate) store.Config.EventRetentionDays = 2;
+                store.PurgeEvents();
+                Eq(2, store.EventDays().Count, "purge keeps today and yesterday");
+                now = t0 + 5 * day;
+                store.PurgeEvents();
+                Eq(0, store.EventDays().Count, "purge after days pass");
+                store.ForgetGuard("a1");
+                Eq(0, store.RecentEvents("a1").Count, "removed PC cache cleared");
+                store.Close();
+            }
+            finally { try { Directory.Delete(dir, true); } catch { } }
         }
 
         static void Run(string name, Action a)
@@ -1121,6 +1205,9 @@ namespace PolicyDrop.Tests
                 Eq("failed", c0["State"] as string, "result recorded");
                 Eq("E_TAMPER", c0["Error"] as string, "error recorded");
                 Eq(1, ((System.Collections.ArrayList)det["Events"]).Count, "event stored");
+                var evr = u.Json("GET", "/api/ui/events?agent=" + agentId + "&days=all", null, out status);
+                Eq(1, ((System.Collections.ArrayList)evr["Events"]).Count, "events API reads day files");
+                Eq(90, (int)evr["RetentionDays"], "default retention 90 days");
 
                 u.Json("POST", "/api/ui/command", new { AgentIds = new[] { agentId }, Command = new { Type = "excl.add", Kind = "Paths", Value = "a\nb" } }, out status);
                 Eq(400, status, "invalid command rejected by server");
@@ -1148,6 +1235,15 @@ namespace PolicyDrop.Tests
                 Eq(200, status, "settings with addresses saved");
                 u.Json("POST", "/api/ui/settings", new { AllowRemoteDashboard = false, Discovery = false, ExtraAddrs = new[] { "a b" }, AutoAddrs = false, AutoUpdate = false }, out status);
                 Eq(400, status, "bad address rejected");
+                u.Json("POST", "/api/ui/settings", new { AllowRemoteDashboard = false, Discovery = false, AutoAddrs = false, AutoUpdate = false, EventRetentionDays = 5000 }, out status);
+                Eq(400, status, "retention over 3650 rejected");
+                u.Json("POST", "/api/ui/settings", new { AllowRemoteDashboard = false, Discovery = false, AutoAddrs = false, AutoUpdate = false, EventRetentionDays = 30 }, out status);
+                Eq(30, (int)u.Json("GET", "/api/ui/settings", null, out status)["EventRetentionDays"], "retention saved");
+                Eq(10, (int)u.Json("GET", "/api/ui/settings", null, out status)["EventMaxGB"], "default log cap 10 GB (kept when not sent)");
+                u.Json("POST", "/api/ui/settings", new { AllowRemoteDashboard = false, Discovery = false, AutoAddrs = false, AutoUpdate = false, EventMaxGB = -1 }, out status);
+                Eq(400, status, "negative log cap rejected");
+                u.Json("POST", "/api/ui/settings", new { AllowRemoteDashboard = false, Discovery = false, AutoAddrs = false, AutoUpdate = false, EventMaxGB = 0 }, out status);
+                Eq(0, (int)u.Json("GET", "/api/ui/settings", null, out status)["EventMaxGB"], "log cap 0 = no limit saved");
                 r = tx.Sync(server, st, new SyncRequest());
                 Eq("10.9.9.9:" + port + "|pd-new:" + port, r.Servers == null ? "(none)" : string.Join("|", r.Servers.ToArray()), "server list sent with configured port");
                 string srvTag = r.ServersTag;
@@ -1355,6 +1451,17 @@ namespace PolicyDrop.Tests
                     restored.Close();
                     Throws<IOException>(() => ServerProgram.Restore(bdir, target), "non-backup folder refused");
                     True(File.Exists(Path.Combine(target, "config.json")), "refused restore leaves data");
+
+                    // 대시보드 백업 (서버 PC = localhost)
+                    True((bool)u.Json("GET", "/api/ui/settings", null, out status)["Local"], "settings: opened on server PC");
+                    u.Json("POST", "/api/ui/backup", new { Folder = @"..\x" }, out status);
+                    Eq(400, status, "dashboard backup: relative path refused");
+                    u.Json("POST", "/api/ui/backup", new { Folder = @"\\nas\share" }, out status);
+                    Eq(400, status, "dashboard backup: network path refused");
+                    var bres = u.Json("POST", "/api/ui/backup", new { Folder = dir + "-web" }, out status);
+                    Eq(200, status, "dashboard backup ok");
+                    True(File.Exists(Path.Combine((string)bres["Path"], "config.json")), "dashboard backup has config");
+                    True(store.Audit.Exists(a => a.Action == "backup"), "dashboard backup audited");
                 }
                 finally
                 {

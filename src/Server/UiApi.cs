@@ -20,8 +20,9 @@ namespace PolicyDrop.Server
     class GroupMoveReq { public List<string> AgentIds; public string GroupId; }   // GroupId: "" = 미분류
     class EnrollCreateReq { public int Hours, MaxUses; public string Note, GroupId; public bool RequireApproval; }   // Hours 0 = 폐기할 때까지
     class ApproveReq { public List<string> AgentIds; public string GroupId; }   // GroupId: null/"" = 그대로, "~" = 미분류
-    class SettingsReq { public bool AllowRemoteDashboard, Discovery, AutoAddrs, AutoUpdate; public List<string> ExtraAddrs; public string AgentIp; }
+    class SettingsReq { public bool AllowRemoteDashboard, Discovery, AutoAddrs, AutoUpdate; public List<string> ExtraAddrs; public string AgentIp; public int EventRetentionDays; public int? EventMaxGB; }
     class AgentsReq { public List<string> AgentIds; }
+    class BackupReq { public string Folder; }
 
     class Session
     {
@@ -188,6 +189,7 @@ namespace PolicyDrop.Server
                     case "POST settings": SettingsSave(ctx, Json.Read<SettingsReq>(json), Ip(ctx)); return;
                     case "POST password": PasswordChange(ctx, Json.Read<PasswordReq>(json), s, Ip(ctx)); return;
                     case "POST localadmin": LocalAdmin(ctx, Json.Read<PasswordReq>(json), Ip(ctx)); return;
+                    case "POST backup": BackupNow(ctx, Json.Read<BackupReq>(json), Ip(ctx)); return;
                     case "GET audit": lock (store.Gate) Web.SendJson(ctx, Enumerable.Reverse(store.Audit).Take(300).ToList()); return;
                 }
             }
@@ -301,6 +303,25 @@ namespace PolicyDrop.Server
             Web.SendJson(ctx, new { Ok = true });
         }
 
+        // 서버 PC의 폴더로 백업. 서버 키가 들어 있어 서버 PC에서 연 대시보드만, 잠글 수 있는 로컬 경로만
+        void BackupNow(HttpListenerContext ctx, BackupReq r, string ip)
+        {
+            if (!IsLoopback(ctx)) { Web.Error(ctx, 403, "backup.local"); return; }
+            string folder = r == null || r.Folder == null ? "" : r.Folder.Trim();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(folder, @"^[A-Za-z]:\\")) { Web.Error(ctx, 400, "backup.path"); return; }
+            store.SaveNow();
+            string to;
+            try { to = ServerProgram.Backup(store.Folder, folder, true); }
+            catch (Exception ex)
+            {
+                ServerProgram.Log("backup failed: " + ex.Message);
+                Web.Error(ctx, 500, "backup.failed|" + ex.Message);
+                return;
+            }
+            store.AddAudit(ip, "backup", to);
+            Web.SendJson(ctx, new { Ok = true, Path = to });
+        }
+
         void PasswordChange(HttpListenerContext ctx, PasswordReq r, Session s, string ip)
         {
             string hash;
@@ -383,7 +404,7 @@ namespace PolicyDrop.Server
             {
                 AgentRecord a;
                 if (id == null || !store.Agents.TryGetValue(id, out a)) { Web.Error(ctx, 404, "agent"); return; }
-                var events = Enumerable.Reverse(store.Events).Where(e => e.AgentId == id).Take(200).ToList();
+                var events = store.RecentEvents(id);
                 var cmds = Enumerable.Reverse(store.Commands).Where(c => c.AgentId == id).Take(100).ToList();
                 Web.SendJson(ctx, new { Now = now, Agent = AgentView(a, store.Policies, store.Groups, now, store.Config.AutoUpdate), a.MachineId, Events = events, Commands = cmds });
             }
@@ -821,25 +842,18 @@ namespace PolicyDrop.Server
         // ===== 기록 =====
         void Events(HttpListenerContext ctx)
         {
+            // day = 끝 날(yyyy-MM-dd, 기본 오늘), days = 거슬러 올라갈 일수 (보관 일수까지)
             var q = ctx.Request.QueryString;
-            string agent = q["agent"], type = q["type"], text = (q["q"] ?? "").Trim();
-            int limit;
+            int limit, days, keep;
             if (!int.TryParse(q["limit"], out limit) || limit <= 0 || limit > 2000) limit = 500;
-            lock (store.Gate)
-            {
-                IEnumerable<StoredEvent> e = Enumerable.Reverse(store.Events);
-                if (!string.IsNullOrEmpty(agent)) e = e.Where(x => x.AgentId == agent);
-                if (!string.IsNullOrEmpty(type)) e = e.Where(x => x.Type == type || x.Type.StartsWith(type + ".", StringComparison.Ordinal));
-                if (text.Length > 0)
-                {
-                    var names = store.Agents.Values.Where(a => a.Name.IndexOf(text, StringComparison.CurrentCultureIgnoreCase) >= 0).Select(a => a.Id).ToList();
-                    e = e.Where(x => names.Contains(x.AgentId) || Has(x.Value, text) || Has(x.Detail, text) || Has(x.Kind, text) || Has(x.Type, text));
-                }
-                Web.SendJson(ctx, e.Take(limit).ToList());
-            }
+            lock (store.Gate) keep = store.Config.EventRetentionDays;
+            if (!int.TryParse(q["days"], out days) || days <= 0 || days > keep) days = Math.Min(1, keep);
+            if (q["days"] == "all") days = keep;
+            bool truncated;
+            List<StoredEvent> list = store.QueryEvents(q["agent"], q["type"], q["q"], q["day"], days, limit, out truncated);
+            List<string> have = store.EventDays();
+            Web.SendJson(ctx, new { Events = list, Truncated = truncated, Today = store.Today, Oldest = have.Count > 0 ? have[have.Count - 1] : null, RetentionDays = keep });
         }
-
-        static bool Has(string s, string q) { return s != null && s.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0; }
 
         // ===== 등록 코드 =====
         void EnrollInfo(HttpListenerContext ctx)
@@ -1014,6 +1028,9 @@ namespace PolicyDrop.Server
                 {
                     store.Config.Port, store.Config.DiscoveryPort, store.Config.Discovery, store.Config.AllowRemoteDashboard,
                     DataDir = Store.Dir,
+                    store.Config.EventRetentionDays, store.Config.EventMaxGB,
+                    EventBytes = store.EventBytes(),
+                    Local = IsLoopback(ctx),   // 서버 PC에서 열었으면 백업 가능
                     Version = ServerProgram.Version,
                     Addresses = Web.LocalIPv4(),
                     Host = Environment.MachineName,
@@ -1051,6 +1068,8 @@ namespace PolicyDrop.Server
         void SettingsSave(HttpListenerContext ctx, SettingsReq r, string ip)
         {
             if (r == null) { Web.Error(ctx, 400, "bad"); return; }
+            if (r.EventRetentionDays != 0 && (r.EventRetentionDays < 1 || r.EventRetentionDays > 3650)) { Web.Error(ctx, 400, "set.keep"); return; }
+            if (r.EventMaxGB.HasValue && (r.EventMaxGB < 0 || r.EventMaxGB > 100000)) { Web.Error(ctx, 400, "set.cap"); return; }
             List<string> extra;
             string err = ValidateAddrs(r.ExtraAddrs, out extra);
             if (err != null) { Web.Error(ctx, 400, err); return; }
@@ -1069,12 +1088,14 @@ namespace PolicyDrop.Server
                 store.Config.Discovery = r.Discovery;
                 if (r.ExtraAddrs != null) { store.Config.ExtraAddrs = extra; store.Config.AutoAddrs = r.AutoAddrs; }
                 store.Config.AutoUpdate = r.AutoUpdate;
+                if (r.EventRetentionDays != 0) store.Config.EventRetentionDays = r.EventRetentionDays;   // 0 = 예전 화면 (바꾸지 않음)
+                if (r.EventMaxGB.HasValue) store.Config.EventMaxGB = r.EventMaxGB.Value;
             }
             store.SaveNow();
             if (discChanged && ServerProgram.Core != null) ServerProgram.Core.ApplyDiscovery();
             agents.SignalAll();   // 새 주소 목록·업데이트를 바로 전달
             store.AddAudit(ip, "settings", "remote dashboard " + (r.AllowRemoteDashboard ? "on" : "off") + ", discovery " + (r.Discovery ? "on" : "off") +
-                ", auto update " + (r.AutoUpdate ? "on" : "off") + (ipChanged ? ", agent IP " + (agentIp ?? "all") : "") + (addrsChanged ? ", addresses: " + string.Join(" ", extra.ToArray()) + (r.AutoAddrs ? " +auto" : "") : ""));
+                ", auto update " + (r.AutoUpdate ? "on" : "off") + (r.EventRetentionDays != 0 ? ", keep logs " + r.EventRetentionDays + " days" : "") + (r.EventMaxGB.HasValue ? ", log cap " + r.EventMaxGB + " GB" : "") + (ipChanged ? ", agent IP " + (agentIp ?? "all") : "") + (addrsChanged ? ", addresses: " + string.Join(" ", extra.ToArray()) + (r.AutoAddrs ? " +auto" : "") : ""));
             Web.SendJson(ctx, new { Ok = true });
         }
 

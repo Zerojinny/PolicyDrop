@@ -295,6 +295,8 @@ PolicyDrop.Agent.exe --update          각 PC (바꾸기 전·후 버전을 보�
 | 서버 데이터 (설정, PC, 정책, 명령, 기록, 관리 기록, `server.log`) | `%ProgramData%\PolicyDrop\Server` — 관리자·SYSTEM만 접근 |
 | 에이전트 상태 (키, 정책, 끄기 예약, 정책이 넣은 제외) · `agent.log` | `%ProgramData%\PolicyDrop\Agent` — 관리자·SYSTEM만 접근 |
 
+PC 기록은 서버 데이터 폴더의 `events\yyyy-MM-dd.jsonl`에 받은 날별로 저장하고, **설정 → 기록 보관 일수**(기본 90일, 1~3650일)가 지난 날의 파일을 지웁니다. 보관 일수를 줄이면 그보다 오래된 기록이 바로 지워집니다. **기록 최대 용량**(기본 10GB, 0 = 제한 없음)을 넘으면 보관 일수가 남았어도 가장 오래된 날부터 지우고 관리 기록에 남깁니다(오늘 기록은 지우지 않음). 바이러스가 퍼져 기록이 폭주해도 디스크가 가득 차 설정 저장이 실패하지 않게 합니다. 기록 탭에서 끝 날짜와 기간(하루·7일·30일·보관 기간 전체)을 골라 봅니다. PC 3,000대가 하루 20건씩 보내면 하루 약 11MB, 90일이면 약 1GB입니다. 1.10 이전의 `events.jsonl`은 처음 시작할 때 날짜별 파일로 옮깁니다.
+
 ### 서버 백업·복원
 
 서버 데이터에는 서버 키가 들어 있어, 잃으면 모든 PC를 다시 등록해야 합니다. 다른 디스크나 NAS에 정기적으로 백업하세요.
@@ -304,6 +306,7 @@ PolicyDrop.Server.exe --backup D:\Backup        D:\Backup\PolicyDrop-Server-<날
 PolicyDrop.Server.exe --restore D:\Backup\PolicyDrop-Server-20261206-220000
 ```
 
+- 대시보드 **설정 → 백업**에서도 할 수 있습니다. 서버 PC에서 연 대시보드에서만 보이고, 서버 PC의 드라이브 경로(`D:\Backup`)에 저장합니다. 잠글 수 없는 곳(FAT32·exFAT USB, 네트워크 폴더)은 거부합니다.
 - 백업 폴더는 관리자·SYSTEM만 열 수 있게 잠급니다. FAT32·exFAT USB처럼 권한을 둘 수 없는 곳이면 경고만 하고 복사합니다. 키가 들어 있으니 안전한 곳에 두세요.
 - 복원은 서비스를 멈추고, 지금 데이터를 `Server-before-restore-<날짜-시각>`으로 옮겨 둔 뒤 백업을 넣고 다시 시작합니다.
 - 새 서버 PC로 옮길 때: 새 PC에서 `--install` → `--restore`. 서버 IP가 바뀌면 에이전트는 LAN 검색으로 다시 찾습니다.
