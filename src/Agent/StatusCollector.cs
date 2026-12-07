@@ -61,29 +61,51 @@ namespace PolicyDrop.Agent
         static List<string> iocs;
         static long threatsAt;
 
-        public static List<string> RemovableDrives()
+        // 이동식 드라이브 + USB로 연결된 고정 드라이브(외장 하드·SSD). "E:" 형태
+        public static List<string> RemovableDrives() { return UsbDrives(false); }
+
+        // 미디어가 들어 있는 것만 (빈 카드 리더 제외)
+        public static List<string> ReadyRemovableDrives() { return UsbDrives(true); }
+
+        static List<string> UsbDrives(bool readyOnly)
         {
             var r = new List<string>();
+            string sys = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").ToUpperInvariant();
             try
             {
                 foreach (System.IO.DriveInfo d in System.IO.DriveInfo.GetDrives())
-                    if (d.DriveType == System.IO.DriveType.Removable) r.Add(d.Name.Substring(0, 2).ToUpperInvariant());
+                    try
+                    {
+                        string letter = d.Name.Substring(0, 2).ToUpperInvariant();
+                        bool usb = d.DriveType == System.IO.DriveType.Removable
+                            || (d.DriveType == System.IO.DriveType.Fixed && letter != sys && IsUsbBus(letter));
+                        if (usb && (!readyOnly || d.IsReady)) r.Add(letter);
+                    }
+                    catch { }
             }
             catch { }
             return r;
         }
 
-        // 미디어가 들어 있는 이동식 드라이브만 (빈 카드 리더 제외)
-        public static List<string> ReadyRemovableDrives()
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sa, uint disposition, uint flags, IntPtr template);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle h, uint code, byte[] inBuf, int inSize, byte[] outBuf, int outSize, out int returned, IntPtr overlapped);
+
+        // IOCTL_STORAGE_QUERY_PROPERTY(StorageDeviceProperty)의 BusType == BusTypeUsb(7)
+        //   shortcut: UASP는 USB로 보고되지만 Thunderbolt·NVMe 케이스는 NVMe로 보여 빠짐
+        static bool IsUsbBus(string letter)
         {
-            var r = new List<string>();
-            try
+            using (var h = CreateFile(@"\\.\" + letter, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero))   // 권한 0: 장치 정보만 물음, 공유 읽기·쓰기, OPEN_EXISTING
             {
-                foreach (System.IO.DriveInfo d in System.IO.DriveInfo.GetDrives())
-                    try { if (d.DriveType == System.IO.DriveType.Removable && d.IsReady) r.Add(d.Name.Substring(0, 2).ToUpperInvariant()); } catch { }
+                if (h.IsInvalid) return false;
+                var query = new byte[12];   // PropertyId=0, QueryType=0 (PropertyStandardQuery)
+                var desc = new byte[1024];
+                int got;
+                if (!DeviceIoControl(h, 0x2D1400, query, query.Length, desc, desc.Length, out got, IntPtr.Zero) || got < 32) return false;
+                return BitConverter.ToInt32(desc, 28) == 7;   // STORAGE_DEVICE_DESCRIPTOR.BusType
             }
-            catch { }
-            return r;
         }
 
         static int? AsInt(Dictionary<string, object> d, string name)

@@ -595,6 +595,7 @@ namespace PolicyDrop.Tests
             Eq<string>(null, ExclusionRisk.Check("Processes", @"C:\Tools\build.exe", usbDrives, win), "risk: normal process");
             Eq("ext", ExclusionRisk.Check("Extensions", ".VBS", usbDrives, win), "risk: script extension");
             Eq<string>(null, ExclusionRisk.Check("Extensions", "log", usbDrives, win), "risk: harmless extension");
+            True(!StatusCollector.RemovableDrives().Contains((Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").ToUpperInvariant()), "system drive is never a USB drive");
             True(ExclusionRisk.IsMockName("Windows ") && ExclusionRisk.IsMockName("Program Files.") && !ExclusionRisk.IsMockName("Windows") &&
                  !ExclusionRisk.IsMockName(".") && !ExclusionRisk.IsMockName("..") && !ExclusionRisk.IsMockName("C:"), "mock folder names");
 
