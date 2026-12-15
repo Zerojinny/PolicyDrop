@@ -986,7 +986,7 @@ namespace PolicyDrop.Tests
             var lan = System.Net.IPAddress.Parse("192.168.0.10");
             Eq(true, Web.AgentIpAllowed(null, lan), "agent ip: unset allows all");
             Eq(true, Web.AgentIpAllowed("192.168.0.10", lan), "agent ip: chosen");
-            Eq(false, Web.AgentIpAllowed("192.168.0.10", System.Net.IPAddress.Parse("100.71.213.29")), "agent ip: other refused");
+            Eq(false, Web.AgentIpAllowed("192.168.0.10", System.Net.IPAddress.Parse("100.64.0.10")), "agent ip: other refused");
             Eq(true, Web.AgentIpAllowed("192.168.0.10", System.Net.IPAddress.Loopback), "agent ip: loopback ok");
             Eq(true, Web.AgentIpAllowed("192.168.0.10", lan.MapToIPv6()), "agent ip: v4-mapped");
             var m24 = System.Net.IPAddress.Parse("255.255.255.0");
@@ -994,7 +994,7 @@ namespace PolicyDrop.Tests
             Eq(false, Web.SameSubnet(System.Net.IPAddress.Parse("192.168.1.77"), lan, m24), "subnet: other");
             Eq(0, Web.AddrRank("192.168.0.10"), "addr rank: lan");
             Eq(0, Web.AddrRank("172.20.1.1"), "addr rank: 172.16/12");
-            Eq(2, Web.AddrRank("100.71.213.29"), "addr rank: tailscale/cgnat after lan");
+            Eq(2, Web.AddrRank("100.64.0.10"), "addr rank: tailscale/cgnat after lan");
             Eq(1, Web.AddrRank("100.20.0.1"), "addr rank: 100.x outside cgnat");
             Eq(9, Web.AddrRank("169.254.3.4"), "addr rank: link-local dropped");
             Eq(true, UiApi.ValidServer("192.168.0.10:8737"), "server ok: ip:port");
