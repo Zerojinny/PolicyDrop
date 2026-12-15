@@ -1,5 +1,7 @@
 # PolicyDrop
 
+![PolicyDrop — LAN의 PC 수천 대, Defender를 한 화면에서](docs/hero.png)
+
 **LAN의 여러 PC에서 Microsoft Defender를 관리하는 서버-클라이언트 도구** — [DefenderTray](../defender_control)의 서버-클라이언트 버전
 
 > **Microsoft와 관련 없는 개인 프로젝트입니다.** Microsoft, Microsoft Defender, Windows는 Microsoft Corporation의 상표입니다.
